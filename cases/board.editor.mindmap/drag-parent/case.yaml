@@ -1,0 +1,25 @@
+format: 1
+id: board.editor.mindmap/drag-parent
+feature: board.editor.mindmap
+intent: >-
+  A mind-map node dragged onto another node of its map goes under it (one mindmap.move, the map laid
+  out again, one undo step puts it back); while it is dragged the node and what is below it follow
+  the pointer and the target node is outlined as the drop indicator.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: mind-drag-parent
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

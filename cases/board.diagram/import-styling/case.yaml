@@ -1,0 +1,21 @@
+format: 1
+id: board.diagram/import-styling
+feature: board.diagram.import
+intent: >-
+  diagram.import and diagram.getPreview leave out a Mermaid flowchart's styling (style, classDef,
+  linkStyle and class lines, a ::: class after a node) instead of refusing it, and both report how
+  many lines had styling (`ignored`; 0 for a chart without and for an outline); the nodes and edges
+  are made as without the styling, and a click line is still refused with its line number.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/diagram_import.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram_import, filter: styling }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

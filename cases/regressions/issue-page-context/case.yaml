@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-page-context
+feature: board.agent.context
+intent: The agent can address a page by its stable UUID in target and at.part, independently of the editor's shown page.
+layer: gate
+source: {kind: synthetic, from: bindings/headless/tests/page_context.rs, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-board, test: page_context}
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

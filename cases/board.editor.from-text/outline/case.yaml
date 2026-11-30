@@ -1,0 +1,26 @@
+format: 1
+id: board.editor.from-text/outline
+feature: board.editor.from-text
+intent: >-
+  Insert › From text… opens the dialog with the outline example and its preview; a line that is
+  neither a heading nor a list item shows its line number over the dimmed preview and Insert waits;
+  fixed, Cmd/Ctrl+Enter places the mind map at the centre of the view with its nodes selected, the
+  keys are the canvas's again, and one Undo takes the whole map away.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: ttd-outline
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

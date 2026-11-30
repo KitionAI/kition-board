@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-eraser-ink-only
+feature: board.editor.ink
+intent: >-
+  The eraser dragged over a shape, a group's two members, a connector, a pen stroke and a
+  highlighter stroke fades and deletes only the two strokes (one undo step brings them back); the
+  shape, the group and the connector stay and never fade. Before, it deleted whatever it passed.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: eraser-ink-only
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

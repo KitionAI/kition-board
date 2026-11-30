@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-link-url
+feature: board.cards
+intent: >-
+  The link card's dialog starts its address with "https://"; an address typed or pasted whole after
+  it is stored once (https://example.com/plan), and Enter in the dialog places the card. Before, the
+  card pointed at "https://https://example.com/plan" with the title "https", and Enter did nothing
+  (a form of two fields without a submit button of its own).
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: link-url
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

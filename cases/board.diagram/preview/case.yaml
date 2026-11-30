@@ -1,0 +1,21 @@
+format: 1
+id: board.diagram/preview
+feature: board.diagram
+intent: >-
+  diagram.getPreview answers what diagram.import would make of a text, drawn as SVG by the engine's
+  fragments in the editor's colours, with the same counts of boxes, connectors and frames and the
+  same box as the import placed at the origin, and writes nothing: the board's state, revision and
+  undo history stay as they were.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/diagram_import.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram_import, filter: the_preview_is_what_the_import_makes_and_writes_nothing }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

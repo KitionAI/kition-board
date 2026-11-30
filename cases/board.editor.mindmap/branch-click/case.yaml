@@ -1,0 +1,25 @@
+format: 1
+id: board.editor.mindmap/branch-click
+feature: board.editor.mindmap
+intent: >-
+  A mind-map branch is part of its map: the pointer over it outlines nothing and a click on it
+  selects nothing (what is under it counts), and no connector ends or bend points are shown for it
+  (the marquee already skips branches).
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: mind-branch
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

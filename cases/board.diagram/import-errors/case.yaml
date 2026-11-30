@@ -1,0 +1,24 @@
+format: 1
+id: board.diagram/import-errors
+feature: board.diagram
+intent: >-
+  diagram.import refuses what it does not understand with a typed invalid-params error naming the
+  line and what (another Mermaid diagram type such as sequenceDiagram or classDiagram, click lines,
+  shapes the board does not draw, a subgraph without end, an unclosed bracket, an
+  outline line that is neither a heading nor a list item, an empty text, a text over 100000
+  characters, subgraphs nested too deep), and bad parameters; a refused import changes nothing and
+  the preview refuses the same text with the same error; 600 hostile texts never panic and are each
+  imported or refused typed.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/diagram_import.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram_import, filter: refus }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

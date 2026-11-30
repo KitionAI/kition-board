@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-ungroup-selects
+feature: board.editor.containers
+intent: >-
+  Cmd/Ctrl+Shift+G (and the canvas menu's Ungroup) takes a group apart and leaves its former members
+  selected, as Cmd/Ctrl+G leaves the new group selected, so the next key or drag works on them.
+  Before, nothing was selected after it.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/canvas.mjs
+      scenario: ungroup-selects
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

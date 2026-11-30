@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-type-letters
+feature: board.editor.type-to-edit
+intent: >-
+  With one plain shape selected, "hello" (lower-case tool letters) is typed into it and ? is typed
+  too (the shortcuts stay shut); right after its text box closed a letter picks its tool again; with
+  nothing selected, with two shapes selected, or with a connector selected (it takes no typing) a
+  letter picks its tool. Before, a lower-case tool letter on a plain shape picked its tool: "hello"
+  ended on the highlighter and wrote nothing.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/canvas.mjs
+      scenario: type-letters
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-mid-point-off-label
+feature: board.editor.connector-edit
+intent: >-
+  A selected connector whose label sits at its segment's middle shows the segment's middle point on
+  the segment beside the label, not over it, and dragged from there it still adds a bend. Before,
+  the point was drawn over the label.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor (the middle point on the label)"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: mid-off-label
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

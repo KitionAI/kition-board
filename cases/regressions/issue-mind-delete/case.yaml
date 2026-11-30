@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-mind-delete
+feature: board.editor.mindmap
+intent: >-
+  Delete on a mind-map node deletes it with everything below it and the branches into and below it,
+  in one element.delete that one undo takes back, and selects its parent. Before, only the node
+  went: its branch was left hanging with a free end and its children became maps of their own.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a reading of the engine's delete, which frees the ends of connectors bound to what it deletes"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: mind-delete
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-resize-from-centre
+feature: board.editor.transform
+intent: >-
+  Alt on a corner handle resizes a shape from its centre (the opposite corner moves as far the other
+  way, the centre stays); Shift and Alt together resize from the centre in proportion. Before, Alt
+  only turned snapping off and the opposite corner stayed.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/canvas.mjs
+      scenario: resize-centre
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

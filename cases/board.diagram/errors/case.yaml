@@ -1,0 +1,22 @@
+format: 1
+id: board.diagram/errors
+feature: board.diagram
+intent: >-
+  diagram.add and layout.apply refuse bad and hostile parameters with typed errors that name the
+  node, edge or parameter (no nodes, a missing or repeated key, an edge to an unknown key, an unknown
+  field or shape, a bad direction, a point out of range, a diagram that would reach outside the
+  board, too many nodes or edges, ids and page together) and change nothing; hostile strings are
+  text like any other.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/diagram.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram, filter: typed_errors }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

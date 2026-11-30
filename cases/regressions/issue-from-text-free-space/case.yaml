@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-from-text-free-space
+feature: board.editor.from-text
+intent: >-
+  With a shape covering the middle of the view, a diagram inserted from text goes into free space
+  nearest the middle instead of over the shape, and the view scrolls and zooms out so the whole
+  diagram is visible. Before, it was centred on the view and covered what was there.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor (a diagram from text over existing content)"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: ttd-free-space
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

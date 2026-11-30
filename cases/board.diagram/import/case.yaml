@@ -1,0 +1,23 @@
+format: 1
+id: board.diagram/import
+feature: board.diagram
+intent: >-
+  diagram.import makes a Markdown outline (headings and nested list items) into one mind map whose
+  nodes keep the outline's tree and order, laid out by the mind-map layout, centred at `at`, and a
+  Mermaid flowchart (shapes, labelled edges, dotted, heavy and two-headed links) into a flow chart
+  that board_check finds clean, each in one undo step; subgraphs become frames that hold their nodes
+  and overlap no other frame or node, nested ones frames in frames, `direction` inside a subgraph
+  laying it out its own way; the same text gives the same board.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/diagram_import.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram_import }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

@@ -1,0 +1,19 @@
+format: 1
+id: board.elements/save-reopen-append
+feature: board.elements
+intent: >-
+  Elements made with element.add survive a save and a reopen: a save writes the content the
+  board holds now (saving again without a change writes the same bytes), and after a reopen and
+  one more element the next save holds all of them, so the board reopens with every element.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/blobs.rs (40 shapes, then one more after each reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: blobs, filter: saves_write_the_content_the_document_holds_now }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

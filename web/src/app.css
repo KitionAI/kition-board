@@ -1,0 +1,835 @@
+/*
+ * The board editor's own styles; everything else comes from @kition/sdk/editor (Tessera's components)
+ * and the host's theme tokens. Interface colours, font sizes and radii are tokens only (`--kit-*`,
+ * `--kui-*` and Tessera's scales). The board's content colours (its paper, the palette's inks and
+ * fills the engine paints with, a preview's paper) are the `--kb-*` properties below: the engine's
+ * fragments name them (crates/render/scene/src/style.rs), with the light value behind each.
+ */
+
+.board-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.board-canvas {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: var(--kb-paper, #ffffff);
+  touch-action: none;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  /* The board's colour tokens; a theme may restyle them (design note 4.2). */
+  --kb-paper: #ffffff;
+  /* The snapping guides: the theme's red (interface, derived from a token). */
+  --board-guide: var(--kit-danger);
+}
+
+/* The browser never selects or drags what the canvas draws (WebKit otherwise extends a selection
+   into the engine's SVG text on a Shift press and then starts its own drag on the next one); the
+   text box and the fields beside it keep their text selection. */
+.board-svg,
+.board-svg * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+.board-canvas textarea,
+.board-canvas input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/*
+ * The host's dark scheme (kit-editor marks the root with data-color-scheme): the board has no page,
+ * so its canvas, the default ink and every colour token follow the scheme (and the style panel's
+ * swatches show the colours they paint). These are the engine's
+ * dark palette (crates/render/scene/src/style.rs, DARK_PALETTE and DARK_*), value for value; a test
+ * there reads this block. A file's own #rrggbb colours are literal in the fragments and never change.
+ */
+[data-color-scheme='dark'] .board-canvas,
+[data-color-scheme='dark'] .board-style,
+[data-color-scheme='dark'] .board-ttd-preview {
+  --kb-paper: #1e1e1e;
+  --kb-muted: #a0a0a0;
+  --kb-surface: #2a2a2c;
+  --kb-stroke-ink: #e8e8e6;
+  --kb-fill-ink: #3a3a3c;
+  --kb-stroke-gray: #a5adb5;
+  --kb-fill-gray: #2c3034;
+  --kb-stroke-purple: #a99cf5;
+  --kb-fill-purple: #302a55;
+  --kb-stroke-green: #5fc274;
+  --kb-fill-green: #1f3a27;
+  --kb-stroke-orange: #f5925a;
+  --kb-fill-orange: #45291a;
+  --kb-stroke-red: #f47a7a;
+  --kb-fill-red: #4a2425;
+  --kb-stroke-yellow: #f5b544;
+  --kb-fill-yellow: #3f3416;
+  --kb-stroke-blue: #6cb2ee;
+  --kb-fill-blue: #1c3149;
+  --kb-stroke-white: #1e1e1e;
+  --kb-fill-white: #1e1e1e;
+}
+
+.board-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.board-overlay rect,
+.board-overlay circle,
+.board-overlay polyline,
+.board-overlay line {
+  vector-effect: non-scaling-stroke;
+}
+
+.board-selected {
+  fill: none;
+  stroke: var(--kit-primary);
+  pointer-events: none;
+}
+
+.board-hover {
+  fill: none;
+  stroke: var(--kit-primary);
+  pointer-events: none;
+}
+
+/* A selection of several: one frame round it all (its handles on it) and a thin outline per member. */
+.board-selection-box {
+  fill: none;
+  stroke: var(--kit-primary);
+  pointer-events: none;
+}
+
+.board-member {
+  fill: none;
+  stroke: var(--kit-primary);
+  stroke-opacity: 0.8;
+  pointer-events: none;
+}
+
+.board-handle {
+  fill: var(--kb-paper, #ffffff);
+  stroke: var(--kit-primary);
+}
+
+.board-connect-handle {
+  fill: var(--kit-primary);
+  fill-opacity: 0.25;
+  stroke: var(--kit-primary);
+  cursor: crosshair;
+}
+
+/* A selected connector: highlighted along its line, points in its segments' middles. */
+.board-selected-line {
+  fill: none;
+  stroke: var(--kit-primary);
+  stroke-opacity: 0.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.board-bend-handle {
+  fill: var(--kit-primary);
+  stroke: var(--kb-paper, #ffffff);
+}
+
+/* A shape's four side midpoints: where a connector end snaps. */
+.board-connect-point {
+  fill: var(--kb-paper, #ffffff);
+  stroke: var(--kit-primary);
+  cursor: crosshair;
+}
+
+.board-connect-snapped {
+  fill: var(--kit-primary);
+}
+
+.board-connect-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: crosshair;
+}
+
+[data-mode='target'] .board-connect-point {
+  pointer-events: none;
+}
+
+.board-brush {
+  fill: color-mix(in srgb, var(--kit-primary) 8%, transparent);
+  stroke: var(--kit-primary);
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+/* Where an untitled frame's title goes. */
+.board-frame-placeholder {
+  fill: var(--kit-text-muted);
+  font-style: italic;
+  opacity: 0.7;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A shape being drawn: the engine's picture of it, stretched to the box, its lines one width. */
+.board-draft-shape {
+  color: var(--kit-primary);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.board-draft-shape * {
+  vector-effect: non-scaling-stroke;
+}
+
+.board-draft,
+.board-target {
+  fill: none;
+  stroke: var(--kit-primary);
+  pointer-events: none;
+}
+
+/* A previewed connector is the engine's own drawing, stroked as the board strokes it. */
+.board-live {
+  pointer-events: none;
+}
+
+.board-overlay .board-live * {
+  vector-effect: none;
+}
+
+.board-pen {
+  fill: none;
+  stroke: var(--kb-stroke-ink, #1e1e1e);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* A stroke being drawn is as wide on the board as the stroke it makes. */
+.board-overlay .board-pen {
+  vector-effect: none;
+}
+
+/* What the eraser has touched, until the release deletes it. */
+.board-faded {
+  opacity: 0.2;
+}
+
+/* The eraser's round cursor. */
+.board-eraser-ring {
+  fill: color-mix(in srgb, var(--kit-text-muted) 12%, transparent);
+  stroke: var(--kit-text-muted);
+  pointer-events: none;
+}
+
+/* Where a dragged mind-map node would go: the node it would go under, or the gap between two children. */
+.board-mind-drop {
+  fill: color-mix(in srgb, var(--kit-primary) 10%, transparent);
+  stroke: var(--kit-primary);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.board-guide {
+  stroke: var(--board-guide);
+  pointer-events: none;
+}
+
+.board-text-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* The text box takes the engine's geometry (TextEditor): no padding, border or background of its
+   own, the advances the engine measured (no kerning, no ligatures), long words broken as the engine
+   breaks them. */
+.board-text-editor {
+  position: absolute;
+  box-sizing: content-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  outline: none;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-optical-sizing: none;
+  overflow-wrap: break-word;
+  pointer-events: auto;
+}
+
+.board-text-editor::placeholder {
+  color: var(--kit-text-muted);
+}
+
+/* A new text has no element under it yet: a dashed line shows where it goes. */
+.board-text-new .board-text-editor {
+  outline: 1px dashed var(--kit-primary);
+  outline-offset: 2px;
+}
+
+/* The element whose text is being edited: its text is hidden while the box shows it. */
+.board-editing text {
+  visibility: hidden;
+}
+
+/*
+ * The floating bars over the canvas: the text box's (TextEditor, bold, italic, link, size, colour)
+ * and the selection's (SelectionBar). Their controls are Tessera's.
+ */
+.board-floating-bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  box-shadow: var(--kit-shadow-card);
+}
+
+.board-text-size {
+  min-width: 24px;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The text colour's swatches, in the bar's row. */
+.board-text-marks > .kui-color-grid {
+  padding: 0 2px;
+}
+
+.board-text-link-field {
+  margin-left: 4px;
+}
+
+.board-minimap {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  overflow: hidden;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kb-paper, #ffffff);
+  box-shadow: var(--kit-shadow-card);
+  cursor: pointer;
+}
+
+.board-minimap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.board-minimap-view {
+  position: absolute;
+  border: 1.5px solid var(--kit-primary);
+  border-radius: var(--kui-radius-xs);
+  pointer-events: none;
+}
+
+/*
+ * The shape library (panels/ShapeLibrary.tsx), its cells Tessera's Gallery: the engine's pictures are
+ * stroked in currentColor, so they take the host's text colour in light and dark.
+ */
+.board-library {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.board-library-none,
+.board-library-heading {
+  font-size: var(--kui-font-size-xs);
+}
+
+.board-library-heading {
+  margin-bottom: 4px;
+}
+
+.board-library-picture {
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.board-library-picture svg {
+  display: block;
+  overflow: visible;
+}
+
+/* The style panel: its controls are Tessera's (ColorGrid, Segmented, NumberField, Select). */
+.board-style {
+  display: flex;
+  flex-direction: column;
+}
+
+.board-style-scope,
+.board-style-empty {
+  padding: 8px 12px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.board-style .kui-panel-section-body > .kui-element {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The shape type's drop-down with its label before it, as Tessera's Choice lays its own out. */
+.board-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.board-choice .kui-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A colour of one's own: Tessera's ColorPicker in a popover. */
+.board-custom-color {
+  width: 240px;
+}
+
+.board-drop-target {
+  fill: color-mix(in srgb, var(--kit-primary) 5%, transparent);
+  stroke: var(--kit-primary);
+  pointer-events: none;
+}
+
+/* A selected mind-map node's quick controls (v1's WhiteboardMindMapQuickControls). */
+.board-mind-stem {
+  stroke: var(--kit-primary);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.board-mind-control {
+  cursor: pointer;
+}
+
+.board-mind-dot {
+  fill: var(--kit-primary);
+  fill-opacity: 0.85;
+  stroke: none;
+}
+
+.board-mind-collapse .board-mind-dot {
+  fill: var(--kb-paper, #ffffff);
+  stroke: var(--kit-primary);
+}
+
+.board-mind-control path {
+  fill: none;
+  stroke: var(--kit-primary-text);
+  stroke-linecap: round;
+}
+
+.board-mind-collapse path {
+  stroke: var(--kit-primary);
+}
+
+.board-mind-control text {
+  fill: var(--kit-primary-text);
+  font-weight: 700;
+  font-family: var(--kit-font-sans);
+  pointer-events: none;
+}
+
+.board-mind-control:hover .board-mind-dot {
+  fill-opacity: 1;
+}
+
+.board-mind-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.board-card-target {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.board-card-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 320px;
+}
+
+.board-templates-hint {
+  margin: 0 0 12px;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* Templates (panels/TemplateGallery.tsx): Tessera's Gallery of cards, the icon in the card's preview. */
+.board-templates .kui-gallery-preview {
+  justify-content: flex-start;
+  padding: 12px 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--kit-primary);
+}
+
+.board-templates .kui-gallery-item[data-card] {
+  padding-bottom: 8px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-card);
+  background: var(--kit-surface);
+}
+
+.board-templates .kui-gallery-item[data-card]:hover {
+  border-color: var(--kit-primary);
+  box-shadow: var(--kit-shadow-card);
+}
+
+.board-templates .kui-gallery-body {
+  padding: 0 12px;
+  color: var(--kit-text);
+}
+
+.board-template-name {
+  font-size: var(--kui-font-size-md);
+  font-weight: 600;
+}
+
+/*
+ * Workaround (kit-editor, @kition/sdk 0.5.2-stage.41): its styles.css, loaded after Tessera's, still
+ * has an old ribbon gallery on Tessera's class names (`.kui-gallery` a 60 px flex row with its
+ * overflow hidden, `.kui-gallery-item` 68–92 px wide with a border, a primary border on hover and a
+ * ring when pressed) that no SDK component draws. These rules put Tessera's own values back for
+ * the board's galleries (the shape library, the templates); they go when kit-editor drops its rules.
+ */
+.kui-gallery {
+  display: grid;
+  height: auto;
+  overflow: visible;
+  align-items: normal;
+}
+
+.kui-gallery-item {
+  flex-direction: row;
+  min-width: 0;
+  max-width: none;
+  padding: 2px;
+  border-color: transparent;
+  border-radius: var(--kui-radius-sm);
+  background: transparent;
+  white-space: normal;
+  text-align: center;
+}
+
+.kui-gallery-item:hover:not([data-selected]):not(:focus-visible) {
+  border-color: transparent;
+}
+
+.kui-gallery-item[aria-pressed='true']:not(:focus-visible) {
+  box-shadow: none;
+}
+
+/*
+ * The page tabs under the canvas (panels/PageTabs.tsx), as the kit family's part tabs (kition-sheet's
+ * sheet tabs): the host's theme tokens, so they follow its scheme.
+ */
+.board-pages {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 30px;
+  padding: 0 8px;
+  border-top: 1px solid var(--kit-border);
+  background: var(--kit-surface-muted);
+  color: var(--kit-text);
+}
+
+/* Tessera's compact Tabs (size 2xs) fill the strip; the row scrolls without a scrollbar (wheelScroll). */
+.board-page-strip {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.board-page-strip > .kui-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.board-page-strip .kui-tabs-list {
+  scrollbar-width: none;
+}
+
+.board-page-strip .kui-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * The selection bar (canvas/SelectionBar.tsx): the text bar's look, next to the selection; its
+ * menus are Tessera's popovers.
+ */
+.board-selection-bar {
+  white-space: nowrap;
+}
+
+.board-bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.board-bar-row {
+  display: flex;
+  gap: 2px;
+  padding: 0 6px;
+}
+
+/* The side panel puts its sections in the order App.tsx chooses (style first, or the library first). */
+.board-panel-order {
+  display: contents;
+}
+
+/* The folded library: one row of the same cells, scrolled sideways. */
+.board-library-row {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* A library cell dragged toward the canvas: the Gallery's copy under the pointer. */
+.board-library-ghost {
+  display: flex;
+  padding: 4px;
+  border: 1px solid var(--kit-primary);
+  border-radius: var(--kui-radius-md);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  opacity: 0.85;
+}
+
+/* The hint on an empty page: presses go through it to the canvas. */
+.board-empty-hint {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  z-index: 1;
+  max-width: 440px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-md);
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.board-empty-hint p {
+  margin: 0;
+}
+
+/* Tool lock on (Q): Tessera's Button at the top of the canvas; a press turns it off. */
+.board-tool-lock {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  z-index: 3;
+  gap: 6px;
+  transform: translateX(-50%);
+}
+
+/* The keyboard shortcuts (panels/Shortcuts.tsx). */
+.board-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.board-shortcuts-title {
+  margin: 0 0 4px;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+}
+
+.board-shortcuts dl {
+  margin: 0;
+}
+
+.board-shortcuts-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.board-shortcuts-row dt {
+  display: inline-flex;
+  flex: 0 0 96px;
+  gap: 2px;
+}
+
+.board-shortcuts-row dd {
+  margin: 0;
+  color: var(--kit-text-muted);
+}
+
+.board-shortcuts kbd {
+  min-width: 14px;
+  padding: 0 4px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface-muted);
+  color: var(--kit-text);
+  font-family: inherit;
+  font-size: var(--kui-font-size-xs);
+  text-align: center;
+}
+
+/* Insert › From text…: the text on the left, the engine's preview on the right. */
+.kui-dialog:has(.board-ttd) {
+  max-width: min(980px, 94vw);
+}
+
+.board-ttd {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(900px, 86vw);
+}
+
+.board-ttd-hint {
+  margin: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.board-ttd-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 12px;
+  height: min(440px, 58vh);
+}
+
+.board-ttd-source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.board-ttd-text {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  font-family: var(--kit-font-mono);
+  font-size: var(--kui-font-size-sm);
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.board-ttd-output {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.board-ttd-preview {
+  --kb-paper: #ffffff;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-md);
+  background: var(--kb-paper, #ffffff);
+}
+
+.board-ttd-svg {
+  position: absolute;
+  inset: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 120ms;
+}
+
+.board-ttd-svg svg {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+}
+
+.board-ttd-dimmed {
+  opacity: 0.15;
+}
+
+.board-ttd-error {
+  position: absolute;
+  inset: auto 12px 12px 12px;
+  padding: 8px 10px;
+  border-radius: var(--kui-radius-md);
+  border: 1px solid var(--kit-danger);
+  background: var(--kit-surface);
+  color: var(--kit-danger);
+  font-size: var(--kui-font-size-sm);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.board-ttd-counts {
+  min-height: 16px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.board-ttd-ignored {
+  font-size: var(--kui-font-size-sm);
+}
+
+.board-ttd-shortcut {
+  margin-right: auto;
+  font-size: var(--kui-font-size-sm);
+}

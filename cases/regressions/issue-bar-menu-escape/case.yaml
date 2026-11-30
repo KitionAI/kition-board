@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-bar-menu-escape
+feature: board.editor.selection-bar
+intent: >-
+  A selection bar menu (fill, colour, arrowheads, align, more) closed with Escape gives the keys
+  back to the canvas, as a choice in it does: the next Escape clears the selection and a tool letter
+  picks its tool. Before, the focus stayed on the bar's button, so Escape, the tool letters and ?
+  did nothing until the person clicked the canvas (seen in the Classic, Menus and Single line
+  layouts, dark and zh-CN).
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: bar-menu-escape
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

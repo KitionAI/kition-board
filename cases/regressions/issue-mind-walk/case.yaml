@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-mind-walk
+feature: board.editor.mindmap
+intent: >-
+  With one mind-map node selected, the arrow keys go from node to node by the map's direction:
+  toward the root to the parent, away from it to the shown child nearest across, the two others to
+  the sibling before or after on the same side; nothing moves. Before, they nudged the node off its
+  layout place by 1 unit.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: mind-walk
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

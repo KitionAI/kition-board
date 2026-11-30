@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-numeric-limits
+feature: board.agent.environment
+intent: Command schemas publish the engine's numeric limits and whole-value or path JSON member edits enforce the same bounds atomically.
+layer: gate
+source: {kind: synthetic, from: bindings/headless/tests/numeric_limits.rs, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-board, test: numeric_limits}
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

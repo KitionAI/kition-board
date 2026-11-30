@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-menus-zh
+feature: board.platform.display-modes
+intent: >-
+  Opened in zh-CN, the menus (编辑, 插入, 排列, 视图) and the engine commands they list read in Chinese, as
+  the rest of the editor does. Before, the editor gave kit-editor no phrases, so the menu names and
+  every command row (Duplicate, Group, Tidy up, New page, ...) stayed English in a Chinese editor.
+layer: gate
+dimension: platform
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: menus-zh
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

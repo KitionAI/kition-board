@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-pen-preview
+feature: board.editor.ink
+intent: >-
+  The line drawn while the pen is dragged has the stroke's own colour, width and opacity (red,
+  weight L: 4 board units, as wide on the board as the stroke the engine then draws). Before, the
+  preview was a fixed 2.5-pixel ink line whatever the style.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: pen-look
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

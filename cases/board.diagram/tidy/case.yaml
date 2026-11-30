@@ -1,0 +1,21 @@
+format: 1
+id: board.diagram/tidy
+feature: board.diagram
+intent: >-
+  layout.apply lays a heap of overlapping shapes and the connectors among them out in one undo
+  step, after which board_check reports none of the three layout codes; its top-left corner stays;
+  tidying a tidy diagram changes nothing; locked, grouped, turned and mind-map elements stay where
+  they are and are listed as skipped with why; a frame's elements stay in the frame, which grows.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/diagram.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram, filter: tidy }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

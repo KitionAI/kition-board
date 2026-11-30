@@ -1,0 +1,23 @@
+format: 1
+id: board.diagram/add
+feature: board.diagram
+intent: >-
+  diagram.add makes a ten-node flow chart from nodes and edges without coordinates, in one undo
+  step, each box sized to its text and the whole laid out in layers, in every direction, with cycles,
+  loops and separate parts; board_check then reports none of board.overlap,
+  board.connector-crosses-node and board.overlapping-label (the flow chart: nothing at all), no
+  connector is drawn through a box it does not join, the same input gives the same layout, and 500
+  nodes with 1000 edges are laid out.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/diagram.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

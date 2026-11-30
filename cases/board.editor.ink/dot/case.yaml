@@ -1,0 +1,24 @@
+format: 1
+id: board.editor.ink/dot
+feature: board.editor.ink
+intent: >-
+  A click with the pen, without a drag, leaves a dot where it was clicked: a stroke a hair long
+  whose round ends draw it as wide as the line. Before, a click left nothing.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: pen-dot
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

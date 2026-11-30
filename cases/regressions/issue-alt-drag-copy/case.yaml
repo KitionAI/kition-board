@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-alt-drag-copy
+feature: board.editor.transform
+intent: >-
+  A shape dragged with Alt held from the press leaves the original where it was (drawn there during
+  the drag) and drops a copy at the drop, selected, in one undo step; Alt let go before the drop
+  makes it a plain move. Before, Alt held from the press moved the shape without snapping and only
+  Alt pressed during the drag copied.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of the editor"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/canvas.mjs
+      scenario: alt-copy
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

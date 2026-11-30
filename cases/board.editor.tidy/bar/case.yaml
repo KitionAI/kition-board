@@ -1,0 +1,25 @@
+format: 1
+id: board.editor.tidy/bar
+feature: board.editor.tidy
+intent: >-
+  Four flow-chart shapes heaped on each other with connectors, selected with a marquee, are laid out
+  by Tidy up in the selection bar's Align menu: no shape overlaps another, no connector is drawn
+  through a shape it does not join, the keys are the canvas's again, and one Undo puts the heap back.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: tidy-bar
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

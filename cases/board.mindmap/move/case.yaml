@@ -1,0 +1,22 @@
+format: 1
+id: board.mindmap/move
+feature: board.mindmap
+intent: >-
+  mindmap.move puts a node with everything below it under another node of its map, or at another
+  place among its siblings (`index`), and lays the map out again in one undo step; under a two-way
+  map's root the node takes the side asked for or the side its branch was on; a collapsed parent
+  opens; a node never moves under itself or below itself, the root never moves, nor a node into
+  another map; bad and hostile parameters answer typed errors and change nothing.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/mindmap_move.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: mindmap_move }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

@@ -1,0 +1,14 @@
+format: 1
+id: regressions/issue-guard-derived-results
+feature: board.agent.guard
+intent: Derived writes hold their actual geometry, membership and content inputs; unrelated edits apply and the complete saved result contains both writers' edits.
+layer: gate
+timeout_s: 60
+source: {kind: synthetic, from: bindings/headless/tests/guard_matrix.rs, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-board, test: guard_matrix, filter: derived_results_matrix}
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

@@ -1,0 +1,27 @@
+format: 1
+id: board.editor.from-text/mermaid
+feature: board.editor.from-text
+intent: >-
+  In the From text dialog the Mermaid example (with a subgraph) is previewed with its frame; a
+  click line is refused with its line number over the dimmed preview and Insert waits (styling lines
+  are left out: regressions/issue-mermaid-styling); Insert places
+  the flow chart with its frame selected, the keys are the canvas's again, and one Undo takes it
+  away.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: ttd-mermaid
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

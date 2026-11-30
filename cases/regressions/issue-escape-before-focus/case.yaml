@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-escape-before-focus
+feature: board.editor.text-box
+intent: >-
+  An Escape pressed right after a double-click opened a shape's text box, before the box took the
+  focus (it takes it once the press that opened it is over), closes the box as an Escape in it does,
+  the shape still selected and its text unchanged, and the next Escape clears the selection. Before,
+  the canvas dropped that Escape while a box was open, so the box stayed open and the next Escape
+  only closed it (seen in the group-drill scenario on Linux Chromium).
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a CI run of web/tests/hand/canvas.mjs (group-drill)"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/text.mjs
+      scenario: escape-before-focus
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

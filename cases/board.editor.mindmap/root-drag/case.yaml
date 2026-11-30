@@ -1,0 +1,24 @@
+format: 1
+id: board.editor.mindmap/root-drag
+feature: board.editor.mindmap
+intent: >-
+  Dragging a mind map's root moves the whole map with it, every node by the same amount, and its
+  branches stay bound.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: mind-root-drag
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-11-28"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]
