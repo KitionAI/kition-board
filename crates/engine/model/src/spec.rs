@@ -92,6 +92,9 @@ pub const COMMANDS: &[Spec] = &[
     spec("page.move", "Move page", VIEW),
     Spec { mutates: false, ..spec("page.activate", "Show page", None) },
     Spec { mutates: false, ..spec("file.export", "Export", None) },
+    Spec { mutates: false, ..spec("file.print", "Print", None) },
+    Spec { mutates: false, ..spec("file.inspect", "Inspect", None) },
+    Spec { mutates: false, ..spec("file.properties", "Properties", None) },
     Spec { mutates: false, ..spec("file.render", "Preview a view", None) },
     spec("link.retarget", "Retarget links", None),
 ];
@@ -149,6 +152,11 @@ fn points(description: &str) -> Value {
 
 fn page() -> Value {
     text("The page's id; the shown page when absent")
+}
+
+/// A range of page numbers (KitCommon CM-F2 `pages`).
+fn pages(description: &str) -> Value {
+    text(description)
 }
 
 fn color(description: &str) -> Value {
@@ -464,12 +472,18 @@ pub fn schema(id: &str) -> Option<Value> {
         }),
         "file.export" => json!({
             "format": required(choice(&["png", "svg", "pdf"], "The file to write")),
-            "page": page(),
-            "frame": text("One frame and what is in it, instead of the whole page"),
-            "scale": number(0.1, 8.0, "PNG pixels per board unit, 0.1 to 8 (2 by default)"),
-            "background": { "type": "boolean", "description": "A white page behind the board (true by default; PDF pages are always white)" },
-            "fit": { "type": "boolean", "description": "A PNG too large at its scale is drawn at the largest scale that fits instead of refused" },
+            "pages": pages("The pages, by number from 1 in the board's order: \"2\", or a range such as \"1-3,5\" (one page for png and svg, any for pdf); the shown page when absent"),
+            "frame": text("One frame and what is in it, instead of the whole page; it must be on the page exported"),
+            "scale": { "type": "number", "minimum": 0.1, "maximum": 8.0, "default": 2.0, "description": "Formats: png. Pixels per board unit, 0.1 to 8 (2 by default)" },
+            "background": { "type": "string", "default": "#ffffff", "description": "Formats: png, svg. The colour behind the board, #rrggbb, or \"transparent\" (white by default; a PDF page is always white)" },
+            "fit": { "type": "boolean", "default": false, "description": "Formats: png. A picture too large at its scale is drawn at the largest scale that fits instead of refused" },
         }),
+        "file.print" => json!({
+            "pages": pages("The pages, by number from 1 in the board's order: \"2\", or a range such as \"1-3,5\"; every page when absent"),
+            "copies": { "type": "integer", "minimum": 1, "maximum": 99, "default": 1, "description": "How many times the pages are printed, 1 to 99" },
+        }),
+        "file.inspect" => json!({}),
+        "file.properties" => json!({}),
         "file.render" => json!({
             "target": {
                 "type": "object",
@@ -624,8 +638,15 @@ pub fn description(id: &str) -> &'static str {
         "page.move" => "Moves a page to a new position among the pages, or one step earlier or later.",
         "page.activate" => "Shows a page in the editor; this is view state, not an undo step, and the document does not change.",
         "file.export" => {
-            "Draws the shown page (or `page`, or one frame) as PNG, SVG or PDF and answers the file as base64 without changing the board."
+            "Draws the shown page (or the pages `pages` names, or one frame) as PNG, SVG or PDF and answers the file as base64 without changing the board."
         }
+        "file.print" => {
+            "Draws the pages (every page by default) as one PDF to print, answered as file.export answers a file, without changing the board."
+        }
+        "file.inspect" => {
+            "Reads the structure of the whole board: its title, its pages in order with their element counts and areas, and the element count."
+        }
+        "file.properties" => "Reads the board's facts (title, pages, elements, frames, connectors, pictures); a board has no metadata to change.",
         "file.render" => {
             "Draws one view of the board as a PNG (a page, a frame, an element or an area, by id) for looking at it, without changing the board or the page the editor shows; the same call answers the same picture."
         }
@@ -708,6 +729,29 @@ pub fn output(id: &str) -> Option<Value> {
             "edges": { "type": "integer", "required": true, "description": "How many connectors (edges or branches) it makes" },
             "frames": { "type": "integer", "required": true, "description": "How many frames (subgraphs) it makes" },
             "ignored": { "type": "integer", "required": true, "description": "How many lines had styling the import leaves out (a flowchart's classDef, style, linkStyle, class and ::: classes; 0 for an outline)" },
+        } }),
+        "file.print" => json!({ "type": "object", "additionalProperties": false, "properties": {
+            "format": { "type": "string", "required": true, "enum": ["pdf"] },
+            "mime": { "type": "string", "required": true },
+            "extension": { "type": "string", "required": true },
+            "base64": { "type": "string", "required": true, "description": "The PDF's bytes" },
+            "width": { "type": "number", "required": true, "description": "The first page's width in board units" },
+            "height": { "type": "number", "required": true, "description": "The first page's height in board units" },
+        } }),
+        "file.inspect" => json!({ "type": "object", "additionalProperties": false, "properties": {
+            "title": { "type": "string", "required": true },
+            "pages": { "type": "array", "required": true, "description": "The pages in the board's order", "items": { "type": "object", "additionalProperties": false, "properties": {
+                "id": { "type": "string", "required": true },
+                "name": { "type": "string", "required": true },
+                "elements": { "type": "integer", "required": true },
+                "area": { "type": "json", "required": true, "description": "The page's document area" } } } },
+            "elements": { "type": "integer", "required": true, "description": "Every element on every page" },
+            "missingBlobs": { "type": "array", "required": true, "items": { "type": "string" }, "description": "Pictures whose bytes the board does not hold" },
+        } }),
+        "file.properties" => json!({ "type": "object", "additionalProperties": false, "properties": {
+            "facts": { "type": "array", "required": true, "items": { "type": "object", "additionalProperties": false, "properties": {
+                "label": { "type": "string", "required": true }, "value": { "type": "string", "required": true } } } },
+            "metadata": { "type": "object", "required": true, "additionalProperties": true, "description": "What a person may change: nothing on a board" },
         } }),
         "file.export" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "format": { "type": "string", "required": true, "enum": ["png", "svg", "pdf"] },

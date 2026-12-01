@@ -231,6 +231,45 @@ impl BoardDocument {
         }
     }
 
+    /// `file.inspect` → the structure of the whole board: its title, its pages in order (id, name,
+    /// element count and document area), the element count and the pictures whose bytes are
+    /// missing. The page the editor shows is not part of the file, and not answered.
+    pub(crate) fn file_inspect(&self, _params: &Value) -> Result<Value, String> {
+        let model = self.session.model();
+        Ok(json!({
+            "title": model.title(),
+            "pages": model
+                .pages()
+                .iter()
+                .map(|page| json!({ "id": page.id.as_str(), "name": page.name, "elements": page.elements.len(), "area": kition_board_scene::area(model, Some(page)).to_json() }))
+                .collect::<Vec<_>>(),
+            "elements": model.element_count(),
+            "missingBlobs": self.missing_blobs(),
+        }))
+    }
+
+    /// `file.properties` → `{ facts, metadata }` (KitCommon 3.1): the board's facts (its title, how
+    /// many pages, elements, frames, connectors and pictures) as `{ label, value }` rows, and its
+    /// metadata a person may change, which a board has none of.
+    pub(crate) fn file_properties(&self, _params: &Value) -> Result<Value, String> {
+        use kition_board_kdm::Kind;
+        let model = self.session.model();
+        let count =
+            |kind: Kind| model.pages().iter().map(|page| model.elements_of(page).filter(|element| element.kind == kind).count()).sum::<usize>();
+        let fact = |label: &str, value: String| json!({ "label": label, "value": value });
+        Ok(json!({
+            "facts": [
+                fact("Title", model.title().to_owned()),
+                fact("Pages", model.pages().len().to_string()),
+                fact("Elements", model.element_count().to_string()),
+                fact("Frames", count(Kind::Frame).to_string()),
+                fact("Connectors", count(Kind::Connector).to_string()),
+                fact("Pictures", count(Kind::Image).to_string()),
+            ],
+            "metadata": {},
+        }))
+    }
+
     /// Hashes the view references that the store lacks (pictures whose bytes have not arrived).
     pub fn missing_blobs(&self) -> Vec<String> {
         self.session.model().image_hashes().into_iter().filter(|hash| !self.blobs.contains(hash)).collect()
@@ -581,6 +620,9 @@ impl BoardDocument {
             "connector.getRoute" => self.connector_route(&params),
             "diagram.getPreview" => self.diagram_preview(&params),
             "file.export" => self.export_file(&params),
+            "file.print" => self.print_file(&params),
+            "file.inspect" => self.file_inspect(&params),
+            "file.properties" => self.file_properties(&params),
             "file.render" => self.render_view(&params),
             _ if !kition_board_model::mutates(command) => Ok(kition_board_model::read(self.session.model(), command, &params)?),
             _ => {

@@ -57,7 +57,7 @@ fn references(command: &str) -> Vec<(&'static str, &'static str)> {
             ("move.ids", "Element"),
         ]),
         "page.rename" | "page.duplicate" | "page.delete" | "page.move" | "page.activate" => out.push(("page", "Page")),
-        "file.export" => out.extend([("page", "Page"), ("frame", "Element")]),
+        "file.export" => out.push(("frame", "Element")),
         "file.render" => out.extend([("target.frame", "Element"), ("target.objectId", "Element")]),
         _ => {}
     }

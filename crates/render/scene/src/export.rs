@@ -1,7 +1,8 @@
-//! Exports (design note 5.1 `file.export`): a page, or one frame and what is in it, as PNG, SVG or
-//! PDF, drawn from the same scene the editor shows (`raster::scene_svg`). SVG is written with the
-//! text as outlines, so it shows the same anywhere; PDF is vector (krilla-svg), with the text
-//! embedded; PNG is the raster at a scale.
+//! Exports (design note 5.1 `file.export`, and `file.print`): a page, or one frame and what is in
+//! it, as PNG, SVG or PDF, or several pages as one PDF, drawn from the same scene the editor shows
+//! (`raster::scene_svg`). SVG is written with the text as outlines, so it shows the same anywhere;
+//! PDF is vector (krilla-svg), with the text embedded, one PDF page per board page; PNG is the
+//! raster at a scale.
 //!
 //! Ported from Kition's `packages/board-editor/src/lib/boardExport.ts` and `boardFrameExport.ts`
 //! (what an export covers: the page's content with a margin, or a frame and its descendants); the
@@ -73,8 +74,8 @@ pub struct Request<'a> {
     pub frame: Option<&'a Element>,
     /// PNG pixels per board unit.
     pub scale: f64,
-    /// A white page behind the elements (else transparent; PDF pages are always white).
-    pub background: bool,
+    /// The colour behind the elements (`#rrggbb`), or none (transparent); PDF pages are always white.
+    pub background: Option<&'a str>,
     /// A PNG too large at `scale` is drawn at the largest scale that fits (v1's
     /// `getWhiteboardPngRasterSize`) instead of refused.
     pub fit: bool,
@@ -98,7 +99,7 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
     let (w, h) = (view.width().max(1.0), view.height().max(1.0));
     let inside: Option<HashSet<ObjectId>> = request.frame.map(|frame| model.with_descendants(&frame.id).into_iter().collect());
     let include = |element: &Element| inside.as_ref().is_none_or(|ids| ids.contains(&element.id));
-    let background = (request.background || request.format == Format::Pdf).then_some("#ffffff");
+    let background = if request.format == Format::Pdf { Some("#ffffff") } else { request.background };
     let tree_of = |blobs: &dyn BlobSource| {
         let svg = scene_svg(model, page, view, (w, h), background, blobs, &include);
         let options = usvg::Options { fontdb: fonts(), font_family: "sans-serif".to_owned(), ..usvg::Options::default() };
@@ -124,28 +125,67 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
             Ok(Exported { bytes, width: pw, height: ph })
         }
         Format::Pdf => {
-            let size =
-                krilla::geom::Size::from_wh((w * POINTS_PER_UNIT) as f32, (h * POINTS_PER_UNIT) as f32).ok_or("the page is too small for a PDF")?;
-            // The PDF writer decodes pictures itself and refuses a damaged one: those are drawn as
-            // missing pictures (as the editor draws a picture whose bytes it lacks), and if the
-            // writer still refuses, every picture is.
-            let checked = Without { inner: blobs, broken: damaged_pictures(model, page, blobs) };
-            let bytes = match pdf(&tree_of(&checked)?, size) {
-                Ok(bytes) => bytes,
-                Err(_) => pdf(&tree_of(&Without { inner: blobs, broken: all_pictures(model, page) })?, size)?,
-            };
+            let size = pdf_size(w, h)?;
+            let bytes = pdf(&[(tree_of, size)], &[(model, page)], blobs)?;
             Ok(Exported { bytes, width: w, height: h })
         }
     }
 }
 
-/// One page of vector PDF holding `tree` at `size` (points).
-fn pdf(tree: &usvg::Tree, size: krilla::geom::Size) -> Result<Vec<u8>, String> {
+/// `pages` as one PDF, a PDF page for each board page (its content with a margin), on white.
+pub fn export_pdf(model: &BoardModel, pages: &[&PageView], blobs: &dyn BlobSource) -> Result<Exported, String> {
+    let first = pages.first().ok_or("invalid-params: no page to write")?;
+    let first_view = covered(model, first, None);
+    let mut drawn = Vec::with_capacity(pages.len());
+    for page in pages {
+        let view = covered(model, page, None);
+        let (w, h) = (view.width().max(1.0), view.height().max(1.0));
+        let page = *page;
+        let tree_of = move |blobs: &dyn BlobSource| {
+            let svg = scene_svg(model, page, view, (w, h), Some("#ffffff"), blobs, &|_: &Element| true);
+            let options = usvg::Options { fontdb: fonts(), font_family: "sans-serif".to_owned(), ..usvg::Options::default() };
+            usvg::Tree::from_str(&svg, &options).map_err(|error| format!("the board scene did not parse: {error}"))
+        };
+        drawn.push((tree_of, pdf_size(w, h)?));
+    }
+    let places: Vec<(&BoardModel, &PageView)> = pages.iter().map(|page| (model, *page)).collect();
+    let bytes = pdf(&drawn, &places, blobs)?;
+    Ok(Exported { bytes, width: first_view.width().max(1.0), height: first_view.height().max(1.0) })
+}
+
+/// A PDF page's size in points for `w` × `h` board units.
+fn pdf_size(w: f64, h: f64) -> Result<krilla::geom::Size, String> {
+    krilla::geom::Size::from_wh((w * POINTS_PER_UNIT) as f32, (h * POINTS_PER_UNIT) as f32)
+        .ok_or_else(|| "the page is too small for a PDF".to_owned())
+}
+
+/// Vector PDF of one page per `(tree_of, size)`, drawn from `blobs`. The PDF writer decodes
+/// pictures itself and refuses a damaged one: those are drawn as missing pictures (as the editor
+/// draws a picture whose bytes it lacks), and if the writer still refuses, every picture is.
+fn pdf<F>(drawn: &[(F, krilla::geom::Size)], places: &[(&BoardModel, &PageView)], blobs: &dyn BlobSource) -> Result<Vec<u8>, String>
+where
+    F: Fn(&dyn BlobSource) -> Result<usvg::Tree, String>,
+{
+    let damaged: HashSet<String> = places.iter().flat_map(|(model, page)| damaged_pictures(model, page, blobs)).collect();
+    let checked = Without { inner: blobs, broken: damaged };
+    let trees =
+        |source: &dyn BlobSource| drawn.iter().map(|(tree_of, size)| tree_of(source).map(|tree| (tree, *size))).collect::<Result<Vec<_>, String>>();
+    match pdf_pages(&trees(&checked)?) {
+        Ok(bytes) => Ok(bytes),
+        Err(_) => {
+            let all: HashSet<String> = places.iter().flat_map(|(model, page)| all_pictures(model, page)).collect();
+            pdf_pages(&trees(&Without { inner: blobs, broken: all })?)
+        }
+    }
+}
+
+/// Vector PDF with a page for each `(tree, size)` (points).
+fn pdf_pages(trees: &[(usvg::Tree, krilla::geom::Size)]) -> Result<Vec<u8>, String> {
     let mut document = krilla::Document::new();
-    {
-        let mut pdf_page = document.start_page_with(krilla::page::PageSettings::new(size));
+    for (tree, size) in trees {
+        let mut pdf_page = document.start_page_with(krilla::page::PageSettings::new(*size));
         let mut surface = pdf_page.surface();
-        krilla_svg::SurfaceExt::draw_svg(&mut surface, tree, size, krilla_svg::SvgSettings::default())
+        krilla_svg::SurfaceExt::draw_svg(&mut surface, tree, *size, krilla_svg::SvgSettings::default())
             .ok_or("the board did not draw into the PDF")?;
         surface.finish();
         pdf_page.finish();

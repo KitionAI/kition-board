@@ -73,7 +73,7 @@ pub fn objects(id: &str) -> &'static [&'static str] {
         "mindmap.move" => &["parent"],
         "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.move"
         | "page.activate" | "diagram.add" | "diagram.import" | "layout.apply" => &["page"],
-        "file.export" => &["page", "frame"],
+        "file.export" => &["frame"],
         "file.render" => &["target.frame", "target.objectId"],
         _ => &[],
     }
@@ -93,7 +93,7 @@ pub fn object_types(id: &str) -> &'static [(&'static str, &'static [&'static str
         "connector.getRoute" => ROUTE_TYPES,
         "mindmap.move" => &[("node", &["Element"]), ("parent", &["Element"])],
         "layout.apply" => &[("ids", &["Element"]), ("page", &["Page"])],
-        "file.export" => &[("page", &["Page"]), ("frame", &["Element"])],
+        "file.export" => &[("frame", &["Element"])],
         "file.render" => &[("target.page", &["Page"]), ("target.frame", &["Element"]), ("target.objectId", &["Element"])],
         "edit.paste" => PASTE_TYPES,
         "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.move"

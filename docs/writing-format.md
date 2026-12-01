@@ -4,7 +4,7 @@ How a model writes Kition Board documents: the steps it sends, how it names what
 what a new document starts with, the named values commands accept, and worked examples.
 The package ships the short version for models as [agent/guide.md](../agent/guide.md); this file is
 the complete reference it is drawn from. Everything below comes from the engine itself
-(its 55 commands and their parameter schemas, and what `inspect` reports) and from the guide.
+(its 58 commands and their parameter schemas, and what `inspect` reports) and from the guide.
 
 ## What a model writes
 
@@ -41,7 +41,7 @@ Commands by namespace (the part of the id before the first dot):
 | `diagram` | 3 | 2 | 3 | `diagram.add`, `diagram.import`, `diagram.getPreview` |
 | `edit` | 4 | 3 | 4 | `edit.undo`, `edit.redo`, `edit.copy` |
 | `element` | 12 | 11 | 12 | `element.duplicate`, `element.delete`, `element.add` |
-| `file` | 2 | 0 | 2 | `file.export`, `file.render` |
+| `file` | 5 | 0 | 5 | `file.export`, `file.print`, `file.inspect`, `file.properties`, `file.render` |
 | `frame` | 2 | 2 | 2 | `frame.add`, `frame.fit` |
 | `image` | 2 | 2 | 2 | `image.insert`, `image.setAlt` |
 | `layout` | 5 | 5 | 5 | `layout.align`, `layout.distribute`, `layout.stack`, `layout.apply` |

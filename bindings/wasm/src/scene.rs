@@ -294,33 +294,44 @@ impl BoardDocument {
         Ok(json!({ "connectors": answers }))
     }
 
-    /// `file.export { format: png | svg | pdf, page?, frame?, scale?, background?, fit? }` →
-    /// `{ format, mime, extension, base64, width, height }`: the shown page (or `page`), or one
-    /// frame and what is in it, drawn from the editor's scene. A reading command: the board does
-    /// not change. It is the command `board_export` runs (`kit.json` `agent.export`, whose `data`
-    /// is `base64`); it names no file, the host writes it.
+    /// `file.export { format: png | svg | pdf, pages?, frame?, scale?, background?, fit? }` →
+    /// `{ format, mime, extension, base64, width, height }`: the shown page (or the pages `pages`
+    /// names, counted from 1; several only for PDF), or one frame and what is in it, drawn from the
+    /// editor's scene. A parameter that does not apply to the format is refused (KitCommon CM-F3).
+    /// A reading command: the board does not change. It is the command `board_export` runs
+    /// (`kit.json` `agent.export`, whose `data` is `base64`); it names no file, the host writes it.
     pub fn export_file(&self, params: &Value) -> Result<Value, String> {
-        use base64::Engine as _;
         let (format, exported) = self.export_bytes(params)?;
-        Ok(json!({
-            "format": format.extension(),
-            "mime": format.mime(),
-            "extension": format.extension(),
-            "base64": base64::engine::general_purpose::STANDARD.encode(&exported.bytes),
-            "width": exported.width,
-            "height": exported.height,
-        }))
+        Ok(file_answer(format, &exported))
     }
 
     /// What `file.export` draws for `params`, as the file's bytes.
     pub(crate) fn export_bytes(&self, params: &Value) -> Result<(kition_board_scene::export::Format, kition_board_scene::export::Exported), String> {
-        use kition_board_scene::export::{Format, Request, export};
+        use kition_board_scene::export::{Format, Request, export, export_pdf};
         let model = self.session.model();
         let name = params.get("format").and_then(Value::as_str).ok_or("invalid-params: `format` must be png, svg or pdf")?;
         let format = Format::parse(name).ok_or_else(|| format!("invalid-params: `format` must be png, svg or pdf, not {name}"))?;
-        let page = match params.get("page").and_then(Value::as_str) {
-            Some(page) => model.page(&ObjectId::from_string(page)).ok_or_else(|| format!("not-found: no page {page}"))?,
-            None => self.active_page().ok_or("not-found: the board has no page")?,
+        // CM-F3: a parameter that does not apply to the format is refused, not ignored.
+        let applies: &[&str] = match format {
+            Format::Png => &["scale", "fit", "background"],
+            Format::Svg => &["background"],
+            Format::Pdf => &[],
+        };
+        if let Some(other) =
+            ["scale", "fit", "background"].into_iter().find(|key| params.get(*key).is_some_and(|value| !value.is_null()) && !applies.contains(key))
+        {
+            return Err(format!("invalid-params: `{other}` does not apply to {name}"));
+        }
+        let pages = match params.get("pages") {
+            None | Some(Value::Null) => vec![self.active_page().ok_or("not-found: the board has no page")?],
+            Some(Value::String(range)) => self.pages_in(range)?,
+            Some(_) => return Err("invalid-params: `pages` must be a string such as \"2\" or \"1-3,5\"".into()),
+        };
+        // The one page a PNG, an SVG or a frame is drawn from; several only make a PDF.
+        let single = match pages.as_slice() {
+            [one] => Some(*one),
+            _ if format != Format::Pdf => return Err(format!("invalid-params: {name} writes one page, and `pages` names {}", pages.len())),
+            _ => None,
         };
         let frame = match params.get("frame").and_then(Value::as_str) {
             Some(id) => {
@@ -328,7 +339,7 @@ impl BoardDocument {
                 if element.kind != Kind::Frame {
                     return Err(format!("invalid-params: {id} is a {}, not a frame", element.kind.as_str()));
                 }
-                if model.page_of(&element.id).map(|found| &found.id) != Some(&page.id) {
+                if single.is_none() || model.page_of(&element.id).map(|found| &found.id) != single.map(|page| &page.id) {
                     return Err("invalid-params: the frame is on another page".into());
                 }
                 Some(element)
@@ -343,15 +354,76 @@ impl BoardDocument {
                 .ok_or("invalid-params: `scale` must be between 0.1 and 8")?,
         };
         let background = match params.get("background") {
-            None | Some(Value::Null) => true,
-            Some(value) => value.as_bool().ok_or("invalid-params: `background` must be true or false")?,
+            None | Some(Value::Null) => Some("#ffffff"),
+            Some(Value::String(value)) if value == "transparent" => None,
+            Some(Value::String(value)) if is_color(value) => Some(value.as_str()),
+            Some(_) => return Err("invalid-params: `background` must be a colour (#rrggbb) or \"transparent\"".into()),
         };
         let fit = match params.get("fit") {
             None | Some(Value::Null) => false,
             Some(value) => value.as_bool().ok_or("invalid-params: `fit` must be true or false")?,
         };
-        let exported = export(model, page, &Request { format, frame, scale, background, fit }, &self.blobs)?;
+        let exported = match single {
+            Some(page) => export(model, page, &Request { format, frame, scale, background, fit }, &self.blobs)?,
+            None => export_pdf(model, &pages, &self.blobs)?,
+        };
         Ok((format, exported))
+    }
+
+    /// `file.print { pages?, copies? }` → the pages (every page when `pages` is absent) as one PDF,
+    /// answered as `file.export` answers a file; the host's print dialog prints it (KitCommon
+    /// CM-F15). `copies` repeats the pages that many times. The board does not change.
+    pub(crate) fn print_file(&self, params: &Value) -> Result<Value, String> {
+        use kition_board_scene::export::{Format, export_pdf};
+        let model = self.session.model();
+        let pages = match params.get("pages") {
+            None | Some(Value::Null) => model.pages().iter().collect(),
+            Some(Value::String(range)) => self.pages_in(range)?,
+            Some(_) => return Err("invalid-params: `pages` must be a string such as \"2\" or \"1-3,5\"".into()),
+        };
+        let copies = match params.get("copies") {
+            None | Some(Value::Null) => 1,
+            Some(value) => value
+                .as_u64()
+                .filter(|copies| (1..=MAX_COPIES).contains(copies))
+                .ok_or_else(|| format!("invalid-params: `copies` must be a whole number from 1 to {MAX_COPIES}"))?,
+        };
+        let mut printed = Vec::new();
+        for _ in 0..copies {
+            printed.extend(pages.iter().copied());
+        }
+        Ok(file_answer(Format::Pdf, &export_pdf(model, &printed, &self.blobs)?))
+    }
+
+    /// The pages a range names (`"2"`, `"1-3,5"`), counted from 1 in the board's order, in order.
+    fn pages_in(&self, range: &str) -> Result<Vec<&kition_board_kdm::PageView>, String> {
+        let all = self.session.model().pages();
+        let count = all.len();
+        let bad = || format!("invalid-params: `pages` is \"{range}\": give page numbers from 1 such as \"2\" or \"1-3,5\"");
+        let number = |text: &str| text.trim().parse::<usize>().ok().filter(|n| *n >= 1);
+        let mut picked: Vec<usize> = Vec::new();
+        for part in range.split(',') {
+            let (from, to) = match part.split_once('-') {
+                Some((from, to)) => (number(from).ok_or_else(bad)?, number(to).ok_or_else(bad)?),
+                None => {
+                    let one = number(part).ok_or_else(bad)?;
+                    (one, one)
+                }
+            };
+            if from > to {
+                return Err(bad());
+            }
+            if to > count {
+                return Err(format!("not-found: `pages` names page {to}, and the board has {count}"));
+            }
+            for n in from..=to {
+                if !picked.contains(&n) {
+                    picked.push(n);
+                }
+            }
+        }
+        picked.sort_unstable();
+        Ok(picked.into_iter().filter_map(|n| all.get(n - 1)).collect())
     }
 
     /// `diagram.getPreview { format, text }`: what
@@ -447,4 +519,25 @@ fn outline_json(shape: &str) -> Option<Value> {
         Outline::Polygon(list) => Some(Value::Array(list.iter().map(|(fx, fy)| json!([fx, fy])).collect())),
         Outline::Slant(fx, fy) => Some(json!({ "slant": [fx, fy] })),
     }
+}
+
+/// The most copies `file.print` writes.
+const MAX_COPIES: u64 = 99;
+
+/// A written file as `file.export` and `file.print` answer it.
+fn file_answer(format: kition_board_scene::export::Format, exported: &kition_board_scene::export::Exported) -> Value {
+    use base64::Engine as _;
+    json!({
+        "format": format.extension(),
+        "mime": format.mime(),
+        "extension": format.extension(),
+        "base64": base64::engine::general_purpose::STANDARD.encode(&exported.bytes),
+        "width": exported.width,
+        "height": exported.height,
+    })
+}
+
+/// A colour written `#rgb` or `#rrggbb`.
+fn is_color(value: &str) -> bool {
+    value.strip_prefix('#').is_some_and(|hex| (hex.len() == 3 || hex.len() == 6) && hex.chars().all(|c| c.is_ascii_hexdigit()))
 }
