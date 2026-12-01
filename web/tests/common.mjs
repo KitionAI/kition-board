@@ -1,19 +1,42 @@
 // KitCommon 1.0's shared editor test on the board's sample, through the development host:
-// node tests/common.mjs [chromium|webkit]. kition-sdk's common smoke (`@kition/sdk/dev-host/common-smoke`)
-// checks what the editor frame draws for every kit: the status bar, the export button and Mod+Shift+E
-// opening the export dialog with the manifest's formats and Cancel before Export, the File menu's rows
-// in their order, the command palette and the zoom control. It prints PASS or FAIL per step.
-// Run it with no HTTP proxy set: the dev server is on loopback.
+// node tests/common.mjs [chromium|webkit]. kition-sdk's `checkCommonEditor`
+// (`@kition/sdk/dev-host/common-smoke`) checks what the editor frame draws for every kit: the status
+// bar, the export button and Mod+Shift+E opening the export dialog with the manifest's formats and
+// Cancel before Export, the File menu's rows in their order, the command palette and the zoom
+// control. It runs once the board is open: the frame draws the export button and binds its key only
+// when the engine's command list (with file.export) has arrived, which `runCommonSmoke` does not
+// wait for. Prints PASS or FAIL per step. Run it with no HTTP proxy set: the dev server is on loopback.
 import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { runCommonSmoke } from '@kition/sdk/dev-host/common-smoke'
+import { checkCommonEditor } from '@kition/sdk/dev-host/common-smoke'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
-await runCommonSmoke({
-  kit: manifest.id,
-  config: new URL('../vite.config.ts', import.meta.url).pathname,
-  browser: process.argv[2] === 'webkit' ? webkit : chromium,
-  createServer,
-  expect: { exports: manifest.exports.length, zoom: true },
-})
+const which = process.argv[2] === 'webkit' ? 'webkit' : 'chromium'
+const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+await server.listen()
+const origin = `http://127.0.0.1:${server.httpServer.address().port}`
+const browser = await (which === 'webkit' ? webkit : chromium).launch()
+let failures = 0
+try {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(`${origin}/dev.html?modes=menus&locale=en-US`)
+  const kit = await (await page.waitForSelector('#kit')).contentFrame()
+  // The board is open, and its commands are in: the canvas is drawn and File ▸ Export… exists.
+  await kit.getByTestId('board-canvas').waitFor({ state: 'visible', timeout: 30000 })
+  await kit.locator('.kui-frame-top [data-kit-ui-id="command:file.export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  const results = await checkCommonEditor(kit, { exports: manifest.exports.length, zoom: true })
+  for (const result of results) {
+    if (!result.ok) failures += 1
+    console.log(`${result.ok ? 'PASS' : 'FAIL'} ${manifest.id} ${result.step} - ${result.detail}`)
+  }
+  if (errors.length) failures += 1
+  console.log(`${errors.length ? 'FAIL' : 'PASS'} no page errors${errors.length ? ` - ${errors.join(' | ')}` : ''}`)
+} finally {
+  await browser.close()
+  await server.close()
+}
+console.log(`${which}: ${failures ? `${failures} failed` : 'all passed'}`)
+process.exit(failures ? 1 : 0)

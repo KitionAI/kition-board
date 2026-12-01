@@ -231,10 +231,41 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
     return view ? [view.x + view.width / view.zoom / 2 - w / 2, view.y + view.height / view.zoom / 2 - h / 2] : undefined
   }, [])
 
-  /** Runs a command that makes elements, then selects them once they are on the page. */
+  /**
+   * Runs a card command on a workspace file the person picked (`picked`, the host's workspace path;
+   * `params.file` its path from the board's folder): the file's bytes are lent to the engine under
+   * that name for the run (a card on a board keeps its docId), and the command runs through the
+   * session. kit-editor's `run` lends file parameters through KitFiles handles only, which a host
+   * picking workspace paths (`host.pick`) does not give; a file that cannot be read still makes its
+   * card, with its target's state unknown.
+   */
+  const runOnFile = useCallback(
+    async (command: string, params: Record<string, unknown>, picked: string) => {
+      const doc = latest.current.doc
+      const name = typeof params.file === 'string' ? params.file : null
+      let lent = false
+      if (doc && name) {
+        try {
+          const { bytes } = await host.files.read(picked)
+          await doc.lendHandle(name, bytes)
+          lent = true
+        } catch {
+          // Unreadable: the card is made without what the file says.
+        }
+      }
+      try {
+        return await latest.current.run(command, params)
+      } finally {
+        if (lent && doc && name) await doc.lendHandle(name, null).catch(() => undefined)
+      }
+    },
+    [host],
+  )
+
+  /** Runs a command that makes elements, then selects them once they are on the page; `from`: the picked file, as `runOnFile` takes it. */
   const place = useCallback(
-    async (command: string, params: Record<string, unknown>, roots = false) => {
-      const answer = await editor.run(command, params)
+    async (command: string, params: Record<string, unknown>, roots = false, from?: string) => {
+      const answer = from ? await runOnFile(command, params, from) : await editor.run(command, params)
       const created = answer ? ((JSON.parse(answer) as { created?: string[] }).created ?? []) : []
       await sync?.pull(created)
       // A template selects its outermost elements, not everything inside them.
@@ -245,21 +276,21 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
       canvasApi.current?.focus()
       return created
     },
-    [editor, onSelection, sync],
+    [editor, onSelection, runOnFile, sync],
   )
 
   // Cards: a workspace file the person picks (stored relative to the board's folder), or a link.
   const [linkDialog, setLinkDialog] = useState<{ id: string | null; url: string; title: string } | null>(null)
   const pickTarget = useCallback(async () => {
     const path = await host.pick(t('pickCard'), [])
-    return path ? relativePath(host.init.document.path, path) : null
+    return path ? { file: relativePath(host.init.document.path, path), picked: path } : null
   }, [host, t])
   const insertCard = useCallback(async () => {
     try {
-      const file = await pickTarget()
-      if (!file) return
+      const target = await pickTarget()
+      if (!target) return
       const position = middle(320, 200)
-      await place('card.add', { file, ...(position ? { position } : {}) })
+      await place('card.add', { file: target.file, ...(position ? { position } : {}) }, false, target.picked)
     } catch (error) {
       toast('error', t('cardFailed'), message(error))
     }
@@ -453,12 +484,12 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
       return
     }
     try {
-      const file = await pickTarget()
-      if (file) await editor.run('card.setTarget', { id: cardState.id, file })
+      const target = await pickTarget()
+      if (target) await runOnFile('card.setTarget', { id: cardState.id, file: target.file }, target.picked)
     } catch (error) {
       toast('error', t('cardFailed'), message(error))
     }
-  }, [cardState, editor, pickTarget, t])
+  }, [cardState, pickTarget, runOnFile, t])
 
   // Templates, in the middle of the view.
   const [templates, setTemplates] = useState(false)
