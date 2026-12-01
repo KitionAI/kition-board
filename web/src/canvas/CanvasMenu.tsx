@@ -1,9 +1,12 @@
 /**
- * The canvas's right-click menu (design note 4.3): on elements Copy, Cut, Paste, Duplicate | Bring
- * to front, Bring forward, Send backward, Send to back | Group, Ungroup | Lock or Unlock | Delete;
- * on the empty canvas Paste and Select all; in a read-only board Copy only. Each row is one engine
- * command on the elements the menu opened on (or a copy, which changes nothing), and a row that
- * cannot apply is disabled. kit-editor's `ContextMenu`, as the page tabs' menu.
+ * The canvas's right-click menu (design note 4.3): on elements Cut, Copy, Paste, Delete (KitCommon
+ * CM-S4: first, in this order, with the shared labels) | Duplicate | Bring to front, Bring forward,
+ * Send backward, Send to back | Group, Ungroup | Lock or Unlock; on the empty canvas Paste and
+ * Select all; in a read-only board Copy only. Each row is one engine command on the elements the
+ * menu opened on (or a copy, which changes nothing), and a row that cannot apply is disabled.
+ * kit-editor's `ContextMenu`, as the page tabs' menu. The clipboard rows are the board's own, not
+ * `clipboardItems()`: a board copies through its canvas (the system clipboard and the board's
+ * payload), cuts as a copy and `element.delete`, and its engine has no `edit.cut` or `edit.delete`.
  */
 import { ContextMenu, MenuItem, MenuSeparator, type ContextMenuPoint, type Strings } from '@kition/sdk/editor'
 
@@ -33,12 +36,14 @@ export function CanvasMenu({ menu, t, onAction, onClose }: { menu: CanvasMenuSta
   )
   const rows = () => {
     if (!menu) return null
-    if (menu.readOnly) return menu.on === 'elements' ? row('copy', 'menuCopy') : null
-    if (menu.on === 'canvas') return [row('paste', 'menuPaste', !menu.canPaste), row('select-all', 'menuSelectAll')]
+    if (menu.readOnly) return menu.on === 'elements' ? row('copy', 'commonCopy') : null
+    if (menu.on === 'canvas') return [row('paste', 'commonPaste', !menu.canPaste), row('select-all', 'menuSelectAll')]
     return [
-      row('copy', 'menuCopy'),
-      row('cut', 'menuCut', menu.locked),
-      row('paste', 'menuPaste', !menu.canPaste),
+      row('cut', 'commonCut', menu.locked),
+      row('copy', 'commonCopy'),
+      row('paste', 'commonPaste', !menu.canPaste),
+      row('delete', 'commonDelete', menu.locked),
+      <MenuSeparator key="before-duplicate" />,
       row('duplicate', 'menuDuplicate'),
       <MenuSeparator key="before-order" />,
       row('front', 'menuFront'),
@@ -50,8 +55,6 @@ export function CanvasMenu({ menu, t, onAction, onClose }: { menu: CanvasMenuSta
       row('ungroup', 'menuUngroup', !menu.groups || menu.locked),
       <MenuSeparator key="before-lock" />,
       menu.allLocked ? row('unlock', 'menuUnlock') : row('lock', 'menuLock'),
-      <MenuSeparator key="before-delete" />,
-      row('delete', 'menuDelete', menu.locked),
     ]
   }
   return (

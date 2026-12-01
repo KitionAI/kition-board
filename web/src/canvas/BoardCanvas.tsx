@@ -22,7 +22,7 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { Button, FrameChrome, ICON_STROKE, toast, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
+import { Button, ICON_STROKE, toast, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
 import { LockIcon } from '@kition/tessera/icons/react'
 import * as clipboard from '../board/clipboard'
 import { anchorPoint, center, contains, distance, grow, nearestEdgeAnchor, offset, rotate, segmentIn, union, type Point, type Rect } from '../board/geometry'
@@ -1761,7 +1761,7 @@ export function BoardCanvas(props: Props) {
           return true
         }
         // Escape cancels the gesture, else clears the selection, else returns to Select; with
-        // nothing of these it is not taken, so in Focus it leaves Focus (KitPointer 4.4).
+        // nothing of these it is not taken and goes on to the frame (KitPointer 4.4).
         if (event.key === 'Escape') {
           // A selection bar menu open while the canvas holds the keys (the browser did not focus the
           // pressed button, as WebKit does not): this Escape closes the menu only (kit-editor's menu
@@ -2420,10 +2420,7 @@ export function BoardCanvas(props: Props) {
         </Button>
       ) : null}
       <CanvasMenu menu={menuState} t={t} onAction={onMenu} onClose={() => setMenu(null)} />
-      {/* The overview is the frame's chrome: Focus shows only the board. */}
-      <FrameChrome>
-        <Minimap area={props.area} page={page} revision={props.revision} render={props.render} viewport={store} onCenter={(x, y) => applyView({ x: x - viewport.current.width / viewport.current.zoom / 2, y: y - viewport.current.height / viewport.current.zoom / 2 })} label={t('minimap')} />
-      </FrameChrome>
+      <Minimap area={props.area} page={page} revision={props.revision} render={props.render} viewport={store} onCenter={(x, y) => applyView({ x: x - viewport.current.width / viewport.current.zoom / 2, y: y - viewport.current.height / viewport.current.zoom / 2 })} label={t('minimap')} />
     </div>
   )
 }

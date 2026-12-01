@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   EditorFrame,
-  FrameChrome,
   IconButton,
   KitEditorProvider,
   KitElement,
@@ -9,11 +8,14 @@ import {
   ToolRail,
   commandMenuTabs,
   createKitStrings,
+  fileMenu,
   toast,
   useKitEditor,
   useKitEditorState,
   useKitSession,
   useUi,
+  type ExportOptions,
+  type FrameTab,
   type HostConnection,
   type KitCanvasHandle,
   type KitCommand,
@@ -30,9 +32,8 @@ import { engineManifest } from './engine'
 import { CATALOGS, summary } from './strings'
 import type { Style } from './board/style'
 import { graphOf } from './board/mindmap'
-import { DownloadIcon as Download, FileCodeIcon as FileCode, KeyboardIcon as Keyboard, LayoutTemplateIcon as LayoutTemplate } from '@kition/tessera/icons/react'
+import { FileCodeIcon as FileCode, KeyboardIcon as Keyboard, LayoutTemplateIcon as LayoutTemplate } from '@kition/tessera/icons/react'
 import { CardSection, LinkDialog, relativePath, type CardState } from './panels/Cards'
-import { ExportDialog } from './panels/ExportDialog'
 import { FromTextDialog, type TextFormat, type TextPreview } from './panels/FromTextDialog'
 import { PageTabs, type PageTab } from './panels/PageTabs'
 import { TemplateGallery } from './panels/TemplateGallery'
@@ -53,18 +54,8 @@ function describe(info: KitEngineInfo): BoardState {
 
 const MENU_ORDER = ['Edit', 'Insert', 'Arrange', 'View']
 const VIEW_MENUS = ['View']
-/** The tab the editor opens on (in Single line and Classic). */
+/** The tab the editor opens on (in Classic). */
 const DEFAULT_TAB = 'Edit'
-/**
- * The rows each menu's tab shows in Single line's row; the rest wait in its group's popover. Insert
- * names none: its rows are the rail's tools (frame, connector, card, picture), which stay on the rail.
- */
-const PRIMARY_ROWS: Readonly<Record<string, readonly string[]>> = {
-  Edit: ['edit.undo', 'edit.redo', 'element.duplicate', 'element.delete'],
-  Insert: [],
-  Arrange: ['arrange.group', 'arrange.ungroup', 'element.reorder', 'element.lock', 'element.rotate', 'frame.fit'],
-  View: ['page.add', 'page.rename', 'page.duplicate', 'page.delete', 'page.move'],
-}
 
 /**
  * The engine commands whose Insert rows are the rail's tools instead, by the rail id they stand for:
@@ -224,8 +215,12 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
     [readOnly, t],
   )
   const tabs = useMemo(
-    () => commandMenuTabs(commands, { order: MENU_ORDER, exclude: INSERT_TOOLS.filter((item) => item.own).map(({ command }) => command), phrase, view: VIEW_MENUS, primary: PRIMARY_ROWS, onCommand: stableCommand, before }),
-    [before, commands, phrase, stableCommand],
+    (): FrameTab[] => [
+      // KitCommon CM-S1: the File menu's rows from the SDK (Export…, Print…, Properties…), kept in a read-only board.
+      { id: 'File', label: phrase ? phrase('File') : 'File', view: true, menu: { rows: fileMenu({ byId, host, t }) } },
+      ...commandMenuTabs(commands, { order: MENU_ORDER, exclude: INSERT_TOOLS.filter((item) => item.own).map(({ command }) => command), phrase, view: VIEW_MENUS, onCommand: stableCommand, before }),
+    ],
+    [before, byId, commands, host, phrase, stableCommand, t],
   )
 
   const run = useCallback((command: string, params: Record<string, unknown>) => latest.current.run(command, params), [])
@@ -352,9 +347,6 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
     },
     [ui],
   )
-  const shown = TOOLS.find((item) => item.id === activeTool)
-  // The Focus bar names the shape itself, also one from the library that the rail's slot stands for.
-  const focusTool = useMemo(() => (shown ? { label: tool === 'shape' ? t(`shape.${shapeType}`) : t(shown.label), icon: shown.icon } : null), [shapeType, shown, t, tool])
 
   // The style panel styles the selection, or what the active drawing tool makes next.
   const selectionKey = selection.join(',')
@@ -519,14 +511,32 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
     canvasApi.current?.focus()
   }, [])
 
-  // Export: the page, or the selected frame.
-  const [exporting, setExporting] = useState(false)
+  // Export (KitCommon CM-F): the SDK's dialog over `file.export`, opened by the top bar's button,
+  // File ▸ Export… and Mod+Shift+E. Its scopes are the shown page and, with one frame selected,
+  // that frame and what is in it (offered first); the file is named after the board, and a frame's
+  // after the board and the frame's title.
   const exportFrame = useMemo(() => {
     const element = sync && selection.length === 1 ? sync.view.elements.get(selection[0]) : null
     return element?.kind === 'frame' ? { id: element.id, title: element.text } : null
     // The view changes in place; `change.revision` says when.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [change.revision, selectedChanged, selection, sync])
+  const shownPage = state?.page ?? null
+  const pageNumber = state ? state.pages.findIndex((page) => page.id === shownPage) + 1 : 0
+  const exportOptions = useMemo<ExportOptions>(() => {
+    const frameTitle = exportFrame ? exportFrame.title || t('frame') : null
+    const stem = (host.init.document.name || 'Board').replace(/\.[^.]+$/, '')
+    return {
+      scopes: [
+        { id: 'page', label: t('exportPage'), params: () => (pageNumber > 0 ? { pages: String(pageNumber) } : {}) },
+        { id: 'frame', label: frameTitle ?? t('frame'), disabled: !exportFrame, params: () => (exportFrame ? { ...(pageNumber > 0 ? { pages: String(pageNumber) } : {}), frame: exportFrame.id } : {}) },
+      ],
+      defaultScope: exportFrame ? 'frame' : 'page',
+      // The scale row's custom value keeps to what `file.export` takes (its schema's 0.1 to 8).
+      fields: { scale: { label: t('exportScale'), min: 0.1, max: 8 }, background: { label: t('exportBackground') }, fit: { label: t('exportFit') } },
+      baseName: (_value, scope) => (scope === 'frame' && frameTitle ? `${stem} - ${frameTitle}` : stem).replace(/[\\/:*?"<>|]/g, '_').trim() || 'board',
+    }
+  }, [exportFrame, host, pageNumber, t])
 
   const grow = useCallback((sibling: boolean) => {
     if (mindNode) canvasApi.current?.grow(mindNode.id, sibling)
@@ -561,9 +571,6 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
             <IconButton icon={LayoutTemplate} label={t('templates')} onClick={() => setTemplates(true)} data-testid="board-templates-open" />
           </KitElement>
         )}
-        <KitElement id="control:export">
-          <IconButton icon={Download} label={t('export')} onClick={() => setExporting(true)} data-testid="board-export" />
-        </KitElement>
         <KitElement id="control:shortcuts">
           <IconButton icon={Keyboard} label={t('shortcuts')} onClick={() => setShortcuts(true)} data-testid="board-shortcuts-open" />
         </KitElement>
@@ -597,8 +604,8 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
       canvas={canvas}
       zoom={zoom}
       rail={rail}
-      focusTool={focusTool}
       actions={actions}
+      exportOptions={exportOptions}
       panels={panels}
       onKeyDown={(event) => canvasApi.current?.keyDown(event.nativeEvent) ?? false}
       keyboardHome={keyboardHome}
@@ -643,13 +650,8 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
           <div className="kui-message kui-muted">{t('opening')}</div>
         )}
       </div>
-      {state && state.pages.length ? (
-        <FrameChrome>
-          <PageTabs pages={pages} shown={state.page} onDone={focusCanvas} />
-        </FrameChrome>
-      ) : null}
+      {state && state.pages.length ? <PageTabs pages={pages} shown={state.page} onDone={focusCanvas} /> : null}
       {linkDialog ? <LinkDialog initial={linkDialog} onDone={placeLink} onClose={() => setLinkDialog(null)} /> : null}
-      {exporting ? <ExportDialog frame={exportFrame} onClose={() => setExporting(false)} /> : null}
       {templates ? <TemplateGallery onPick={insertTemplate} onClose={() => setTemplates(false)} /> : null}
       {fromText && !readOnly ? <FromTextDialog preview={previewText} onInsert={insertText} onClose={closeFromText} /> : null}
       {shortcuts ? (

@@ -133,13 +133,14 @@ try {
   await until(async () => JSON.stringify(await shown()) === JSON.stringify([cylinder]))
   await page.keyboard.press('Escape')
   const written = {}
-  const toasts = () => board(() => [...document.querySelectorAll('.kui-toast[data-level=error]')].map((node) => node.textContent).join(' | '))
+  // A failed export stays in the SDK's dialog with its reason (KitCommon CM-F12).
+  const toasts = () => board(() => [...document.querySelectorAll('.kui-toast[data-level=error], [data-testid="board-export-dialog-error"]')].map((node) => node.textContent).join(' | '))
   for (const format of ['png', 'svg', 'pdf']) {
     const before = await fileVersions()
     await kit.getByTestId('board-export').click()
     await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
-    await kit.getByTestId('board-export-format').selectOption(format)
-    await kit.getByTestId('board-export-run').click()
+    await kit.getByTestId(`board-export-dialog-format-${format}`).click()
+    await kit.getByTestId('board-export-dialog-export').click()
     let name = null
     await until(async () => {
       const now = await fileVersions()

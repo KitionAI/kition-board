@@ -20,7 +20,6 @@ const KIT_UI = defineKitUi({
   groups: [],
   controls: [
     { id: 'control:templates', label: 'Templates' },
-    { id: 'control:export', label: 'Export' },
     { id: 'control:shortcuts', label: 'Keyboard shortcuts' },
   ],
 })
@@ -50,8 +49,18 @@ const alone = window.setTimeout(() => {
   root.render(<div className="kui-alone">{t('noHost')}</div>)
 }, 3000)
 
-// The editor opens in Menus, a whiteboard's display mode (`ui.display`).
-void connectHost({ id: 'kit.board', version: '0.1.0', capabilities: ['ai', 'replica'], ui: KIT_UI, display: manifest.ui.display }).then((host) => {
+// The editor opens in Menus, a whiteboard's display mode (`ui.display`). The manifest's `exports`
+// give the frame its export button and dialog (KitCommon CM-F); the engine answers the file's bytes
+// in `agent.export.data`.
+void connectHost({
+  id: manifest.id,
+  version: manifest.version,
+  capabilities: ['ai', 'replica'],
+  ui: KIT_UI,
+  display: manifest.ui.display,
+  exports: manifest.exports,
+  exportData: manifest.agent.export.data,
+}).then((host) => {
   window.clearTimeout(alone)
   // No StrictMode: its doubled effects would open the document twice, in two engine workers.
   root.render(<App host={host} phrase={phrasesFor(host.init.locale)} />)

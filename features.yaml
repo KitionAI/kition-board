@@ -101,7 +101,7 @@ features:
     cases: [regressions/issue-release-kit-brand]
     since: "2026-11-17"
   - id: board.platform.display-modes
-    title: "The editor in every display mode: Menus by default, Single line and Classic open on Edit, Focus shows only the board and leaves on Escape"
+    title: "The editor in every display mode: Menus by default, Classic opens on Edit"
     dimension: [function, platform]
     priority: P1
     status: has
@@ -117,6 +117,15 @@ features:
     paths: [crates/render/scene/src/style.rs, crates/render/scene/src/fragment.rs, crates/render/scene/src/raster.rs, bindings/wasm/src/scene.rs, bindings/wasm/tests/color_scheme.rs, web/src/app.css, web/src/colorScheme.ts, web/src/App.tsx, web/tests/scheme.mjs]
     cases: [board.platform.color-scheme/follows-host, regressions/issue-dark-board, regressions/issue-dark-card-previews, regressions/issue-dark-pastel-sticky-text]
     since: "2026-11-19"
+  - id: board.platform.common
+    title: "The board conforms to KitCommon 1.0: the common commands (file.inspect, file.render, file.export with pages, file.print, file.properties), the SDK's export dialog, File menu, properties and zoom, and a context menu that starts with Cut, Copy, Paste and Delete"
+    dimension: [function, platform]
+    priority: P1
+    status: has
+    commands: [file.inspect, file.export, file.print, file.properties]
+    paths: [kit.json, bindings/wasm/src/lib.rs, bindings/wasm/src/scene.rs, crates/engine/model/src/spec.rs, web/src/main.tsx, web/src/App.tsx, web/src/canvas/CanvasMenu.tsx, web/tests/common.mjs]
+    cases: [board.platform.common/commands, board.platform.common/editor]
+    since: "2026-12-01"
   - id: board.platform.document-identity
     title: "A host reads the document id a .kboard carries and forks a copied board into a new document with no history (file.identity, file.fork; Kit Process Protocol 5.6)"
     dimension: [platform, data-safety]
@@ -560,9 +569,9 @@ features:
     dimension: [conversion]
     priority: P1
     status: has
-    commands: [file.export]
-    paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/scene.rs, crates/render/scene/src/export.rs, web/src/panels/ExportDialog.tsx, web/tests/proof.mjs]
-    cases: [regressions/issue-1, regressions/issue-agent-export, board.export/editor]
+    commands: [file.export, file.print]
+    paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/scene.rs, crates/render/scene/src/export.rs, web/src/App.tsx, web/tests/proof.mjs]
+    cases: [regressions/issue-1, regressions/issue-agent-export, board.export/editor, board.platform.common/commands]
     since: "2026-11-17"
   - id: board.history
     title: "Undo and redo"

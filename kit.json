@@ -37,10 +37,11 @@
     { "extension": "pdf", "mime": "application/pdf", "command": "file.export" }
   ],
   "capabilities": ["kdm"],
+  "common": "1.0",
   "ui": {
     "mode": "embedded",
     "entry": "ui/index.html",
-    "menus": ["Edit", "Insert", "Arrange", "View"],
+    "menus": ["File", "Edit", "Insert", "Arrange", "View"],
     "layout": "canvas",
     "brand": { "light": "#966e00", "dark": "#ffd04d" },
     "display": "menus"

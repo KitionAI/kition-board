@@ -1,7 +1,7 @@
 /**
  * The board's pages under the canvas: Add page, then one tab per page in
  * the board's order, the shown page marked. The design notes name no whiteboard the pages follow, so
- * the bar is the kit family's own part tabs (kition-sheet's sheet tabs, kit-editor's `FrameChrome`).
+ * the bar is the kit family's own part tabs (kition-sheet's sheet tabs).
  *
  * A click or Enter shows a page (`page.activate`: editor state, not an edit). The arrows, Home and
  * End move between the tabs; F2 or a double-click renames; the context menu (right-click, the shown

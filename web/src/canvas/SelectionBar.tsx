@@ -325,7 +325,7 @@ export function SelectionBar({ selection, style, anchor, clear, viewport: store,
         <MenuItem key={placement} icon={icon} label={t(label)} onSelect={() => actions.order(placement)} testId={`board-bar-order-${placement}`} />
       ))}
       <MenuSeparator />
-      <MenuItem icon={TrashIcon} label={t('menuDelete')} disabled={selection.locked} onSelect={actions.remove} testId="board-bar-delete" />
+      <MenuItem icon={TrashIcon} label={t('commonDelete')} disabled={selection.locked} onSelect={actions.remove} testId="board-bar-delete" />
     </BarMenu>,
   )
 

@@ -368,29 +368,19 @@ try {
   await page.keyboard.press(`${mod}+z`)
   await until(async () => (await elementCount()) === count)
   step('one undo brings the erased stroke back', (await elementCount()) === count && (await board(() => window.kitBoard.shown())).includes(highlight))
-  // The Escape before L let go of the star the Focus steps below find selected: select again.
+  // The Escape before L let go of the star the Escape steps below find selected: select again.
   await page.keyboard.press(`${mod}+a`)
 
-  // Focus (kit-editor's EditorFrame): the rail goes, the Focus bar names the tool, letters still pick tools, Escape leaves.
-  // The page pins Classic (`?modes=classic`); let the person enter Focus too.
-  await page.evaluate(() => window.devHost.configure({ modes: { allowed: ['classic', 'focus'], default: 'classic' } }))
+  // A tool letter changes the tool while elements are selected, and Escape cancels in the kit first
+  // (maintainer decision D1, KitPointer 4.4): it clears the selection and the rail stays. (Focus,
+  // where these steps ran before, is no display mode of kit-editor any more.)
   await kit.getByTestId('board-canvas').focus()
-  await page.keyboard.press(`${mod}+Backslash`)
-  await until(async () => (await kit.getByTestId('board-focus-bar').count()) === 1)
-  const focusRail = await kit.locator('.kui-tool-rail').count()
-  const focusName = await kit.getByTestId('board-focus-tool').textContent()
-  step('Focus hides the rail and names the active tool', focusRail === 0 && focusName.includes('Eraser'), `rail ${focusRail}, tool ${focusName}`)
   await page.keyboard.press('v')
-  step('a tool letter in Focus changes the named tool', await until(async () => (await kit.getByTestId('board-focus-tool').textContent()).includes('Select')))
-  // Escape cancels in the kit first (maintainer decision D1, KitPointer 4.4): it clears the selection
-  // and Focus stays; the next Escape, with nothing left to cancel, leaves Focus.
-  const focusSelected = (await board(() => window.kitBoard.selection())).length
+  step('a tool letter changes the tool', await until(async () => (await kit.locator('[data-testid="board-canvas"][data-tool=select]').count()) === 1))
+  const escapeSelected = (await board(() => window.kitBoard.selection())).length
   await page.keyboard.press('Escape')
   await until(async () => (await board(() => window.kitBoard.selection())).length === 0)
-  step('in Focus, Escape first clears the selection and Focus stays', focusSelected > 0 && (await board(() => window.kitBoard.selection())).length === 0 && (await kit.getByTestId('board-focus-bar').count()) === 1, `selected before ${focusSelected}`)
-  await page.keyboard.press('Escape')
-  await until(async () => (await kit.getByTestId('board-focus-bar').count()) === 0)
-  step('Escape leaves Focus and the rail comes back', (await kit.getByTestId('board-focus-bar').count()) === 0 && (await kit.locator('.kui-tool-rail').count()) === 1)
+  step('Escape first clears the selection and the rail stays', escapeSelected > 0 && (await board(() => window.kitBoard.selection())).length === 0 && (await kit.locator('.kui-tool-rail').count()) === 1, `selected before ${escapeSelected}`)
 
   // 10. The style panel: the selection's style, one element.style per change; a drawing tool's defaults.
   await page.keyboard.press('v')
@@ -671,7 +661,8 @@ try {
   step('a link card holds its address and title', linked?.card?.kind === 'link' && linked.card.url === 'https://kition.ai/docs' && linked.card.title === 'Docs' && (await labelOf(linkCard, 'Docs')).includes('Docs'), JSON.stringify(linked).slice(0, 300))
   await page.keyboard.press('Escape')
 
-  // 15. Export: the selected frame as PNG, the page as SVG and PDF, written next to the board through the host.
+  // 15. Export: the selected frame as PNG, the page as SVG and PDF, written next to the board through
+  // the host, from the SDK's export dialog (KitCommon CM-F: the top bar's button, `board-export`).
   const written = (name) => page.evaluate((name) => {
     const file = window.devHost.files.get(name)
     if (!file) return null
@@ -685,26 +676,27 @@ try {
   step("a click on a frame's empty inside selects the frame", (await selected()).length === 1 && (await selected())[0] === frameId)
   await kit.getByTestId('board-export').click()
   await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
-  step('a selected frame is offered as what to export', (await kit.getByTestId('board-export-scope').inputValue()) === 'frame')
-  await kit.getByTestId('board-export-scale').selectOption('1')
-  await kit.getByTestId('board-export-run').click()
+  step('a selected frame is offered as what to export', (await kit.getByTestId('board-export-dialog-scope-frame').getAttribute('aria-pressed')) === 'true')
+  await kit.getByTestId('board-export-dialog-field-scale-1').click()
+  await kit.getByTestId('board-export-dialog-export').click()
   await until(async () => (await written('Sample - Frame.png')) != null)
   const framePng = await written('Sample - Frame.png')
   step('the frame exports as a PNG of its box', framePng?.head.startsWith('\x89PNG') && framePng.width === 340 && framePng.height === 220, JSON.stringify(framePng))
   await kit.getByTestId('board-export').click()
   await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
-  await kit.getByTestId('board-export-scope').selectOption('page')
-  await kit.getByTestId('board-export-format').selectOption('svg')
-  await kit.getByTestId('board-export-run').click()
+  await kit.getByTestId('board-export-dialog-scope-page').click()
+  await kit.getByTestId('board-export-dialog-format-svg').click()
+  await kit.getByTestId('board-export-dialog-export').click()
   await until(async () => (await written('Sample.svg')) != null)
   step('the page exports as SVG', (await written('Sample.svg'))?.head === '<svg ', JSON.stringify(await written('Sample.svg')))
   await kit.getByTestId('board-export').click()
   await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
-  await kit.getByTestId('board-export-scope').selectOption('page')
-  await kit.getByTestId('board-export-format').selectOption('pdf')
-  await kit.getByTestId('board-export-run').click()
+  await kit.getByTestId('board-export-dialog-scope-page').click()
+  await kit.getByTestId('board-export-dialog-format-pdf').click()
+  await kit.getByTestId('board-export-dialog-export').click()
   const pdfStarted = Date.now()
-  const failedExport = () => board(() => [...document.querySelectorAll('.kui-toast[data-level=error]')].map((node) => node.textContent).join(' | '))
+  // A failed export stays in the dialog with its reason (KitCommon CM-F12).
+  const failedExport = () => board(() => [...document.querySelectorAll('.kui-toast[data-level=error], [data-testid="board-export-dialog-error"]')].map((node) => node.textContent).join(' | '))
   await until(async () => (await written('Sample.pdf')) != null || (await failedExport()) !== '', 300)
   step('the page exports as PDF', (await written('Sample.pdf'))?.head === '%PDF-', `${JSON.stringify(await written('Sample.pdf'))} ${await failedExport()} after ${Date.now() - pdfStarted} ms; files ${await page.evaluate(() => [...window.devHost.files.keys()].join(','))}`)
   await page.keyboard.press('Escape')
