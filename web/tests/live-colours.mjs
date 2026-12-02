@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict'
+import { open } from './hand/harness.mjs'
+
+const h = await open(process.argv[2], 'modes=classic&locale=en-US&replica=1&live=1&leases=1&presence=1')
+const { page, kit, board, until } = h
+const ada = { principal: 'peer-ada', name: 'Ada', color: '#bd4776' }
+const shape = x => ({ kind: 'shape', text: 'Team', position: { x, y: 200 }, size: { w: 150, h: 80 } })
+const scopes = (page, id) => JSON.stringify({ type: 'object', page, id })
+const held = scope => ({ scope, holder: { principalId: ada.principal, name: ada.name, color: ada.color, self: false } })
+const setPeers = (peers, leases) => page.evaluate(([peers, leases]) => window.devHost.setPeers(peers, leases), [peers, leases])
+const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+const outputs = () => page.evaluate(async () => {
+  const { ai } = window.devHost.connection()
+  const results = [(await ai.preview(96)).png]
+  for (const [command, params] of [['file.export', { format: 'png' }], ['file.export', { format: 'svg' }], ['file.export', { format: 'pdf' }], ['file.print', {}]]) {
+    const result = (await ai.run([{ command, params }], false)).completed[0].result
+    results.push(result.base64)
+  }
+  return results
+})
+
+async function checkColour(kind, at) {
+  const mark = kit.locator('[data-mark="' + kind + '"]').first()
+  await mark.waitFor({ state: 'visible' })
+  const bounds = await mark.boundingBox()
+  assert(Math.abs(bounds.x - at.x) < 85 && Math.abs(bounds.y - at.y) < 50, kind + ' locates the shape')
+  if (kind === 'caret') assert.equal(await mark.textContent(), ada.name)
+  const bytes = await page.screenshot({ clip: bounds })
+  const count = await page.evaluate(async data => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + data
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(image, 0, 0)
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+    let pixels = 0
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i] === 189 && rgba[i + 1] === 71 && rgba[i + 2] === 118) pixels++
+    }
+    return pixels
+  }, bytes.toString('base64'))
+  assert(count >= 4, kind + ' screenshot contains the assigned colour')
+}
+
+await h.run([
+  ['colours and refusal', async () => {
+    const [id] = await h.fresh([shape(200), shape(480)])
+    const pageId = await h.personPage()
+    const at = await h.centre(id)
+    await page.mouse.click(at.x, at.y)
+    assert(await until(() => page.evaluate(id => window.devHost.presences.at(-1)?.selection.includes(id), id)), 'selection is shared')
+    const scope = scopes(pageId, id)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => window.devHost.setScheme(theme), theme)
+      await setPeers([], [])
+      const before = await outputs()
+      assert(before.every(value => typeof value === 'string' && value.length > 0))
+      for (const kind of ['selection', 'lease', 'caret']) {
+        const peer = { ...ada, selection: kind === 'selection' ? [id] : [] }
+        if (kind === 'caret') peer.caret = { object: id, field: 'text', offset: 2 }
+        await setPeers([peer], kind === 'lease' ? [held(scope)] : [])
+        await checkColour(kind, at)
+      }
+      await setPeers([{ ...ada, selection: [id] }], [held(scope)])
+      assert.deepEqual(await outputs(), before, 'peer marks leave thumbnail, exports and print bytes identical')
+      await page.emulateMedia({ media: 'print' })
+      assert(await kit.locator('[data-mark=lease]').isHidden())
+      await page.emulateMedia({ media: 'screen' })
+    }
+    await board(() => {
+      window.boardNotices = []
+      const post = MessagePort.prototype.postMessage
+      MessagePort.prototype.postMessage = function (message, ...rest) {
+        if (message.method === 'host/notify') window.boardNotices.push(message.params)
+        return post.call(this, message, ...rest)
+      }
+    })
+    const before = await version()
+    await h.drag(at, { x: at.x + 60, y: at.y + 20 })
+    assert(await until(() => board(() => window.boardNotices.some(n => n.title.includes('Ada') && n.color === '#bd4776'))), 'refusal names Ada in her colour')
+    assert.deepEqual(await version(), before)
+    assert.equal(await board(() => window.kitBoard.gesture()), null)
+    await page.keyboard.press('Delete')
+    assert.deepEqual(await version(), before)
+    await setPeers([], [])
+  }],
+  ['container and descendant', async () => {
+    const ids = await h.fresh([shape(180), shape(480)])
+    const group = await h.ai([{ command: 'arrange.group', params: { ids } }])
+    const groupId = group.completed[0].result.group ?? group.completed[0].result.created[0]
+    const pageId = await h.personPage()
+    await setPeers([ada], [held(scopes(pageId, ids[1]))])
+    const before = await version()
+    const move = await h.ai([{ command: 'element.move', params: { ids: [groupId], delta: [10, 0] } }])
+    assert.equal(move.completed.length, 0, 'held member prevents moving the group')
+    assert.deepEqual(await version(), before)
+    await setPeers([ada], [held(scopes(pageId, groupId))])
+    const del = await h.ai([{ command: 'element.delete', params: { ids: [ids[0]] } }])
+    assert.equal(del.completed.length, 0, 'held group prevents deleting a member')
+    assert.deepEqual(await version(), before)
+    await setPeers([], [])
+  }],
+  ['ordered receive during a gesture and composition', async () => {
+    await setPeers([], [])
+    const [a, b] = await h.fresh([shape(200), shape(480)])
+    await page.keyboard.press(h.mod + '+s')
+    assert(await until(() => page.evaluate(() => window.devHost.history.replica('Sample.kboard') != null)))
+    await page.evaluate(async () => {
+      const host = window.devHost
+      const name = 'Sample.kboard'
+      const { default: init, BoardDocument } = await import('/engine/kition_board_kit.js')
+      await init()
+      const { snapshot, blobs } = host.history.replica(name)
+      const writer = BoardDocument.openWithReplica(name, new Uint8Array(), new Uint8Array(snapshot), new Uint8Array(blobs))
+      const live = host.connection().live
+      if (!live) throw Error('Board must negotiate live-editing')
+      await live.start(0)
+      writer.startLive(0n)
+      let seq = 0
+      window.sendBoardEdit = async (command, params) => {
+        writer.execute(command, JSON.stringify(params))
+        const changes = writer.exportLive()
+        const batch = changes.slice().buffer
+        writer.acceptLive(BigInt(++seq), changes)
+        await live.receive(seq, batch, writer.blobs().buffer)
+      }
+    })
+    const send = (command, params) => page.evaluate(([cmd, args]) => window.sendBoardEdit(cmd, args), [command, params])
+    const at = await h.centre(a)
+    await h.drag(at, { x: at.x + 55, y: at.y + 20 }, { mid: async () => {
+      await send('element.setText', { id: b, text: 'remote' })
+      assert.equal((await board(() => window.kitBoard.gesture()))?.phase, 'dragging')
+    } })
+    assert(await until(async () => (await h.storedOne(a)).position.x !== 200))
+    const moved = await h.centre(a)
+    await page.mouse.dblclick(moved.x, moved.y)
+    const editor = kit.getByTestId('board-text-editor')
+    await editor.waitFor()
+    await editor.evaluate(el => { el.setSelectionRange(1, 2); el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '漢' })) })
+    const view = await board(() => window.kitBoard.viewport())
+    await send('element.setText', { id: b, text: 'remote again' })
+    assert.deepEqual(await editor.evaluate(el => [document.activeElement === el, el.selectionStart, el.selectionEnd, el.value]), [true, 1, 2, 'Team'])
+    assert.deepEqual(await board(() => window.kitBoard.viewport()), view)
+    await page.keyboard.press('Enter')
+    assert(await editor.isVisible(), 'composition remains active')
+    await send('element.delete', { ids: [a] })
+    assert(await until(() => editor.isHidden()), 'remote deletion closes the field')
+    assert(!(await h.selection()).includes(a))
+    assert(await until(() => page.locator('#status').textContent().then(s => /removed|deleted/i.test(s))))
+  }],
+])

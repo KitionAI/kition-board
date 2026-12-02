@@ -1,0 +1,19 @@
+format: 1
+id: board.collab.live/peer-colours
+feature: board.collab.live
+intent: "Peers share coloured selections, carets and leases. A refused edit preserves the board and remote edits preserve an active gesture and composition."
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: web/tests/live-colours.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/live-colours.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-01"

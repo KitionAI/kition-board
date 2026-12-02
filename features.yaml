@@ -153,7 +153,7 @@ features:
       concurrent edits, so there is no convergence suite and no merge scenario. What there is: every edit is a KDM change with stable ids, the page's replica follows
       the engine's changes in order, and a command leaves nothing for the repair to change. Not
       yet: presence, a server-ordered change stream, and a two-editor browser check.
-    cases: [regressions/issue-coedit-local-edit-left-a-repair, board.collab.live/nothing-to-repair, board.collab.live/repairs-where-they-arise, regressions/issue-batch-left-a-repair]
+    cases: [board.collab.live/ordered-writers, board.collab.live/peer-colours, regressions/issue-coedit-local-edit-left-a-repair, board.collab.live/nothing-to-repair, board.collab.live/repairs-where-they-arise, regressions/issue-batch-left-a-repair]
     since: "2026-11-17"
   - id: board.elements
     title: "Create, select, move, resize, rotate, style, group, stack and lock elements"

@@ -8,7 +8,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 
-export async function open(which = 'chromium') {
+export async function open(which = 'chromium', query = 'modes=classic') {
   const server = await createServer({ configFile: new URL('../../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
   await server.listen()
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`
@@ -35,7 +35,7 @@ export async function open(which = 'chromium') {
     return false
   }
 
-  await page.goto(`${origin}/dev.html?modes=classic`)
+  await page.goto(`${origin}/dev.html?${query}`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   const kit = page.frameLocator('#kit')
   const frame = await (await page.$('#kit')).contentFrame()
