@@ -148,7 +148,7 @@ const ARROWS: Record<string, Point> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: 
 const NUDGE_IDLE = 2000
 
 /** The gesture under way: the pointer it holds, where it was pressed, and whether it has started to drag. */
-type Active = { gesture: Gesture; pointerId: number; start: Point; dragging: boolean; svg: Element; waiting?: boolean; finishAt?: PointerInput; dropLease?: () => void }
+type Active = { gesture: Gesture; pointerId: number; start: Point; dragging: boolean; svg: Element; before: readonly string[]; waiting?: boolean; finishAt?: PointerInput; dropLease?: () => void }
 
 /** Where the overlay draws the selection's frame and the hover outline (board coordinates), for the tests' `overlay()`. */
 type OverlayInfo = { selection: { box: Rect; rotation: number } | null; hover: { id: string; box: Rect } | null; handles: number }
@@ -1276,6 +1276,8 @@ export function BoardCanvas(props: Props) {
   const ctx = useMemo<GestureContext>(
     () => ({
       sync,
+      coordinated: host.init.capabilities.includes('lease'),
+      hold: async (ids, edit) => (await withObjectLease(host, boardScope(sync.view, latest.current.page, 'element.move', { ids }), edit)).granted,
       layer: () => layerRef.current,
       view: () => viewport.current,
       applyView,
@@ -1329,7 +1331,7 @@ export function BoardCanvas(props: Props) {
       setConnectHint,
       routeQuery: (answer) => sync.routeQuery(answer),
     }),
-    [applyView, clearPreview, setConnectHint, sync],
+    [applyView, clearPreview, host, setConnectHint, sync],
   )
   const ctxRef = useRef(ctx)
   ctxRef.current = ctx
@@ -1507,7 +1509,12 @@ export function BoardCanvas(props: Props) {
     return downDraw(ctx, input, tool)
   }
 
-  useEffect(() => () => { active.current?.dropLease?.(); active.current = null }, [])
+  useEffect(() => () => {
+    nudge.current?.cancel()
+    active.current?.gesture.cancel(ctxRef.current)
+    active.current?.dropLease?.()
+    active.current = null
+  }, [])
 
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
     placeEraser(event.clientX, event.clientY)
@@ -1536,7 +1543,7 @@ export function BoardCanvas(props: Props) {
     if (!gesture) return
     const svg = event.currentTarget
     svg.setPointerCapture?.(event.pointerId)
-    active.current = { gesture, pointerId: event.pointerId, start: { x: event.clientX, y: event.clientY }, dragging: !gesture.threshold, svg }
+    active.current = { gesture, pointerId: event.pointerId, start: { x: event.clientX, y: event.clientY }, dragging: !gesture.threshold, svg, before: selection }
     if (!gesture.threshold) {
       showGestureCursor(gesture.cursor)
       setDragActive(true)
@@ -1615,7 +1622,10 @@ export function BoardCanvas(props: Props) {
           if (now.finishAt) finishGesture(now.finishAt)
           await held
         }).then(outcome => {
-          if (!outcome.granted && active.current === now) cancelGesture()
+          if (!outcome.granted && active.current === now) {
+            cancelGesture()
+            latest.current.onSelection(now.before.filter(id => sync.view.elements.has(id)))
+          }
         })
       } else setDragActive(true)
     }

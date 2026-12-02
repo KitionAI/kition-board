@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
 import { open } from './hand/harness.mjs'
 
 const h = await open(process.argv[2], 'modes=classic&locale=en-US&replica=1&live=1&leases=1&presence=1')
@@ -28,13 +29,23 @@ const outputs = () => page.evaluate(async () => {
   return results
 })
 
-async function checkColour(kind, at) {
+const screenshots = 'test-results/board.collab.live/peer-colours'
+await mkdir(screenshots, { recursive: true })
+
+async function checkColour(kind, at, theme) {
   const mark = kit.locator('[data-mark="' + kind + '"]').first()
   await mark.waitFor({ state: 'visible' })
   const bounds = await mark.boundingBox()
   assert(Math.abs(bounds.x - at.x) < 85 && Math.abs(bounds.y - at.y) < 50, kind + ' locates the shape')
   if (kind === 'caret') assert.equal(await mark.textContent(), ada.name)
-  const bytes = await page.screenshot({ clip: bounds })
+  const clip = { ...bounds }
+  if (kind === 'caret') {
+    const flag = await mark.locator('.kui-collaborator-flag').boundingBox()
+    const x = Math.min(flag.x, bounds.x)
+    const y = Math.min(flag.y, bounds.y)
+    Object.assign(clip, { x, y, width: Math.max(flag.x + flag.width, bounds.x + bounds.width) - x, height: Math.max(flag.y + flag.height, bounds.y + bounds.height) - y })
+  }
+  const bytes = await page.screenshot({ clip, path: screenshots + '/' + process.argv[2] + '-' + theme + '-' + kind + '.png' })
   const count = await page.evaluate(async data => {
     const image = new Image()
     image.src = 'data:image/png;base64,' + data
@@ -71,7 +82,7 @@ await h.run([
         const peer = { ...ada, selection: kind === 'selection' ? [id] : [] }
         if (kind === 'caret') peer.caret = { object: id, field: 'text', offset: 2 }
         await setPeers([peer], kind === 'lease' ? [held(scope)] : [])
-        await checkColour(kind, at)
+        await checkColour(kind, at, theme)
       }
       await setPeers([{ ...ada, selection: [id] }], [held(scope)])
       assert.deepEqual(await outputs(), before, 'peer marks leave thumbnail, exports and print bytes identical')
@@ -83,7 +94,7 @@ await h.run([
       window.boardNotices = []
       const post = MessagePort.prototype.postMessage
       MessagePort.prototype.postMessage = function (message, ...rest) {
-        if (message.method === 'host/notify') window.boardNotices.push(message.params)
+        if (message?.method === 'host/notify') window.boardNotices.push(message.params)
         return post.call(this, message, ...rest)
       }
     })
@@ -94,6 +105,10 @@ await h.run([
     assert.equal(await board(() => window.kitBoard.gesture()), null)
     await page.keyboard.press('Delete')
     assert.deepEqual(await version(), before)
+    const reorder = await guardedAgent([{ command: 'element.reorder', params: { ids: [id], placement: 'front' } }])
+    assert.equal(reorder.completed.length, 0, 'the stack command respects an edited object')
+    assert.deepEqual(await version(), before)
+    assert.deepEqual(await h.selection(), [id], 'refusal keeps the selection')
     await setPeers([], [])
   }],
   ['container and descendant', async () => {
@@ -116,6 +131,7 @@ await h.run([
   ['ordered receive during a gesture and composition', async () => {
     await setPeers([], [])
     const [a, b] = await h.fresh([shape(200), shape(480)])
+    assert.deepEqual(await h.shown(), [a, b], 'the starting page shows both fixtures')
     await page.evaluate(async () => {
       const c = window.devHost.connection()
       const pending = await c.live.export()
@@ -142,6 +158,7 @@ await h.run([
       }
     })
     const send = (command, params) => page.evaluate(([cmd, args]) => window.sendBoardEdit(cmd, args), [command, params])
+    assert.deepEqual(await h.shown(), [a, b], 'acknowledgement preserves the visible page')
     const at = await h.centre(a)
     await h.drag(at, { x: at.x + 55, y: at.y + 20 }, { mid: async () => {
       await send('element.setText', { id: b, text: 'remote' })
@@ -172,6 +189,7 @@ await h.run([
   }],
   ['matching checkpoint opens quietly', async () => {
     await page.addInitScript(() => {
+      window.boardOpenId = crypto.randomUUID()
       window.boardChanges = 0
       const post = MessagePort.prototype.postMessage
       MessagePort.prototype.postMessage = function (message, ...rest) {
@@ -180,10 +198,11 @@ await h.run([
       }
     })
     const reopen = async () => {
+      const previous = await kit.locator('body').evaluate(() => window.boardOpenId)
       await page.evaluate(() => window.devHost.reload())
       await kit.getByTestId('board-canvas').waitFor()
-      await page.waitForFunction(() => document.querySelector('#kit').contentWindow.boardChanges !== undefined &&
-        document.querySelector('#kit').contentWindow.kitBoard && document.getElementById('status').textContent.includes(' open in '))
+      await page.waitForFunction(previous => document.querySelector('#kit').contentWindow.boardOpenId !== previous && document.querySelector('#kit').contentWindow.boardChanges !== undefined &&
+        document.querySelector('#kit').contentWindow.kitBoard && document.getElementById('status').textContent.includes(' open in '), previous)
     }
     await reopen()
     await h.ai([{ command: 'page.add', params: { name: 'Checkpoint page' } }])

@@ -86,6 +86,8 @@ export type GestureContext = {
   layer: () => ElementLayer | null
   view: () => Viewport
   applyView: (next: Partial<Viewport>) => void
+  coordinated: boolean
+  hold: (ids: readonly string[], edit: () => Promise<void>) => Promise<boolean>
   readOnly: () => boolean
   selection: () => readonly string[]
   select: (ids: string[]) => void

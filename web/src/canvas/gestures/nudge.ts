@@ -8,6 +8,7 @@
 import type { Point } from '../../board/geometry'
 import type { Override } from '../../board/layer'
 import type { BoardElement } from '../../board/model'
+import { GestureHold } from './hold'
 import type { GestureContext } from './types'
 
 export class NudgeRun {
@@ -16,11 +17,22 @@ export class NudgeRun {
   private readonly connectors: string[]
   private readonly query: ReturnType<GestureContext['routeQuery']> | null
 
+  private readonly hold: GestureHold | null
+  private allowed = true
+
   constructor(
     ctx: GestureContext,
     /** The elements the run moves (the selection, as element.move takes it). */
     readonly ids: readonly string[],
   ) {
+    this.hold = ctx.coordinated ? new GestureHold(ctx, ids) : null
+    if (this.hold) {
+      this.allowed = false
+      void this.hold.granted().then(granted => {
+        this.allowed = granted
+        if (granted) this.preview(ctx)
+      })
+    }
     const view = ctx.sync.view
     const roots = ids.filter((id) => !view.elements.get(id)?.locked)
     this.moving = new Set(roots.flatMap((root) => view.withDescendants(root)))
@@ -42,6 +54,10 @@ export class NudgeRun {
   /** One more nudge by (dx, dy), previewed. */
   add(ctx: GestureContext, dx: number, dy: number) {
     this.delta = { x: this.delta.x + dx, y: this.delta.y + dy }
+    if (this.allowed) this.preview(ctx)
+  }
+
+  private preview(ctx: GestureContext) {
     const { x, y } = this.delta
     const routed = new Set(this.connectors)
     const overrides = new Map<string, Override>()
@@ -52,13 +68,21 @@ export class NudgeRun {
   }
 
   /** The run lands: one element.move by everything it nudged (nothing when it came back to where it was). */
-  end(ctx: GestureContext) {
+  cancel() {
+    this.hold?.close()
+    this.query?.cancel()
+  }
+
+  async end(ctx: GestureContext) {
+    if (this.hold && !await this.hold.granted()) { this.cancel(); return }
     this.query?.cancel()
     const { x, y } = this.delta
     if (!x && !y) {
       ctx.clearPreview()
+      this.cancel()
       return
     }
-    void ctx.commit('element.move', { ids: [...this.ids], delta: [x, y] }, ctx.clearPreview)
+    try { await ctx.commit('element.move', { ids: [...this.ids], delta: [x, y] }, ctx.clearPreview) }
+    finally { this.cancel() }
   }
 }
