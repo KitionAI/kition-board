@@ -35,6 +35,7 @@ export function downMindMove(ctx: GestureContext, input: PointerInput, node: str
   let drop: MindDrop | null = null
   return {
     type: 'mindmove',
+    leaseIds: moving,
     threshold: true,
     cursor: 'move',
     edgeScroll: true,

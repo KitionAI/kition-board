@@ -17,6 +17,7 @@ export function downRotate(_ctx: GestureContext, input: PointerInput, ids: strin
   let degrees = 0
   return {
     type: 'rotate',
+    leaseIds: ids,
     threshold: true,
     cursor: ROTATE_CURSOR,
     move(ctx, input) {

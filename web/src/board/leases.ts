@@ -1,0 +1,144 @@
+import { kitLeases, type HostConnection, type KitLease, type KitLeases } from '@kition/sdk/editor'
+import { graphOf } from './mindmap'
+import { ROOT_ID, type BoardView } from './model'
+
+type Scope = { type: 'page'; page: string } | { type: 'object'; page: string; id: string }
+const object = (page: string, id: string) => JSON.stringify({ type: 'object', page, id })
+const pageScope = (page: string) => JSON.stringify({ type: 'page', page })
+const pagesOrder = object(ROOT_ID, 'order:pages')
+const order = (page: string) => object(page, 'order:' + page)
+
+export function parseScope(key: string): Scope | null {
+  if (!key.startsWith('{')) return null
+  try {
+    const s = JSON.parse(key)
+    return typeof s.page === 'string' && (s.type === 'page' || (s.type === 'object' && typeof s.id === 'string')) ? s : null
+  } catch { return null }
+}
+
+function collides(left: string, right: string, view?: BoardView) {
+  if (left === right || left === '*' || right === '*') return true
+  const a = parseScope(left)
+  const b = parseScope(right)
+  if (!a || !b || a.page !== b.page) return false
+  if (a.type === 'page' || b.type === 'page' || a.id === b.id) return true
+  const ancestor = (child: string, parent: string) => {
+    const visited = new Set<string>()
+    let next = view?.elements.get(child)?.parent
+    while (next && !visited.has(next)) {
+      if (next === parent) return true
+      visited.add(next)
+      next = view?.elements.get(next)?.parent
+    }
+    return false
+  }
+  return ancestor(a.id, b.id) || ancestor(b.id, a.id)
+}
+
+const targetCommands = new Set([
+  'element.set', 'element.delete', 'element.move', 'element.resize', 'element.rotate', 'element.style',
+  'element.reorder', 'element.lock', 'frame.fit', 'frame.add', 'connector.bind', 'connector.setWaypoints',
+  'card.setTarget', 'image.setAlt', 'arrange.group', 'arrange.ungroup', 'layout.align', 'layout.distribute',
+  'layout.stack', 'layout.apply', 'layout.mindmap', 'mindmap.addChild', 'mindmap.addSibling',
+  'mindmap.collapse', 'mindmap.setDirection', 'mindmap.move', 'link.retarget',
+])
+
+/** Resolve all existing targets before the first write. A compound key stays inside this editor. */
+export function boardScope(view: BoardView | undefined, active: string | null, command: string, params: Record<string, unknown>): string | null {
+  const page = typeof params.page === 'string' ? params.page : active
+  if (command === 'page.activate') return null
+  const scopes = new Set<string>()
+  if (command.startsWith('page.')) {
+    if (command !== 'page.rename') scopes.add(pagesOrder)
+    if (page && ['page.rename', 'page.move', 'page.delete'].includes(command)) scopes.add(pageScope(page))
+  } else if (targetCommands.has(command)) {
+    const ids = new Set<string>()
+    for (const value of [params.id, params.ids, params.children, params.groupIds, params.node, params.root, params.parent, params.connector]) {
+      for (const id of Array.isArray(value) ? value : [value]) if (typeof id === 'string') ids.add(id)
+    }
+    if (command === 'link.retarget' && typeof params.from === 'string') {
+      for (const el of view?.elements.values() ?? []) {
+        const path = el.card?.path
+        if (path === params.from || path?.startsWith(params.from + '/')) ids.add(el.id)
+      }
+    }
+    if (command.startsWith('mindmap.') || command === 'layout.mindmap') {
+      for (const id of [...ids]) {
+        const graph = view && graphOf(view, id)
+        if (graph) for (const item of [...graph.nodes, ...graph.map.edges.map(e => e.connector)]) ids.add(item)
+      }
+    }
+    if (page && command === 'layout.apply' && !ids.size) {
+      for (const id of view?.page(page)?.elements ?? []) {
+        const e = view?.elements.get(id)
+        for (const target of [e?.start?.binding?.target, e?.end?.binding?.target]) if (target) ids.add(target)
+      }
+    }
+    if (page && command === 'frame.add') scopes.add(order(page))
+    for (const id of ids) {
+      const owner = view?.pageOf(id)?.id ?? page
+      if (!owner) continue
+      for (const child of view?.withDescendants(id) ?? [id]) {
+        scopes.add(object(owner, child))
+        if (command === 'element.delete' && view?.elements.get(child)?.kind === 'frame') scopes.add(order(owner))
+      }
+      if (command === 'element.reorder') scopes.add(order(owner))
+    }
+  } else if (page && command === 'element.add' && Array.isArray(params.elements) && params.elements.some(el => el?.kind === 'frame')) {
+    scopes.add(order(page))
+  }
+  const keys = [...scopes].sort()
+  return keys.length > 1 ? JSON.stringify(keys) : keys[0] ?? null
+}
+
+/** The SDK takes one opaque key per command. Expand a Board selection into individual host
+ * grants, and keep shared grants until the last local gesture or command finishes. */
+export function installBoardLeases(host: HostConnection, view: () => BoardView | undefined) {
+  const store = kitLeases(host)
+  const { acquire, release } = store
+  const parts = (key: string): string[] => key.startsWith('[') ? JSON.parse(key) : [key]
+  const users = new Map<string, { lease: KitLease; count: number }>()
+  let tail = Promise.resolve()
+  function ordered<T>(fn: () => Promise<T>) {
+    const next = tail.then(fn)
+    tail = next.then(() => undefined, () => undefined)
+    return next
+  }
+  async function drop(key: string) {
+    const found = users.get(key)
+    if (!found || --found.count > 0) return
+    users.delete(key)
+    await release(key)
+  }
+  const take: KitLeases['acquire'] = (key, options) => ordered(async () => {
+    if (!key) return acquire(key, options)
+    const granted: string[] = []
+    try {
+      for (const part of parts(key)) {
+        const conflict = store.list().find(l => !l.holder.self && collides(part, l.scope, view()))
+        const previous = users.get(part)
+        if (previous && !conflict) {
+          previous.count++
+          granted.push(part)
+          continue
+        }
+        const result = conflict ? { granted: false, reason: 'held', holder: conflict.holder } as const : await acquire(part, options)
+        if (!result.granted) {
+          await Promise.all(granted.map(drop))
+          return result
+        }
+        if (result.lease) {
+          users.set(part, { lease: result.lease, count: 1 })
+          granted.push(part)
+        }
+      }
+      return { granted: true, lease: users.get(granted[0])?.lease ?? null }
+    } catch (err) {
+      await Promise.all(granted.map(drop))
+      throw err
+    }
+  })
+  store.acquire = take
+  store.release = key => ordered(async () => { for (const part of parts(key)) await drop(part) })
+  return () => { store.acquire = acquire; store.release = release }
+}

@@ -68,11 +68,11 @@ test('Board declares its ordered editor and object leases', async () => {
 test('two people edit separate shapes and the same text, then undo only their own submission', t => {
   const { first, peer, ids: [a, b, c], submit, agree, join } = room(t)
   run(first, 'element.move', { ids: [a, b], delta: [10, 20] })
-  label(peer, c, 'peer')
   const before = peer.version()
   const touched = JSON.parse(peer.touchedObjects([first.exportLive()]))[0]
   assert(touched.includes(a) && touched.includes(b))
   same(peer.version(), before)
+  label(peer, c, 'peer')
   submit(first)
   submit(peer)
   for (const doc of [first, peer]) {

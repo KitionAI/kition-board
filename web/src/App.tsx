@@ -14,6 +14,7 @@ import {
   useKitEditor,
   useKitEditorState,
   useKitSession,
+  withObjectLease,
   useUi,
   type ExportOptions,
   type FrameTab,
@@ -28,6 +29,7 @@ import { BoardCanvas, type BoardCanvasApi } from './canvas/BoardCanvas'
 import type { DocumentArea } from './canvas/Minimap'
 import { useColorScheme } from './colorScheme'
 import { BoardSync, type BoardEngine } from './board/sync'
+import { boardScope, installBoardLeases } from './board/leases'
 import { pictureMime, pictureParams } from './board/clipboard'
 import { engineManifest } from './engine'
 import { CATALOGS, summary } from './strings'
@@ -97,12 +99,28 @@ function useStable<T>(value: T): T {
 export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const engine = useMemo(engineManifest, [])
-  const session = useKitSession(host, engine, describe)
+  const board = useRef<BoardSync | null>(null)
+  const pageRef = useRef<string | null>(null)
+  const scope = useCallback((command: string, params: Record<string, unknown>) =>
+    boardScope(board.current?.view, pageRef.current, command, params), [])
+  useEffect(() => installBoardLeases(host, () => board.current?.view), [host])
+  const opened = useKitSession(host, engine, describe, { agentLeaseScope: async (command, params) => {
+    await board.current?.pull()
+    return scope(command, params)
+  } })
+  const plainRun = opened.run
+  const run: typeof plainRun = useCallback(async (command, params = {}, ...rest) => {
+    const key = host.init.capabilities.includes('lease') && scope(command, params)
+    if (!key) return plainRun(command, params, ...rest)
+    let result: string | null = null
+    await withObjectLease(host, key, async () => { result = await plainRun(command, params, ...rest) })
+    return result
+  }, [host, plainRun, scope])
+  const session = { ...opened, run }
   const [selection, setSelection] = useState<string[]>([])
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   // The page shown: a menu's page command (View › Rename page, Duplicate page, ...) starts on it.
-  const pageRef = useRef<string | null>(null)
   pageRef.current = session.state?.page ?? null
   const defaults = useCallback((command: KitCommand) => {
     const schema = (command.schema ?? {}) as Record<string, unknown>
@@ -115,7 +133,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }
   const editor = useKitEditorState(session, host, t, 'board', phrase, defaults)
   return (
     <KitEditorProvider editor={editor}>
-      <BoardEditor session={session} selection={selection} onSelection={setSelection} selectionRef={selectionRef} phrase={phrase} />
+      <BoardEditor board={board} session={session} selection={selection} onSelection={setSelection} selectionRef={selectionRef} phrase={phrase} />
     </KitEditorProvider>
   )
 }
@@ -128,7 +146,7 @@ function ShortcutsButton() {
   return <IconButton icon={Keyboard} label={t('keyboardShortcutsTitle')} onClick={shortcuts?.show} data-testid="board-shortcuts-open" />
 }
 
-function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: { session: Session; selection: string[]; onSelection: (ids: string[]) => void; selectionRef: { current: string[] }; phrase?: Phrases }) {
+function BoardEditor({ board, session, selection, onSelection, selectionRef, phrase }: { board: { current: BoardSync | null }; session: Session; selection: string[]; onSelection: (ids: string[]) => void; selectionRef: { current: string[] }; phrase?: Phrases }) {
   const editor = useKitEditor()
   const ui = useUi()
   const { host, t } = editor
@@ -167,15 +185,17 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
       .then((made) => {
         if (!current) return made.close()
         opened = made
+        board.current = made
         setSync(made)
       })
       .catch((error: unknown) => toast('error', t('openFailed'), message(error)))
     return () => {
       current = false
+      board.current = null
       opened?.close()
       setSync(null)
     }
-  }, [doc, t])
+  }, [board, doc, t])
 
   // Every change of the engine's board (a command, an agent, undo, a collaborator) reaches the page.
   useEffect(() => {

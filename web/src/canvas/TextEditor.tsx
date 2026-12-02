@@ -29,7 +29,7 @@
  * Ported from Kition's `packages/board-editor/src/components/WhiteboardTextEditor.tsx`.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { BarSeparator, ColorGrid, IconButton, TextInput, isMac } from '@kition/sdk/editor'
+import { BarSeparator, ColorGrid, IconButton, TextInput, type KitPresenceRange, isMac } from '@kition/sdk/editor'
 import { AArrowDownIcon, AArrowUpIcon, BaselineIcon, BoldIcon, ItalicIcon, LinkIcon, type IconComponent } from '@kition/tessera/icons/react'
 import { rotate, type Point, type Rect } from '../board/geometry'
 import { composingEnter } from '../board/ime'
@@ -113,6 +113,7 @@ export function TextEditor({
   styleBar,
   onStyle,
   onCommit,
+  onRange,
   commitRef,
 }: {
   editing: TextEditing
@@ -128,6 +129,7 @@ export function TextEditor({
   onStyle: (style: Style) => void
   onCommit: (value: string, marks: readonly TextMark[]) => void
   /** Set to a function that commits the box and closes it (a press on the canvas). */
+  onRange: (range: KitPresenceRange | null) => void
   commitRef?: { current: (() => void) | null }
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
@@ -218,7 +220,13 @@ export function TextEditor({
 
   const readSelection = () => {
     const box = field.current
-    if (box) setSelection({ start: box.selectionStart, end: box.selectionEnd })
+    if (!box) return
+    setSelection({ start: box.selectionStart, end: box.selectionEnd })
+    if (editing.id) {
+      const position = (offset: number) => ({ object: editing.id!, field: 'text', offset: [...box.value.slice(0, offset)].length })
+      const backwards = box.selectionDirection === 'backward'
+      onRange({ anchor: position(backwards ? box.selectionEnd : box.selectionStart), focus: position(backwards ? box.selectionStart : box.selectionEnd) })
+    }
   }
 
   /** Bold or italic over the selection: off where all of it has the mark, else on. */

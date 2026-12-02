@@ -19,13 +19,13 @@ kition-board-scene = { path = "crates/render/scene" }
 kition-board-text = { path = "crates/render/text" }
 
 # kition-sdk, pinned by commit (one revision for every crate of it)
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "40785cc5605a168aa04972862e17e9e5eace4616", features = ["session"] }
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "40785cc5605a168aa04972862e17e9e5eace4616" }
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "40785cc5605a168aa04972862e17e9e5eace4616" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0", features = ["session"] }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "40785cc5605a168aa04972862e17e9e5eace4616" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
 # The kits' MCP tools (the library `kition mcp` serves), for the end-to-end agent tests.
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "40785cc5605a168aa04972862e17e9e5eace4616" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
 
 # foundation
 serde = { version = "1", features = ["derive"] }

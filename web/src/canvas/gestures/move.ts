@@ -83,6 +83,7 @@ export function downMove(ctx: GestureContext, input: PointerInput, hit: string):
     : null
   return {
     type: 'move',
+    leaseIds: roots,
     threshold: true,
     cursor: 'move',
     edgeScroll: true,

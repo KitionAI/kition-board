@@ -15,6 +15,7 @@ export function downScale(_ctx: GestureContext, roots: string[], moving: string[
   let cursor = handleCursor(handle, 0)
   return {
     type: 'scale',
+    leaseIds: moving,
     threshold: true,
     get cursor() {
       return cursor

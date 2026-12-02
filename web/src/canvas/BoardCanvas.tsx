@@ -22,8 +22,10 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { Button, ICON_STROKE, toast, useFrameShortcuts, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
+import { Button, ICON_STROKE, toast, useFrameShortcuts, useKitEditor, withObjectLease, type KitPresenceRange, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
 import { LockIcon } from '@kition/tessera/icons/react'
+import { Collaboration } from './Collaboration'
+import { boardScope } from '../board/leases'
 import * as clipboard from '../board/clipboard'
 import { anchorPoint, center, contains, distance, grow, nearestEdgeAnchor, offset, rotate, segmentIn, union, type Point, type Rect } from '../board/geometry'
 import { HIT_MARGIN, pick } from '../board/hit'
@@ -146,7 +148,7 @@ const ARROWS: Record<string, Point> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: 
 const NUDGE_IDLE = 2000
 
 /** The gesture under way: the pointer it holds, where it was pressed, and whether it has started to drag. */
-type Active = { gesture: Gesture; pointerId: number; start: Point; dragging: boolean; svg: Element }
+type Active = { gesture: Gesture; pointerId: number; start: Point; dragging: boolean; svg: Element; waiting?: boolean; finishAt?: PointerInput; dropLease?: () => void }
 
 /** Where the overlay draws the selection's frame and the hover outline (board coordinates), for the tests' `overlay()`. */
 type OverlayInfo = { selection: { box: Rect; rotation: number } | null; hover: { id: string; box: Rect } | null; handles: number }
@@ -198,6 +200,8 @@ function takesTyping(element: BoardElement | undefined): boolean {
 
 export function BoardCanvas(props: Props) {
   const shortcuts = useFrameShortcuts()
+  const { host } = useKitEditor()
+  const [textRange, setTextRange] = useState<KitPresenceRange | null>(null)
   const { sync, page, run, tool, shapeType, onTool, readOnly, selection, onSelection, onZoom, t } = props
   const container = useRef<HTMLDivElement>(null)
   const world = useRef<SVGGElement>(null)
@@ -535,8 +539,11 @@ export function BoardCanvas(props: Props) {
 
   // A box whose element went (another writer deleted it) closes without committing.
   useEffect(() => {
-    if (editing?.id != null && !sync.view.elements.has(editing.id)) setEditing(null)
-  }, [editing, sync, tick])
+    if (editing?.id != null && !sync.view.elements.has(editing.id)) {
+      setEditing(null)
+      host.notify({ level: 'info', title: t('editedObjectRemoved') })
+    }
+  }, [editing, host, sync, t, tick])
 
   // The edited element's text colour for the bar, again after each change of the board.
   useEffect(() => {
@@ -1153,7 +1160,6 @@ export function BoardCanvas(props: Props) {
     if (lockedIn(doomed)) return
     const lone = ids.length === 1 && isMindNode(sync.view.elements.get(ids[0])) ? graphOf(sync.view, ids[0]) : null
     const parent = lone ? (lone.map.parent.get(ids[0]) ?? null) : null
-    latest.current.onSelection([])
     void commit('element.delete', { ids: doomed }).then((answer) => {
       if (answer && parent && sync.view.elements.has(parent)) latest.current.onSelection([parent])
     })
@@ -1387,6 +1393,7 @@ export function BoardCanvas(props: Props) {
   const release = () => {
     const now = active.current
     active.current = null
+    now?.dropLease?.()
     edge.stop()
     lastInput.current = null
     gestureCursorNow.current = null
@@ -1500,6 +1507,8 @@ export function BoardCanvas(props: Props) {
     return downDraw(ctx, input, tool)
   }
 
+  useEffect(() => () => { active.current?.dropLease?.(); active.current = null }, [])
+
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
     placeEraser(event.clientX, event.clientY)
     note(`down ${tool}${editing ? ' editing' : ''} ${event.button}`)
@@ -1559,8 +1568,9 @@ export function BoardCanvas(props: Props) {
     const now = active.current
     if (!now) return
     note(`finish ${now.gesture.type}`)
-    release()
+    if (now.waiting) { now.finishAt = input; return }
     now.gesture.up(ctx, input, now.dragging)
+    release()
   }
 
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -1592,10 +1602,26 @@ export function BoardCanvas(props: Props) {
     if (!now.dragging) {
       if (distance(now.start, { x: event.clientX, y: event.clientY }) < DRAG_THRESHOLD) return
       now.dragging = true
-      setDragActive(true)
+      const ids = now.gesture.leaseIds
+      const key = ids && host.init.capabilities.includes('lease') && boardScope(sync.view, page, 'element.move', { ids })
+      if (key) {
+        now.waiting = true
+        void withObjectLease(host, key, async () => {
+          if (active.current !== now) return
+          now.waiting = false
+          const held = new Promise<void>(resolve => { now.dropLease = resolve })
+          if (lastInput.current) now.gesture.move(ctx, lastInput.current)
+          setDragActive(true)
+          if (now.finishAt) finishGesture(now.finishAt)
+          await held
+        }).then(outcome => {
+          if (!outcome.granted && active.current === now) cancelGesture()
+        })
+      } else setDragActive(true)
     }
     const input = inputOf(event, speed)
     lastInput.current = input
+    if (now.waiting) return
     now.gesture.move(ctx, input)
     // A resize that flipped over its opposite side turns its cursor, in the same step as the box.
     showGestureCursor(now.gesture.cursor)
@@ -1607,8 +1633,7 @@ export function BoardCanvas(props: Props) {
     const now = active.current
     note(`${event.type} ${now?.gesture.type ?? 'none'}`)
     if (!now || now.pointerId !== event.pointerId) return
-    release()
-    now.gesture.up(ctx, inputOf(event), now.dragging)
+    finishGesture(inputOf(event))
   }
 
   const onDoubleClick = (event: React.MouseEvent<SVGSVGElement>) => {
@@ -2401,9 +2426,12 @@ export function BoardCanvas(props: Props) {
           styleBar={styleBar}
           onStyle={styleEdited}
           commitRef={commitEditor}
+          onRange={setTextRange}
           onCommit={commitText}
         />
       ) : null}
+      <Collaboration surface={container} layer={layerRef} store={store} sync={sync} page={page} selection={selection}
+        range={editing && editing.id === textRange?.focus.object ? textRange : null} />
       {barShown && selBox ? <SelectionBar selection={barSelection} style={barStyle?.key === selectionKey ? barStyle.value : null} anchor={barAnchor ?? selBox} clear={barClear} viewport={store} others={barOthers} actions={barActions} t={t} /> : null}
       {emptyHint ? (
         <div className="board-empty-hint" data-testid="board-empty-hint">

@@ -11,6 +11,7 @@ const enUS: Catalog = {
   opening: 'Opening the board…',
   openFailed: 'The board did not open',
   syncFailed: 'The board view fell behind',
+  editedObjectRemoved: 'The object you were editing was removed.',
   textPlaceholder: 'Type here',
   marks: 'Text marks',
   markBold: 'Bold',

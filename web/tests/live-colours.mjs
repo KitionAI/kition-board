@@ -8,6 +8,15 @@ const shape = x => ({ kind: 'shape', text: 'Team', position: { x, y: 200 }, size
 const scopes = (page, id) => JSON.stringify({ type: 'object', page, id })
 const held = scope => ({ scope, holder: { principalId: ada.principal, name: ada.name, color: ada.color, self: false } })
 const setPeers = (peers, leases) => page.evaluate(([peers, leases]) => window.devHost.setPeers(peers, leases), [peers, leases])
+// Agent lease refusals are RPC errors. Keep the number of completed writes observable
+// alongside the version check, and verify the host carried the holder on the refusal.
+const guardedAgent = steps => page.evaluate(async steps => {
+  try { return await window.devHost.connection().ai.run(steps, false) }
+  catch (err) {
+    if (err.data?.reason !== 'held' || err.data.holder?.name !== 'Ada' || err.data.holder?.color !== '#bd4776') throw err
+    return { completed: steps.slice(0, err.data.step) }
+  }
+}, steps)
 const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
 const outputs = () => page.evaluate(async () => {
   const { ai } = window.devHost.connection()
@@ -94,11 +103,11 @@ await h.run([
     const pageId = await h.personPage()
     await setPeers([ada], [held(scopes(pageId, ids[1]))])
     const before = await version()
-    const move = await h.ai([{ command: 'element.move', params: { ids: [groupId], delta: [10, 0] } }])
+    const move = await guardedAgent([{ command: 'element.move', params: { ids: [groupId], delta: [10, 0] } }])
     assert.equal(move.completed.length, 0, 'held member prevents moving the group')
     assert.deepEqual(await version(), before)
     await setPeers([ada], [held(scopes(pageId, groupId))])
-    const del = await h.ai([{ command: 'element.delete', params: { ids: [ids[0]] } }])
+    const del = await guardedAgent([{ command: 'element.delete', params: { ids: [ids[0]] } }])
     assert.equal(del.completed.length, 0, 'held group prevents deleting a member')
     assert.deepEqual(await version(), before)
     await setPeers([], [])

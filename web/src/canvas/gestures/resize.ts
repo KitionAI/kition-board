@@ -22,6 +22,7 @@ export function downResize(_ctx: GestureContext, id: string, handle: Handle, box
   let cursor = handleCursor(handle, rotation)
   return {
     type: 'resize',
+    leaseIds: [id],
     threshold: true,
     get cursor() {
       return cursor

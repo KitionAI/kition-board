@@ -141,6 +141,7 @@ export type GestureContext = {
 export type GestureType = 'pan' | 'move' | 'mindmove' | 'resize' | 'scale' | 'rotate' | 'brush' | 'draw' | 'connect' | 'terminal' | 'bend' | 'pen' | 'erase' | 'text'
 
 export interface Gesture {
+  readonly leaseIds?: readonly string[]
   readonly type: GestureType
   /** Whether the press waits for `DRAG_THRESHOLD` before it drags (false: it drags at once). */
   readonly threshold: boolean

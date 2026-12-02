@@ -135,7 +135,7 @@ export class BoardSync {
   previews: unknown = null
 
   private constructor(
-    readonly replica: Replica,
+    public replica: Replica,
     private readonly engine: BoardEngine,
   ) {
     this.fragments = new FragmentStore(engine)
@@ -198,14 +198,25 @@ export class BoardSync {
     return this.enqueue(async () => {
       const early = new Set(hint.filter((id) => this.view.elements.has(id)))
       for (const id of this.view.connectorsOf(early)) early.add(id)
-      const [{ changes }, fetchedEarly] = await Promise.all([
-        this.engine.exportChanges(own(this.replica.version().encode())),
-        early.size ? this.fetchLods([...early]) : Promise.resolve(new Set<string>()),
-      ])
+      let touched: Set<string>
+      const fetching = early.size ? this.fetchLods([...early]) : Promise.resolve(new Set<string>())
+      const fetchingChanges = this.engine.exportChanges(own(this.replica.version().encode()))
+      const [fetchedEarly, exported] = await Promise.all([fetching, fetchingChanges.then(value => ({ value }), (error: unknown) => ({ error }))])
+      try {
+        if ('error' in exported) throw exported.error
+        const { changes } = exported.value
+        const updated = new Set(this.replica.importChanges(new Uint8Array(changes)))
+        if (!updated.size && !fetchedEarly.size) return
+        touched = updated.size ? this.view.refresh(this.replica, updated) : new Set()
+      } catch (error) {
+        // A live rebase replaces the pending lineage. Rebuild the read mirror inside the
+        // existing canvas so the pointer, viewport and focused input keep their owners.
+        if (!/stale|lineage|another line|different line/i.test(String(error))) throw error
+        this.replica = Replica.load(boardSchema, await this.engine.snapshot())
+        touched = this.view.refresh(this.replica, null)
+        early.clear()
+      }
       if (this.closed) return
-      const changedObjects = new Set(this.replica.importChanges(new Uint8Array(changes)))
-      if (!changedObjects.size && !fetchedEarly.size) return
-      const touched = changedObjects.size ? this.view.refresh(this.replica, changedObjects) : new Set<string>()
       // A connector's look follows its targets: ask for it again when they changed.
       const ask = new Set(touched)
       for (const id of this.view.connectorsOf(touched)) ask.add(id)

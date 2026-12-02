@@ -43,6 +43,7 @@ export function downBend(ctx: GestureContext, input: PointerInput, connector: st
   const pairs = () => next.map((at) => [at.x, at.y] as [number, number])
   return {
     type: 'bend',
+    leaseIds: [connector],
     threshold: true,
     cursor: null,
     move(ctx, input) {

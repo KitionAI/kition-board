@@ -19,6 +19,7 @@ export function downTerminal(ctx: GestureContext, input: PointerInput, connector
   })
   return {
     type: 'terminal',
+    leaseIds: [connector],
     threshold: true,
     cursor: null,
     move(ctx, input) {
