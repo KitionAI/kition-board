@@ -57,9 +57,9 @@ function room(t) {
   return { first, peer, ids, docs, join, submit, agree }
 }
 
-test('Board declares its ordered editor and object leases', async () => {
+test('Board declares its page and object leases in the manifest', async () => {
   const manifest = JSON.parse(await readFile(new URL('../../kit.json', import.meta.url)))
-  assert(manifest.capabilities.includes('live-editing'), 'Board advertises live-editing')
+  assert.equal(manifest.capabilities.includes('live-editing'), false)
   assert(manifest.collaboration.leases.includes('object'))
   assert(manifest.collaboration.leases.includes('page'))
   assert.equal(manifest.collaboration.merge, undefined)

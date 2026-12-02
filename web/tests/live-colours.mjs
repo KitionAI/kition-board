@@ -137,6 +137,9 @@ await h.run([
     await setPeers([], [])
     const [a, b] = await h.fresh([shape(200), shape(480)])
     assert.deepEqual(await h.shown(), [a, b], 'the starting page shows both fixtures')
+    const capabilities = await page.evaluate(() => window.devHost.connection().capabilities)
+    assert(capabilities.includes('live-editing'), 'Board advertises live-editing when the engine opens')
+    assert(capabilities.includes('touched-objects'), 'Board advertises touched objects for author history')
     await page.evaluate(async () => {
       const c = window.devHost.connection()
       const pending = await c.live.export()

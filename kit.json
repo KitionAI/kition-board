@@ -36,7 +36,7 @@
     { "extension": "svg", "mime": "image/svg+xml", "command": "file.export" },
     { "extension": "pdf", "mime": "application/pdf", "command": "file.export" }
   ],
-  "capabilities": ["kdm", "live-editing"],
+  "capabilities": ["kdm"],
   "common": "1.0",
   "ui": {
     "mode": "embedded",
