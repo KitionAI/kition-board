@@ -554,6 +554,9 @@ export function TextEditor({
             }
             if (event.key !== 'Enter' || event.shiftKey) return
             if (composingEnter(event.nativeEvent, composing.current)) {
+              // Some hosts deliver an ordinary Enter between compositionstart and
+              // compositionend. Its textarea default would replace the preedit with a newline.
+              if (!event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault()
               setIgnored((count) => count + 1)
               return
             }
