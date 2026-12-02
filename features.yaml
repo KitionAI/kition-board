@@ -306,7 +306,7 @@ features:
     dimension: [function]
     priority: P1
     status: has
-    paths: [web/src/panels/Shortcuts.tsx, web/src/App.tsx, web/src/canvas/BoardCanvas.tsx, web/tests/hand/diagram.mjs]
+    paths: [web/src/shortcuts.ts, web/src/App.tsx, web/src/canvas/BoardCanvas.tsx, web/tests/hand/diagram.mjs]
     target: "Miro"
     gap: "With one shape, sticky note, text or mind-map node selected, ? is typed into it (typing into the selection), so the key shows the shortcuts only when no such element is the selection; the header's Keyboard shortcuts button always does."
     cases: [board.editor.shortcuts/overview]
@@ -392,7 +392,7 @@ features:
     priority: P1
     status: has
     commands: [mindmap.move, mindmap.collapse, element.delete, element.move]
-    paths: [web/src/board/mindmap.ts, web/src/board/hit.ts, web/src/canvas/gestures/mindmove.ts, web/src/canvas/gestures/move.ts, web/src/canvas/BoardCanvas.tsx, web/src/panels/Shortcuts.tsx, web/src/strings.ts, web/src/app.css, web/tests/hand/diagram.mjs]
+    paths: [web/src/board/mindmap.ts, web/src/board/hit.ts, web/src/canvas/gestures/mindmove.ts, web/src/canvas/gestures/move.ts, web/src/canvas/BoardCanvas.tsx, web/src/shortcuts.ts, web/src/strings.ts, web/src/app.css, web/tests/hand/diagram.mjs]
     target: "Miro"
     gap: "A deleted node leaves a gap among its siblings until the map is laid out again (the next node added, moved, folded or turned): element.delete does not lay the map out. A node moves only within its own map (not onto another map's node); a moved branch keeps its colours. With Shift, Cmd or Ctrl, or within a selection of several, a node moves freely as any element does."
     cases: [regressions/issue-mind-walk, regressions/issue-mind-delete, board.editor.mindmap/fold, board.editor.mindmap/drag-parent, board.editor.mindmap/drag-reorder, board.editor.mindmap/drag-nowhere, board.editor.mindmap/root-drag, board.editor.mindmap/branch-click, regressions/issue-mind-drag-on-top]

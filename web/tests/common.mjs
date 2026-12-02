@@ -3,9 +3,8 @@
 // (`@kition/sdk/dev-host/common-smoke`) checks what the editor frame draws for every kit: the status
 // bar, the export button and Mod+Shift+E opening the export dialog with the manifest's formats and
 // Cancel before Export, the File menu's rows in their order, the command palette and the zoom
-// control. It runs once the board is open: the frame draws the export button and binds its key only
-// when the engine's command list (with file.export) has arrived, which `runCommonSmoke` does not
-// wait for. Prints PASS or FAIL per step. Run it with no HTTP proxy set: the dev server is on loopback.
+// control. The shared checks wait for the frame to be ready. Board also checks that its canvas
+// opens and records any page errors. Run it with no HTTP proxy set: the dev server is on loopback.
 import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'

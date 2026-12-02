@@ -22,7 +22,7 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { Button, ICON_STROKE, toast, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
+import { Button, ICON_STROKE, toast, useFrameShortcuts, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
 import { LockIcon } from '@kition/tessera/icons/react'
 import * as clipboard from '../board/clipboard'
 import { anchorPoint, center, contains, distance, grow, nearestEdgeAnchor, offset, rotate, segmentIn, union, type Point, type Rect } from '../board/geometry'
@@ -97,8 +97,6 @@ type Props = {
   /** Tool lock (Q): a drawing tool stays after it made something. */
   toolLock: boolean
   onToolLock: () => void
-  /** Opens the keyboard shortcuts (the ? key). */
-  onHelp: () => void
   readOnly: boolean
   selection: readonly string[]
   onSelection: (ids: string[]) => void
@@ -199,6 +197,7 @@ function takesTyping(element: BoardElement | undefined): boolean {
 }
 
 export function BoardCanvas(props: Props) {
+  const shortcuts = useFrameShortcuts()
   const { sync, page, run, tool, shapeType, onTool, readOnly, selection, onSelection, onZoom, t } = props
   const container = useRef<HTMLDivElement>(null)
   const world = useRef<SVGGElement>(null)
@@ -1799,7 +1798,7 @@ export function BoardCanvas(props: Props) {
         }
         if (latest.current.readOnly) {
           if (event.key === '?') {
-            latest.current.onHelp()
+            shortcuts?.show()
             return true
           }
           return false
@@ -1873,7 +1872,7 @@ export function BoardCanvas(props: Props) {
           return true
         }
         if (event.key === '?') {
-          latest.current.onHelp()
+          shortcuts?.show()
           return true
         }
         // Q turns tool lock on or off (a tool letter like the others).
@@ -1889,7 +1888,7 @@ export function BoardCanvas(props: Props) {
         return false
       },
     }),
-    [clearPreview, commit, editing, growMap, onSelection, onTool, openText, sync],
+    [clearPreview, commit, editing, growMap, onSelection, onTool, openText, shortcuts, sync],
   )
 
   useEffect(() => {

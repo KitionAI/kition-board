@@ -10,6 +10,7 @@ import {
   createKitStrings,
   fileMenu,
   toast,
+  useFrameShortcuts,
   useKitEditor,
   useKitEditorState,
   useKitSession,
@@ -39,7 +40,8 @@ import { PageTabs, type PageTab } from './panels/PageTabs'
 import { TemplateGallery } from './panels/TemplateGallery'
 import { MindMapSection, type MindNodeState } from './panels/MindMapSection'
 import { ShapeLibrary, isPreviews, type ShapeDrag } from './panels/ShapeLibrary'
-import { Shortcuts } from './panels/Shortcuts'
+import { boardShortcuts } from './shortcuts'
+import manifest from '../../kit.json'
 import { StylePanel, type ShapeChoice, type StyleTarget } from './panels/StylePanel'
 import { HIGHLIGHT_STYLE, PICTURE_EXTENSIONS, TOOLS, railId, type Tool } from './tools'
 
@@ -94,8 +96,8 @@ function useStable<T>(value: T): T {
  */
 export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
-  const manifest = useMemo(engineManifest, [])
-  const session = useKitSession(host, manifest, describe)
+  const engine = useMemo(engineManifest, [])
+  const session = useKitSession(host, engine, describe)
   const [selection, setSelection] = useState<string[]>([])
   const selectionRef = useRef(selection)
   selectionRef.current = selection
@@ -119,6 +121,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }
 }
 
 type Session = ReturnType<typeof useKitSession<BoardState>>
+
+function ShortcutsButton() {
+  const shortcuts = useFrameShortcuts()
+  const { t } = useKitEditor()
+  return <IconButton icon={Keyboard} label={t('keyboardShortcutsTitle')} onClick={shortcuts?.show} data-testid="board-shortcuts-open" />
+}
 
 function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: { session: Session; selection: string[]; onSelection: (ids: string[]) => void; selectionRef: { current: string[] }; phrase?: Phrases }) {
   const editor = useKitEditor()
@@ -493,9 +501,7 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
 
   // Templates, in the middle of the view.
   const [templates, setTemplates] = useState(false)
-  // The keyboard shortcuts at a glance (the header's button, or ?).
-  const [shortcuts, setShortcuts] = useState(false)
-  const openShortcuts = useCallback(() => setShortcuts(true), [])
+  const shortcuts = useMemo(() => boardShortcuts(t), [t])
   const insertTemplate = useCallback(
     (template: string) => {
       setTemplates(false)
@@ -562,9 +568,9 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
         { id: 'page', label: t('exportPage'), params: () => (pageNumber > 0 ? { pages: String(pageNumber) } : {}) },
         { id: 'frame', label: frameTitle ?? t('frame'), disabled: !exportFrame, params: () => (exportFrame ? { ...(pageNumber > 0 ? { pages: String(pageNumber) } : {}), frame: exportFrame.id } : {}) },
       ],
-      defaultScope: exportFrame ? 'frame' : 'page',
-      // The scale row's custom value keeps to what `file.export` takes (its schema's 0.1 to 8).
-      fields: { scale: { label: t('exportScale'), min: 0.1, max: 8 }, background: { label: t('exportBackground') }, fit: { label: t('exportFit') } },
+      defaultScope: () => (exportFrame ? 'frame' : 'page'),
+      // The scope supplies the frame id. The scale row follows file.export's limits.
+      fields: { frame: null, scale: { label: t('exportScale'), min: 0.1, max: 8 }, background: { label: t('exportBackground') }, fit: { label: t('exportFit') } },
       baseName: (_value, scope) => (scope === 'frame' && frameTitle ? `${stem} - ${frameTitle}` : stem).replace(/[\\/:*?"<>|]/g, '_').trim() || 'board',
     }
   }, [exportFrame, host, pageNumber, t])
@@ -603,7 +609,7 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
           </KitElement>
         )}
         <KitElement id="control:shortcuts">
-          <IconButton icon={Keyboard} label={t('shortcuts')} onClick={() => setShortcuts(true)} data-testid="board-shortcuts-open" />
+          <ShortcutsButton />
         </KitElement>
       </>
     ),
@@ -637,6 +643,8 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
       rail={rail}
       actions={actions}
       exportOptions={exportOptions}
+      ownKeys={manifest.ui.keys}
+      shortcuts={shortcuts}
       panels={panels}
       onKeyDown={(event) => canvasApi.current?.keyDown(event.nativeEvent) ?? false}
       keyboardHome={keyboardHome}
@@ -661,7 +669,6 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
             onTool={chooseTool}
             toolLock={toolLock}
             onToolLock={toggleToolLock}
-            onHelp={openShortcuts}
             readOnly={readOnly}
             selection={selection}
             onSelection={onSelection}
@@ -685,14 +692,6 @@ function BoardEditor({ session, selection, onSelection, selectionRef, phrase }: 
       {linkDialog ? <LinkDialog initial={linkDialog} onDone={placeLink} onClose={() => setLinkDialog(null)} /> : null}
       {templates ? <TemplateGallery onPick={insertTemplate} onClose={() => setTemplates(false)} /> : null}
       {fromText && !readOnly ? <FromTextDialog preview={previewText} onInsert={insertText} onClose={closeFromText} /> : null}
-      {shortcuts ? (
-        <Shortcuts
-          onClose={() => {
-            setShortcuts(false)
-            canvasApi.current?.focus()
-          }}
-        />
-      ) : null}
     </EditorFrame>
   )
 }

@@ -675,57 +675,6 @@
   transform: translateX(-50%);
 }
 
-/* The keyboard shortcuts (panels/Shortcuts.tsx). */
-.board-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 24px;
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.board-shortcuts-title {
-  margin: 0 0 4px;
-  color: var(--kit-text);
-  font-size: var(--kui-font-size-sm);
-  font-weight: 600;
-}
-
-.board-shortcuts dl {
-  margin: 0;
-}
-
-.board-shortcuts-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 2px 0;
-  font-size: var(--kui-font-size-sm);
-}
-
-.board-shortcuts-row dt {
-  display: inline-flex;
-  flex: 0 0 96px;
-  gap: 2px;
-}
-
-.board-shortcuts-row dd {
-  margin: 0;
-  color: var(--kit-text-muted);
-}
-
-.board-shortcuts kbd {
-  min-width: 14px;
-  padding: 0 4px;
-  border: 1px solid var(--kit-border);
-  border-radius: var(--kui-radius-sm);
-  background: var(--kit-surface-muted);
-  color: var(--kit-text);
-  font-family: inherit;
-  font-size: var(--kui-font-size-xs);
-  text-align: center;
-}
-
 /* Insert › From text…: the text on the left, the engine's preview on the right. */
 .kui-dialog:has(.board-ttd) {
   max-width: min(980px, 94vw);

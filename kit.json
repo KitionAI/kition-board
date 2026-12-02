@@ -44,7 +44,15 @@
     "menus": ["File", "Edit", "Insert", "Arrange", "View"],
     "layout": "canvas",
     "brand": { "light": "#966e00", "dark": "#ffd04d" },
-    "display": "menus"
+    "display": "menus",
+    "keys": [
+      "V", "H", "R", "N", "M", "T", "A", "P", "L", "E", "F", "Q", "?",
+      "Escape", "Space", "Delete", "Backspace", "Tab", "Enter", "Shift+Enter", "Cmd+Enter",
+      "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown",
+      "Shift+ArrowLeft", "Shift+ArrowUp", "Shift+ArrowRight", "Shift+ArrowDown",
+      "Cmd+C", "Cmd+X", "Cmd+V", "Cmd+A", "Cmd+D", "Cmd+G", "Cmd+Shift+G",
+      "Cmd+B", "Cmd+I", "Cmd+K", "Shift+0", "Shift+1", "Shift+2"
+    ]
   },
   "agent": {
     "prefix": "board",
