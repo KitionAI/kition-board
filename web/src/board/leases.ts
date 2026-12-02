@@ -51,7 +51,7 @@ export function boardScope(view: BoardView | undefined, active: string | null, c
   if (command.startsWith('page.')) {
     if (command !== 'page.rename') scopes.add(pagesOrder)
     if (page && ['page.rename', 'page.move', 'page.delete'].includes(command)) scopes.add(pageScope(page))
-  } else if (targetCommands.has(command)) {
+  } else if (targetCommands.has(command) || (command === 'connector.setLabel' && params.position != null)) {
     const ids = new Set<string>()
     for (const value of [params.id, params.ids, params.children, params.groupIds, params.node, params.root, params.parent, params.connector]) {
       for (const id of Array.isArray(value) ? value : [value]) if (typeof id === 'string') ids.add(id)
@@ -78,14 +78,32 @@ export function boardScope(view: BoardView | undefined, active: string | null, c
     for (const id of ids) {
       const owner = view?.pageOf(id)?.id ?? page
       if (!owner) continue
+      // One compares a page scope with objects addressed through that page. A
+      // frame/group is also a container for this comparison, even for a child
+      // created since its holder started dragging.
+      const container = view?.elements.get(id)
+      if (container?.kind === 'group' || container?.kind === 'frame') scopes.add(pageScope(id))
+      const seen = new Set<string>()
+      let parent = container?.parent
+      while (parent && !seen.has(parent)) {
+        scopes.add(object(parent, id))
+        seen.add(parent)
+        parent = view?.elements.get(parent)?.parent
+      }
       for (const child of view?.withDescendants(id) ?? [id]) {
         scopes.add(object(owner, child))
         if (command === 'element.delete' && view?.elements.get(child)?.kind === 'frame') scopes.add(order(owner))
       }
       if (command === 'element.reorder') scopes.add(order(owner))
     }
-  } else if (page && command === 'element.add' && Array.isArray(params.elements) && params.elements.some(el => el?.kind === 'frame')) {
-    scopes.add(order(page))
+  } else if (page) {
+    const createsFrame = (elements: unknown) => Array.isArray(elements) && elements.some(e => e?.kind === 'frame')
+    const payload = params.payload as { elements?: unknown } | undefined
+    const copiesFrame = command === 'element.duplicate' && Array.isArray(params.ids) &&
+      params.ids.some(id => view?.withDescendants(id).some(child => view.elements.get(child)?.kind === 'frame'))
+    if ((command === 'element.add' && createsFrame(params.elements)) || (command === 'edit.paste' && createsFrame(payload?.elements)) ||
+        copiesFrame || (command === 'template.insert' && params.template !== 'mindmap') ||
+        (command === 'diagram.import' && params.format === 'mermaid' && /^\s*subgraph\b/im.test(String(params.text)))) scopes.add(order(page))
   }
   const keys = [...scopes].sort()
   return keys.length > 1 ? JSON.stringify(keys) : keys[0] ?? null

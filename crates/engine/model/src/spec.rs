@@ -297,7 +297,11 @@ pub fn schema(id: &str) -> Option<Value> {
         "shape.previews" => json!({
             "size": number(PREVIEW_SIZES.0, PREVIEW_SIZES.1, "Each picture's width in pixels, 8 to 128 (28 by default); its height is three quarters of it"),
         }),
-        "element.setText" => json!({ "id": required(text("A shape, text, connector, card or frame")), "text": required(text("The whole new text")) }),
+        "element.setText" => json!({
+            "id": required(text("A shape, text, connector, card or frame")),
+            "text": required(text("The whole new text")),
+            "baseText": text("The label visible before this typing, when the editor may have received a newer label"),
+        }),
         "text.mark" => json!({
             "id": required(text("The element")),
             "range": required(json!({ "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "[start, end) in characters" })),

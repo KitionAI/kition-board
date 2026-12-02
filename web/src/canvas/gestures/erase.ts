@@ -29,7 +29,6 @@ export function downErase(ctx: GestureContext, input: PointerInput): Gesture {
     },
     up(ctx) {
       if (!ids.size) return
-      ctx.select(ctx.selection().filter((id) => !ids.has(id)))
       void ctx.commit('element.delete', { ids: [...ids] }, ctx.clearPreview)
     },
     cancel() {},

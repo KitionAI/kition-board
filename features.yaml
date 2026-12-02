@@ -146,13 +146,8 @@ features:
     title: People co-edit a board live (shapes, text, connectors, frames, cards, groups, z-order) and converge
     dimension: [collab, data-safety]
     priority: P1
-    status: partial
-    paths: [crates/engine/model/src/lib.rs, crates/kdm/kdm-model/src/validate.rs, crates/kdm/kdm-model/tests/repair.rs, bindings/wasm/tests/nothing_to_repair.rs, bindings/wasm/tests/batch_repair.rs, web/src/board/sync.ts, web/src/canvas/BoardCanvas.tsx]
-    gap: >-
-      Kition Desktop is for one person, on the plain document model: the KDM does not merge
-      concurrent edits, so there is no convergence suite and no merge scenario. What there is: every edit is a KDM change with stable ids, the page's replica follows
-      the engine's changes in order, and a command leaves nothing for the repair to change. Not
-      yet: presence, a server-ordered change stream, and a two-editor browser check.
+    status: has
+    paths: [crates/engine/model/src/elements.rs, crates/kdm/kdm-model/src/validate.rs, web/src/board/leases.ts, web/src/board/sync.ts, web/src/canvas/Collaboration.tsx, web/tests/live-engine.mjs, web/tests/live-colours.mjs]
     cases: [board.collab.live/ordered-writers, board.collab.live/peer-colours, regressions/issue-coedit-local-edit-left-a-repair, board.collab.live/nothing-to-repair, board.collab.live/repairs-where-they-arise, regressions/issue-batch-left-a-repair]
     since: "2026-11-17"
   - id: board.elements

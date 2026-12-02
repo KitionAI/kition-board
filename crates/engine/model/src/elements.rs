@@ -5,6 +5,7 @@
 //! `whiteboardGeometry.ts` (`resizeWhiteboardElements`, `rotateWhiteboardElements`) and the agent
 //! operations of `whiteboardAgentPatch.ts`.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};
 
 use kition_board_kdm::{BoardModel, ELEMENT, Element, End, Kind, PageView, Point, Rect, Size};
@@ -462,6 +463,33 @@ pub fn style(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Valu
     Ok(json!({ "updated": id_list(&updated) }))
 }
 
+/// A native text field can still be displaying its previous value when an ordered batch
+/// reaches the engine (including during composition). Only apply the user's edits to that
+/// displayed text. Concurrent insertions at a gap are already in the document and come first.
+fn edited_label<'a>(base: Option<&str>, current: &str, typed: &'a str) -> Cow<'a, str> {
+    let Some(base) = base.filter(|base| *base != current) else { return Cow::Borrowed(typed) };
+    let remote = kition_kit::session::diff_text(base, current);
+    let local = kition_kit::session::diff_text(base, typed);
+    let mut remote = remote.iter().peekable();
+    let mut local = local.iter().peekable();
+    let mut resume = 0;
+    let mut merged = String::new();
+    for (index, original) in base.chars().map(Some).chain(std::iter::once(None)).enumerate() {
+        for edits in [&mut remote, &mut local] {
+            if let Some(edit) = edits.next_if(|edit| edit.index == index) {
+                merged.push_str(&edit.insert);
+                resume = resume.max(index + edit.delete);
+            }
+        }
+        if index >= resume
+            && let Some(ch) = original
+        {
+            merged.push(ch);
+        }
+    }
+    Cow::Owned(merged)
+}
+
 /// `element.setText { id, text }`: the label, title or caption, written as the difference to
 /// the current text so concurrent typing merges.
 pub fn set_text(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
@@ -474,11 +502,16 @@ pub fn set_text(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<V
     if element.locked {
         return Err(params::locked(&id));
     }
+    let base = params.get("baseText").map(|_| params::string(params, "baseText")).transpose()?;
+    if base.is_some_and(|base| base.chars().count() > 100_000) || text.chars().count() > 100_000 {
+        return Err(invalid("label input exceeds 100000 characters"));
+    }
+    let text = edited_label(base, &element.text, text);
     if text.chars().count() > 100_000 {
         return Err(invalid("`text` is longer than 100000 characters"));
     }
-    write_text(tx, &id, "text", &element.text, text)?;
-    refresh_measured(model, tx, element, || edit::retexted(element, text))?;
+    write_text(tx, &id, "text", &element.text, &text)?;
+    refresh_measured(model, tx, element, || edit::retexted(element, &text))?;
     Ok(json!({ "updated": [id.as_str()] }))
 }
 

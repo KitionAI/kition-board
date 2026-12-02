@@ -201,6 +201,7 @@ function takesTyping(element: BoardElement | undefined): boolean {
 export function BoardCanvas(props: Props) {
   const shortcuts = useFrameShortcuts()
   const { host } = useKitEditor()
+  const liveText = host.init.capabilities.includes('live-editing')
   const [textRange, setTextRange] = useState<KitPresenceRange | null>(null)
   const { sync, page, run, tool, shapeType, onTool, readOnly, selection, onSelection, onZoom, t } = props
   const container = useRef<HTMLDivElement>(null)
@@ -954,7 +955,7 @@ export function BoardCanvas(props: Props) {
       const element = sync.view.elements.get(current.id)
       if (!element) return
       const id = current.id
-      if (element.text === value) {
+      if (liveText || element.text === value) {
         if (marks.length) void commitMarks(id, value, marks)
         return
       }
@@ -964,7 +965,7 @@ export function BoardCanvas(props: Props) {
           if (answer && marks.length) return commitMarks(id, value, marks)
         })
     },
-    [commit, commitMarks, editing, sync],
+    [commit, commitMarks, editing, liveText, sync],
   )
 
   /** Adds a branch to `node` (a child, or with `sibling` a sibling), selects it and opens its text. */
@@ -1020,10 +1021,9 @@ export function BoardCanvas(props: Props) {
   /** Cut: nothing at all (no copy, the selection kept) when something in it is locked. */
   const cutIds = (ids: readonly string[]) => {
     if (lockedIn(ids)) return
-    void clipboard.copy(latest.current.query, ids).then((copied) => {
-      if (!copied || latest.current.readOnly) return
-      latest.current.onSelection([])
-      void commit('element.delete', { ids: [...ids] })
+    const key = boardScope(sync.view, page, 'element.delete', { ids })
+    void withObjectLease(host, key, async () => {
+      if (await clipboard.copy(latest.current.query, ids)) await commit('element.delete', { ids: [...ids] })
     })
   }
   /**
@@ -2426,6 +2426,10 @@ export function BoardCanvas(props: Props) {
           styleBar={styleBar}
           onStyle={styleEdited}
           commitRef={commitEditor}
+          live={liveText && editing.id ? {
+            text: sync.view.elements.get(editing.id)?.text ?? '',
+            write: (baseText, text) => commit('element.setText', { id: editing.id, baseText, text }),
+          } : undefined}
           onRange={setTextRange}
           onCommit={commitText}
         />

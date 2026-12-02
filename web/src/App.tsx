@@ -473,13 +473,18 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
    */
   const changeShape = useCallback(
     async (shape: string) => {
-      for (const id of selectionRef.current) {
+      const ids = selectionRef.current.filter(id => {
         const element = sync?.view.elements.get(id)
-        if (element?.kind === 'shape' && (element.shapeType ?? 'rectangle') !== shape) await editor.run('element.set', { id, set: { shapeType: shape } })
-      }
-      canvasApi.current?.focus()
+        return element?.kind === 'shape' && (element.shapeType ?? 'rectangle') !== shape
+      })
+      if (!ids.length) return
+      const key = boardScope(sync?.view, state?.page ?? null, 'element.style', { ids })
+      await withObjectLease(host, key, async () => {
+        for (const id of ids) await editor.run('element.set', { id, set: { shapeType: shape } })
+        canvasApi.current?.focus()
+      })
     },
-    [editor, selectionRef, sync],
+    [editor, host, selectionRef, state?.page, sync],
   )
   const onShape = useCallback((shape: string) => void changeShape(shape), [changeShape])
   /** A library cell dragged over the page: the canvas previews it and makes the shape where it is let go. */

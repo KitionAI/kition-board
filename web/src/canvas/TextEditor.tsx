@@ -114,6 +114,7 @@ export function TextEditor({
   onStyle,
   onCommit,
   onRange,
+  live,
   commitRef,
 }: {
   editing: TextEditing
@@ -129,6 +130,7 @@ export function TextEditor({
   onStyle: (style: Style) => void
   onCommit: (value: string, marks: readonly TextMark[]) => void
   /** Set to a function that commits the box and closes it (a press on the canvas). */
+  live?: { text: string; write: (before: string, after: string) => Promise<unknown> }
   onRange: (range: KitPresenceRange | null) => void
   commitRef?: { current: (() => void) | null }
 }) {
@@ -139,6 +141,9 @@ export function TextEditor({
   const done = useRef(false)
   const view = useSyncExternalStore(store.subscribe, store.get)
   const [value, setValue] = useState(editing.value)
+  const sent = useRef(live?.text ?? editing.value)
+  const pending = useRef(0)
+  const [settled, setSettled] = useState(0)
   const [ignored, setIgnored] = useState(0)
   // The stored marks and the waiting ones, both following the typing; the box's selection.
   const marks = useRef<{ stored: TextMark[]; pending: TextMark[] }>({ stored: [...(editing.marks ?? [])], pending: [] })
@@ -203,9 +208,52 @@ export function TextEditor({
     return () => window.clearTimeout(id)
   }, [editing.typed])
 
+  function publish(next: string) {
+    if (!live || sent.current === next || composing.current) return
+    const before = sent.current
+    sent.current = next
+    pending.current++
+    void live.write(before, next).finally(() => {
+      pending.current--
+      setSettled(n => n + 1)
+    })
+  }
+
+  // A printable shortcut opened the field with the first replacement already visible.
+  useLayoutEffect(() => {
+    if (editing.typed) publish(editing.value)
+  }, [editing.session])
+
+  // Keep the native textarea while the engine acknowledges typing and receives peers.
+  // The IME owns its preedit until compositionend. The input's base goes with that commit.
+  const remote = live?.text
+  useLayoutEffect(() => {
+    const box = field.current
+    if (!box || remote === undefined || composing.current || pending.current || done.current || sent.current === remote) return
+    const previous = box.value
+    let prefix = 0
+    let suffix = 0
+    while (prefix < Math.min(previous.length, remote.length) && previous[prefix] === remote[prefix]) prefix++
+    while (suffix < Math.min(previous.length, remote.length) - prefix && previous[previous.length - suffix - 1] === remote[remote.length - suffix - 1]) suffix++
+    const move = (offset: number) => offset < prefix ? offset : offset >= previous.length - suffix
+      ? offset + remote.length - previous.length : prefix
+    const start = move(box.selectionStart)
+    const end = move(box.selectionEnd)
+    const direction = box.selectionDirection
+    marks.current.stored = follow(marks.current.stored, previous, remote, NaN)
+    marks.current.pending = follow(marks.current.pending, previous, remote, NaN)
+    sent.current = remote
+    box.value = remote
+    box.setSelectionRange(start, end, direction)
+    setValue(remote)
+    readSelection()
+  }, [remote, settled])
+
   const finish = () => {
     if (done.current) return
     done.current = true
+    composing.current = false
+    publish(field.current?.value ?? value)
     onCommit(field.current?.value ?? value, marks.current.pending)
   }
 
@@ -458,6 +506,7 @@ export function TextEditor({
               marks.current.pending = follow(marks.current.pending, value, next, caret)
             }
             setValue(next)
+            publish(next)
             readSelection()
           }}
           onSelect={readSelection}
@@ -470,8 +519,10 @@ export function TextEditor({
           onCompositionStart={() => {
             composing.current = true
           }}
-          onCompositionEnd={() => {
+          onCompositionEnd={event => {
             composing.current = false
+            publish(event.currentTarget.value)
+            setSettled(n => n + 1)
           }}
           onBlur={(event) => {
             if (openingLink.current) {

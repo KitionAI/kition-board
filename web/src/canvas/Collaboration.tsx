@@ -28,7 +28,7 @@ export function Collaboration({ surface, layer, store, sync, page, selection, ra
       scope && (scope.page === page || scope.page === 'board') && (scope.type === 'page' || scope.id.startsWith('order:')))) {
       return { x: 0, y: 0, width: canvas.width, height: canvas.height }
     }
-    const id = typeof target === 'string' ? scope?.type === 'object' ? scope.id : target : 'object' in target ? target.object : target.focus.object
+    const id = typeof target === 'string' ? scope?.type === 'object' ? scope.id : scope?.page ?? target : 'object' in target ? target.object : target.focus.object
     if (sync.view.pageOf(id)?.id !== page || sync.view.hidden.has(id)) return null
     const box = layer.current?.worldBox(id)
     if (!box) return null

@@ -97,6 +97,7 @@ await h.run([
     await setPeers([], [])
   }],
   ['container and descendant', async () => {
+    await setPeers([], [])
     const ids = await h.fresh([shape(180), shape(480)])
     const group = await h.ai([{ command: 'arrange.group', params: { ids } }])
     const groupId = group.completed[0].result.group ?? group.completed[0].result.created[0]
@@ -115,8 +116,12 @@ await h.run([
   ['ordered receive during a gesture and composition', async () => {
     await setPeers([], [])
     const [a, b] = await h.fresh([shape(200), shape(480)])
-    await page.keyboard.press(h.mod + '+s')
-    assert(await until(() => page.evaluate(() => window.devHost.history.replica('Sample.kboard') != null)))
+    await page.evaluate(async () => {
+      const c = window.devHost.connection()
+      const pending = await c.live.export()
+      await c.live.accept(1, pending.changes)
+      await c.save()
+    })
     await page.evaluate(async () => {
       const host = window.devHost
       const name = 'Sample.kboard'
@@ -126,9 +131,8 @@ await h.run([
       const writer = BoardDocument.openWithReplica(name, new Uint8Array(), new Uint8Array(snapshot), new Uint8Array(blobs))
       const live = host.connection().live
       if (!live) throw Error('Board must negotiate live-editing')
-      await live.start(0)
-      writer.startLive(0n)
-      let seq = 0
+      writer.startLive(1n)
+      let seq = 1
       window.sendBoardEdit = async (command, params) => {
         writer.execute(command, JSON.stringify(params))
         const changes = writer.exportLive()
@@ -155,9 +159,44 @@ await h.run([
     assert.deepEqual(await board(() => window.kitBoard.viewport()), view)
     await page.keyboard.press('Enter')
     assert(await editor.isVisible(), 'composition remains active')
+    await editor.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })))
+    await editor.press('End')
+    await page.keyboard.type('!')
+    assert(await until(async () => (await h.storedOne(a)).text === 'Team!'), 'typing reaches the live document with the editor still open')
+    await send('element.setText', { id: a, text: 'Team?' })
+    assert(await until(async () => (await editor.inputValue()) === 'Team?!'), 'the open label keeps both edits at one gap')
     await send('element.delete', { ids: [a] })
     assert(await until(() => editor.isHidden()), 'remote deletion closes the field')
     assert(!(await h.selection()).includes(a))
     assert(await until(() => page.locator('#status').textContent().then(s => /removed|deleted/i.test(s))))
+  }],
+  ['matching checkpoint opens quietly', async () => {
+    await page.addInitScript(() => {
+      window.boardChanges = 0
+      const post = MessagePort.prototype.postMessage
+      MessagePort.prototype.postMessage = function (message, ...rest) {
+        if (message?.method === 'replica/changed') window.boardChanges++
+        return post.call(this, message, ...rest)
+      }
+    })
+    const reopen = async () => {
+      await page.evaluate(() => window.devHost.reload())
+      await kit.getByTestId('board-canvas').waitFor()
+      await page.waitForFunction(() => document.querySelector('#kit').contentWindow.boardChanges !== undefined &&
+        document.querySelector('#kit').contentWindow.kitBoard && document.getElementById('status').textContent.includes(' open in '))
+    }
+    await reopen()
+    await h.ai([{ command: 'page.add', params: { name: 'Checkpoint page' } }])
+    assert(await until(() => kit.locator('body').evaluate(() => window.boardChanges > 0)))
+    await page.evaluate(async () => {
+      const c = window.devHost.connection()
+      await c.live.accept(1, (await c.live.export()).changes)
+      await c.save()
+    })
+    const saved = await version()
+    await reopen()
+    assert.deepEqual(await version(), saved)
+    assert.equal(await kit.locator('body').evaluate(() => window.boardChanges), 0)
+    assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
   }],
 ])

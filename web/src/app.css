@@ -782,3 +782,7 @@
   margin-right: auto;
   font-size: var(--kui-font-size-sm);
 }
+
+@media print {
+  .kui-collaboration-overlay { display: none !important; }
+}
