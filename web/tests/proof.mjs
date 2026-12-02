@@ -139,6 +139,7 @@ try {
     const before = await fileVersions()
     await kit.getByTestId('board-export').click()
     await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
+    await kit.getByTestId('board-export-dialog-file-name').fill('Cylinder proof')
     await kit.getByTestId(`board-export-dialog-format-${format}`).click()
     await kit.getByTestId('board-export-dialog-export').click()
     let name = null
@@ -148,6 +149,7 @@ try {
       return name != null || (await toasts()) !== ''
     }, 300)
     written[format] = name ? { name, ...(await fileOf(name, format === 'svg')) } : { error: await toasts() }
+    step(`the host writes Cylinder proof.${format} after the format is selected`, name === `Cylinder proof.${format}`, name ?? written[format].error)
     await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 0, 30)
   }
   const png = written.png
