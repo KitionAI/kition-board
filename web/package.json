@@ -24,6 +24,7 @@
     "test:hand-canvas": "node tests/hand/canvas.mjs chromium && node tests/hand/canvas.mjs webkit",
     "test:hand-text": "node tests/hand/text.mjs chromium && node tests/hand/text.mjs webkit",
     "test:hand-diagram": "node tests/hand/diagram.mjs chromium && node tests/hand/diagram.mjs webkit",
+    "test:hand-viewer": "node tests/hand/viewer.mjs chromium && node tests/hand/viewer.mjs webkit",
     "test:contract": "node ../../kition-sdk/tools/check-manifest.mjs ../kit.json --module public/engine"
   },
   "dependencies": {

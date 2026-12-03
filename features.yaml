@@ -425,6 +425,15 @@ features:
     gap: "The free space is looked for on a grid of half the diagram's size around the middle of the view (12 steps out each way), else right of everything on the page. The text box is plain text, without syntax colouring or line numbers. What the engine did not understand is said in English in every locale (the line number and the words it refused)."
     cases: [board.editor.from-text/outline, board.editor.from-text/mermaid, regressions/issue-mermaid-styling, regressions/issue-from-text-free-space]
     since: "2026-11-28"
+  - id: board.editor.viewer
+    title: "A read-only board (a viewer's, as an embedded viewer or an attachment preview opens it) invites no editing: the page bar has its tabs and no Add page, tab menu or rename; there is no side panel (no style sections, no shape library, no prompt to select or draw); the menus hold no row that edits a page; a selection shows its outline only, with no resize, rotate or connect handles, mind-map controls or selection bar; a drag does not move, a double-click opens no text box, Delete, Backspace, Cmd/Ctrl+X, Cmd/Ctrl+D, paste and drop do nothing; the canvas menu on an element is Copy only; switching pages, zoom, pan, the minimap, Export and the shortcuts list stay"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/panels/PageTabs.tsx, web/src/canvas/BoardCanvas.tsx, web/src/canvas/CanvasMenu.tsx, web/src/canvas/gestures/move.ts, web/tests/hand/viewer.mjs]
+    gap: "The canvas menu on the empty canvas does not open in a read-only board, so Select All is there only as Cmd/Ctrl+A. The View menu holds only page rows, so a viewer has no View menu. The View only badge, the read-only notice and the File menu are the shared editor's."
+    cases: [board.editor.viewer/page-bar, board.editor.viewer/panel, board.editor.viewer/menus, board.editor.viewer/gestures]
+    since: "2026-12-02"
   - id: board.text
     title: "Text on the board: marks on a text run; auto-width text, and fixed-width text that wraps and is as tall as its lines; where each element's text is laid out, for the editor"
     dimension: [function]

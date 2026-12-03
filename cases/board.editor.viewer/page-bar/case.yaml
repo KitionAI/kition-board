@@ -1,0 +1,25 @@
+format: 1
+id: board.editor.viewer/page-bar
+feature: board.editor.viewer
+intent: >-
+  A read-only board's page bar shows its page tabs and no Add page button (absent, not
+  disabled); the shown tab has no menu arrow, and a right-click, a double-click or F2 on a tab opens
+  no page menu and no rename field: a viewer used to see a disabled Add page.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/viewer.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/viewer.mjs
+      scenario: viewer-page-bar
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-12-02"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

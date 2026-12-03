@@ -8,7 +8,8 @@
  * tab's arrow, Shift+F10 or the menu key) renames, duplicates (and shows the copy), moves left or
  * right, and deletes (not the board's last page, the engine's rule). Escape gives the keys back to
  * the canvas. Every change is one engine command and one undo step; the engine decides which page
- * is shown after an undo or when the shown page goes. A viewer only switches pages.
+ * is shown after an undo or when the shown page goes. A viewer only switches pages: it has no Add
+ * page, no tab menu and no rename.
  *
  * The strip is Tessera's `Tabs` with `activation="manual"`: the arrows move the focus only and Enter
  * or Space shows the focused page (web/tests/pages.mjs, "the focus alone does not switch"); its
@@ -68,13 +69,8 @@ export function PageTabs({ pages, shown, onDone }: { pages: readonly PageTab[]; 
 
   return (
     <div className="board-pages" data-testid="board-pages">
-      <IconButton
-        icon={Plus}
-        label={t('addPage')}
-        disabled={readOnly}
-        onClick={() => void run('page.add', { activate: true })}
-        data-testid="board-page-add"
-      />
+      {/* A viewer has no Add page (absent, not disabled). */}
+      {readOnly ? null : <IconButton icon={Plus} label={t('addPage')} onClick={() => void run('page.add', { activate: true })} data-testid="board-page-add" />}
       <div
         ref={strip}
         className="board-page-strip"

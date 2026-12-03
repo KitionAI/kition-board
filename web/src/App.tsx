@@ -22,6 +22,7 @@ import {
   type KitCanvasHandle,
   type KitCommand,
   type KitEngineInfo,
+  type MenuRow,
   type Phrases,
   type RailTool,
 } from '@kition/sdk/editor'
@@ -242,13 +243,23 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
           },
     [readOnly, t],
   )
+  // A read-only board's menus hold no row that edits (View's New page, Rename page, …): absent, not disabled.
+  const editingRow = useCallback((row: MenuRow) => byId.get(row.command)?.mutates === true, [byId])
   const tabs = useMemo(
     (): FrameTab[] => [
       // KitCommon CM-S1: the File menu's rows from the SDK (Export…, Print…, Properties…), kept in a read-only board.
       { id: 'File', label: phrase ? phrase('File') : 'File', view: true, menu: { rows: fileMenu({ byId, host, t }) } },
-      ...commandMenuTabs(commands, { order: MENU_ORDER, exclude: INSERT_TOOLS.filter((item) => item.own).map(({ command }) => command), phrase, view: VIEW_MENUS, onCommand: stableCommand, before }),
+      ...commandMenuTabs(commands, {
+        order: MENU_ORDER,
+        exclude: INSERT_TOOLS.filter((item) => item.own).map(({ command }) => command),
+        phrase,
+        view: VIEW_MENUS,
+        onCommand: stableCommand,
+        before,
+        ...(readOnly ? { hidden: editingRow } : {}),
+      }),
     ],
-    [before, byId, commands, host, phrase, stableCommand, t],
+    [before, byId, commands, editingRow, host, phrase, readOnly, stableCommand, t],
   )
 
   const run = useCallback((command: string, params: Record<string, unknown>) => latest.current.run(command, params), [])
@@ -644,8 +655,10 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   // library folds to one row; with nothing to style, the library is open on top.
   const busy = !readOnly && styleTarget != null
   const panels = useMemo(() => {
-    const library = readOnly ? null : <ShapeLibrary key="library" previews={previews} active={tool === 'shape' ? shapeType : null} folded={busy} onPick={pickShape} onDrag={dragShape} />
-    const style = <StylePanel key="style" target={readOnly ? null : styleTarget} onApply={applyStyle} shape={shapeChoice} onShape={onShape} />
+    // A read-only board has nothing to style and no shapes to place: no panel at all.
+    if (readOnly) return null
+    const library = <ShapeLibrary key="library" previews={previews} active={tool === 'shape' ? shapeType : null} folded={busy} onPick={pickShape} onDrag={dragShape} />
+    const style = <StylePanel key="style" target={styleTarget} onApply={applyStyle} shape={shapeChoice} onShape={onShape} />
     const mind = mindNode ? <MindMapSection key="mind" node={mindNode} onGrow={grow} /> : null
     const card = cardState ? <CardSection key="card" card={cardState} onRetarget={() => void retarget()} onCaption={() => canvasApi.current?.edit(cardState.id)} /> : null
     return (
