@@ -814,6 +814,23 @@
   transform: translateX(-50%);
 }
 
+/* Comment pins (CommentPins.tsx): Tessera's CommentMarker, its bottom-left corner on the thread's
+   spot; above the drawing, below the selection bar and the menus. */
+.board-comment-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.board-comment-pin {
+  position: absolute;
+  line-height: 0;
+  pointer-events: auto;
+  transform: translateY(-100%);
+}
+
 /* Insert › From text…: the text on the left, the engine's preview on the right. */
 .kui-dialog:has(.board-ttd) {
   max-width: min(980px, 94vw);

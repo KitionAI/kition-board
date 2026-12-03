@@ -23,6 +23,10 @@ kition-board-text = { workspace = true }
 serde_json = { workspace = true }
 base64 = { workspace = true }
 
+# The page's clock, for when a comment is written (WebAssembly has no system clock).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+
 [dev-dependencies]
 # Counted ids for the tests and the sample builders (examples), with `KITION_REPRODUCIBLE_IDS`;
 # never in the shipped engine (kition-sdk data model, reproducible ids).

@@ -1,6 +1,6 @@
 format: 1
 kit: board
-updated: "2026-11-28"
+updated: "2026-12-03"
 gate_budget_s: 600
 protected: ["conformance/expected/**"]
 features:
@@ -586,3 +586,13 @@ features:
     paths: [bindings/wasm/src/lib.rs, bindings/wasm/tests/undo_cancelled_group.rs, web/tests/proof.mjs]
     cases: [regressions/issue-undo-cancelled-group, board.history/editor]
     since: "2026-11-17"
+  - id: board.review.comments
+    title: "Comment threads on elements and points of a page: the frame's comments button and panel, a pin on the canvas that follows its element, replies, edits by the author, resolve, move and delete; a person who may only comment comments"
+    dimension: [function, collab]
+    priority: P1
+    status: has
+    commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
+    paths: [crates/engine/model/src/comments.rs, crates/engine/model/src/premises.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/clock.rs, bindings/wasm/tests/comments.rs, web/src/App.tsx, web/src/board/comments.ts, web/src/board/leases.ts, web/src/canvas/CommentPins.tsx, web/tests/comments.mjs, kit.json]
+    gap: "A thread is on elements or a point of a page, not on a range of an element's text; pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
+    cases: [board.review.comments/threads, board.review.comments/editor]
+    since: "2026-12-03"

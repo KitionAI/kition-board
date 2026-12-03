@@ -97,6 +97,13 @@ pub const COMMANDS: &[Spec] = &[
     Spec { mutates: false, ..spec("file.properties", "Properties", None) },
     Spec { mutates: false, ..spec("file.render", "Preview a view", None) },
     spec("link.retarget", "Retarget links", None),
+    Spec { mutates: false, ..spec("comment.list", "List comment threads", None) },
+    spec("comment.add", "Add a comment", None),
+    spec("comment.reply", "Reply to a comment", None),
+    spec("comment.edit", "Edit a comment", None),
+    spec("comment.resolve", "Resolve a comment thread", None),
+    spec("comment.move", "Move a comment thread", None),
+    spec("comment.delete", "Delete a comment", None),
 ];
 
 /// The command `id`.
@@ -248,6 +255,31 @@ fn update_properties() -> Value {
         }
     }
     properties
+}
+
+/// A comment anchor (`crate::comments::anchor`): elements on one page, or a page and a point.
+fn comment_anchor() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Where the thread is: { ids, point? } on elements (the pin follows the first one when it moves), or { page, point } on a page",
+        "properties": {
+            "ids": ids("The elements the thread is on, all on one page"),
+            "page": text("The page: the elements' page when ids are given, else the page the point is on"),
+            "point": pair("[x, y] in board units: from the first element's top-left corner, else on the page; the element's top-right corner when absent"),
+            "label": text("A short name of the place, shown with the thread"),
+        },
+    })
+}
+
+/// The thread a comment command acts on.
+fn thread_id() -> Value {
+    required(text("The thread's id, as comment.list answers it"))
+}
+
+/// The author of a new or changed comment: the caller (the page's own person names themselves).
+fn comment_author() -> Value {
+    text("The principal writing it: the caller (by default)")
 }
 
 /// The `ParameterSchemaSpec` of command `id` (`None` for editor-only commands).
@@ -537,6 +569,37 @@ pub fn schema(id: &str) -> Option<Value> {
             })
         }
         "page.rename" => json!({ "page": required(text("The page")), "name": required(text("The new name")) }),
+        "comment.list" => json!({
+            "resolved": { "type": "boolean", "description": "Only resolved threads (true) or only open ones (false)" },
+            "author": text("Only threads with a comment by this principal"),
+            "page": text("Only threads shown on this page"),
+        }),
+        "comment.add" => json!({
+            "anchor": required(comment_anchor()),
+            "body": required(text("The comment's text")),
+            "author": comment_author(),
+            "name": text("The author's display name"),
+            "created": text("When it was written, ISO 8601 UTC (now by default)"),
+        }),
+        "comment.reply" => json!({
+            "id": thread_id(),
+            "body": required(text("The reply's text")),
+            "author": comment_author(),
+            "name": text("The author's display name"),
+            "created": text("When it was written, ISO 8601 UTC (now by default)"),
+        }),
+        "comment.edit" => json!({
+            "id": thread_id(),
+            "comment": required(text("The comment's id")),
+            "body": required(text("The comment's new text")),
+            "author": comment_author(),
+        }),
+        "comment.resolve" => json!({
+            "id": thread_id(),
+            "resolved": { "type": "boolean", "description": "false opens the thread again (true by default)" },
+        }),
+        "comment.move" => json!({ "id": thread_id(), "anchor": required(comment_anchor()) }),
+        "comment.delete" => json!({ "id": thread_id(), "comment": text("The comment's id; the whole thread without it") }),
         "page.duplicate" => json!({ "page": required(text("The page")), "name": text("The copy's name") }),
         "page.delete" => json!({ "page": required(text("The page; the last page stays")) }),
         "page.move" => json!({
@@ -662,6 +725,19 @@ pub fn description(id: &str) -> &'static str {
             "Draws one view of the board as a PNG (a page, a frame, an element or an area, by id) for looking at it, without changing the board or the page the editor shows; the same call answers the same picture."
         }
         "link.retarget" => "Re-points every card that links to a moved or renamed workspace file or folder at its new path.",
+        "comment.list" => {
+            "Lists the comment threads with their comments, resolved state, anchor and the page each shows on now; a thread whose elements or page are gone is `orphaned`. Use it to get the thread ids the other comment commands take."
+        }
+        "comment.add" => {
+            "Starts a comment thread on elements (the pin follows the first one as it moves) or at a point on a page, and answers the thread's and the comment's ids. Comments sit beside the board's content."
+        }
+        "comment.reply" => "Adds a reply to the comment thread `id` and answers the new comment's id.",
+        "comment.edit" => "Changes the text of the comment `comment` of the thread `id`; a comment is changed by its author only.",
+        "comment.resolve" => "Marks the comment thread `id` resolved, or open again with `resolved: false`.",
+        "comment.move" => "Anchors the comment thread `id` to other elements or another point on a page.",
+        "comment.delete" => {
+            "Deletes the comment `comment` of the thread `id` (deleting its last one removes the thread), or the whole thread without `comment`."
+        }
         _ => "",
     }
 }
@@ -691,6 +767,22 @@ pub fn output(id: &str) -> Option<Value> {
         } }),
         "page.activate" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "page": { "type": "string", "required": true, "description": "The page now shown" },
+        } }),
+        "comment.list" => json!({ "type": "object", "additionalProperties": false, "properties": {
+            "threads": { "type": "array", "required": true, "description": "The threads, oldest first", "items": { "type": "object", "additionalProperties": false, "properties": {
+                "id": { "type": "string", "required": true, "description": "The thread's id: what the other comment commands take" },
+                "anchor": { "type": "json", "required": true, "description": "Where it is: { ids?, page, point?, label? }" },
+                "resolved": { "type": "boolean", "required": true },
+                "page": { "type": "string", "description": "The page the thread shows on now; absent when orphaned" },
+                "orphaned": { "type": "boolean", "description": "true when its elements or its page are gone" },
+                "comments": { "type": "array", "required": true, "description": "Its comments in order; the first opened it", "items": { "type": "object", "additionalProperties": false, "properties": {
+                    "id": { "type": "string", "required": true },
+                    "author": { "type": "string", "required": true, "description": "The principal who wrote it" },
+                    "name": { "type": "string", "description": "Their display name then" },
+                    "body": { "type": "string", "required": true },
+                    "created": { "type": "string", "required": true, "description": "ISO 8601 UTC" },
+                } } },
+            } } },
         } }),
         "connector.getRoute" => {
             let end = json!({ "type": "object", "additionalProperties": false, "properties": {

@@ -75,9 +75,20 @@ pub fn objects(id: &str) -> &'static [&'static str] {
         | "page.activate" | "diagram.add" | "diagram.import" | "layout.apply" => &["page"],
         "file.export" => &["frame"],
         "file.render" => &["target.frame", "target.objectId"],
+        "comment.add" => COMMENT_ANCHOR,
+        "comment.move" => &["id", "anchor.ids", "anchor.page"],
+        "comment.reply" | "comment.resolve" => &["id"],
+        "comment.edit" | "comment.delete" => &["id", "comment"],
         _ => &[],
     }
 }
+
+/// A comment anchor names elements and a page (`crate::comments::anchor`).
+const COMMENT_ANCHOR: &[&str] = &["anchor.ids", "anchor.page"];
+const COMMENT_ANCHOR_TYPES: &[(&str, &[&str])] = &[("anchor.ids", &["Element"]), ("anchor.page", &["Page"])];
+/// The thread a comment command acts on, and the comment of it.
+const THREAD: (&str, &[&str]) = ("id", &["CommentThread"]);
+const COMMENT: (&str, &[&str]) = ("comment", &["Comment"]);
 
 /// Types follow what the resolver accepts. Frames, groups and mind-map nodes are all Element
 /// records. A render's integer page is an ordinal; its UUID string is typed but not marked as
@@ -96,6 +107,10 @@ pub fn object_types(id: &str) -> &'static [(&'static str, &'static [&'static str
         "file.export" => &[("frame", &["Element"])],
         "file.render" => &[("target.page", &["Page"]), ("target.frame", &["Element"]), ("target.objectId", &["Element"])],
         "edit.paste" => PASTE_TYPES,
+        "comment.add" => COMMENT_ANCHOR_TYPES,
+        "comment.move" => &[THREAD, ("anchor.ids", &["Element"]), ("anchor.page", &["Page"])],
+        "comment.reply" | "comment.resolve" => &[THREAD],
+        "comment.edit" | "comment.delete" => &[THREAD, COMMENT],
         "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.move"
         | "page.activate" | "diagram.add" | "diagram.import" => &[("page", &["Page"])],
         _ => match targets(id) {

@@ -136,6 +136,10 @@ pub fn fixture() -> (BoardDocument, Vec<(String, String)>) {
     role("$Q", other.clone());
     let q1 = created(&doc.execute("element.add", json!({"page":other,"elements":[{"kind":"shape","position":[0,0],"text":"Q1"}]})).unwrap());
     role("$Q1", q1[0].clone());
+    // A comment thread on $A, `$TH`, with its first comment `$TC`.
+    let thread = doc.execute("comment.add", json!({"anchor":{"ids":[a]},"body":"Why?"})).unwrap();
+    role("$TH", text_of(&thread["thread"]));
+    role("$TC", text_of(&thread["comment"]));
     let bytes = doc.save(None).unwrap();
     (BoardDocument::open("Read.kboard", &bytes).unwrap(), roles)
 }
@@ -399,8 +403,8 @@ fn every_write_rests_on_what_its_handler_reads() {
         wrong.push(format!("{gone}: a reading of no write command"));
     }
     // 43, and mindmap.move, diagram.add, layout.apply and diagram.import (their readings are
-    // their rows).
-    assert_eq!(writes.len(), 47, "the write commands read");
+    // their rows), and the six comment commands that write threads.
+    assert_eq!(writes.len(), 53, "the write commands read");
     assert!(wrong.is_empty(), "{} rows of {} commands differ from the readings:\n{}", wrong.len(), differing.len(), wrong.join("\n"));
 }
 
@@ -1032,6 +1036,22 @@ const ROWS: &[Row] = &[
     rw("page.move", r#"{"page":"$Q","to":0}"#, "", &[("$Q", "-", "pages")], &["board.pages[0..0]"], "none"),
     // was: the whole page list as the window (equal here, with two pages).
     rw("page.move", r#"{"page":"$Q","placement":"previous"}"#, "", &[("$Q", "-", "pages")], &["board.pages[0..2]"], "none"),
+    // ---- Comments (kition_board_model::comments, run by the binding's comment_write): they write
+    // only comment threads. comment.add: the anchor's elements (all on one page, read as such)
+    // and its page are there; nothing of them is read beyond that, and the new thread is new.
+    r("comment.add", r#"{"anchor":{"ids":["$A"]},"body":"And this?"}"#, "", &[("$A", "-", "-")]),
+    r("comment.add", r#"{"anchor":{"page":"$P","point":[10,10]},"body":"Here"}"#, "", &[("$P", "-", "-")]),
+    // comment.reply: the thread is there (a reply goes at the end of its list, whatever it holds).
+    r("comment.reply", r#"{"id":"$TH","body":"Because."}"#, "", &[("$TH", "-", "-")]),
+    // comment.edit: the comment is the thread's (its list) and the caller's (its author); its text replaced.
+    r("comment.edit", r#"{"id":"$TH","comment":"$TC","body":"Why so?"}"#, "", &[("$TH", "comments", "-"), ("$TC", "author,body", "-")]),
+    // comment.resolve: the thread's `resolved` written.
+    r("comment.resolve", r#"{"id":"$TH"}"#, "", &[("$TH", "resolved", "-")]),
+    // comment.move: the thread's `anchor` written; the new anchor's element is there.
+    r("comment.move", r#"{"id":"$TH","anchor":{"ids":["$B"]}}"#, "", &[("$TH", "anchor", "-"), ("$B", "-", "-")]),
+    // comment.delete: one comment goes from the list (the last one takes the thread with it); or the whole thread.
+    r("comment.delete", r#"{"id":"$TH","comment":"$TC"}"#, "", &[("$TH", "comments", "-"), ("$TC", "*", "-")]),
+    r("comment.delete", r#"{"id":"$TH"}"#, "", &[("$TH", "*", "-")]),
     // ---- History (bindings/wasm execute_as): the session's history in the caller's scope.
     // pinned from the declaration after review: no row can name what an undone step wrote.
     r("edit.undo", r#"{}"#, "", &[]),

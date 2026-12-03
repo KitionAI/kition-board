@@ -19,6 +19,7 @@ use serde_json::Value;
 pub mod acts;
 pub mod cards;
 pub mod clipboard;
+pub mod comments;
 pub mod connectors;
 pub mod diagram;
 pub mod edit;

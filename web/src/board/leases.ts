@@ -43,10 +43,15 @@ const targetCommands = new Set([
   'mindmap.collapse', 'mindmap.setDirection', 'mindmap.move', 'link.retarget',
 ])
 
+/** Comment commands on a thread: they hold `thread:<id>` (taken with the `comment` permission). */
+const threadCommands = new Set(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
+
 /** Resolve all existing targets before the first write. A compound key stays inside this editor. */
 export function boardScope(view: BoardView | undefined, active: string | null, command: string, params: Record<string, unknown>): string | null {
   const page = typeof params.page === 'string' ? params.page : active
   if (command === 'page.activate') return null
+  // A new thread is new: no lease. A thread's commands hold the thread, never the board's content.
+  if (command.startsWith('comment.')) return threadCommands.has(command) && typeof params.id === 'string' ? `thread:${params.id}` : null
   const scopes = new Set<string>()
   if (command.startsWith('page.')) {
     if (command !== 'page.rename') scopes.add(pagesOrder)

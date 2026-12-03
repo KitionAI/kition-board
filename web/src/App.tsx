@@ -18,6 +18,7 @@ import {
   useKitSession,
   withObjectLease,
   useUi,
+  type CommentsOptions,
   type ExportOptions,
   type FrameTab,
   type HostConnection,
@@ -33,6 +34,7 @@ import type { DocumentArea } from './canvas/Minimap'
 import { useColorScheme } from './colorScheme'
 import { BoardSync, type BoardEngine } from './board/sync'
 import { boardScope, installBoardLeases } from './board/leases'
+import { elementLabel, pinPage, pinSpot, type PinAnchor } from './board/comments'
 import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
 import { PictureResolver, PicturesUnavailable, keepPicture as keepInStore, type AssetStore } from './board/pictures'
 import { engineManifest } from './engine'
@@ -101,7 +103,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }
     const key = host.init.capabilities.includes('lease') && scope(command, params)
     if (!key) return plainRun(command, params, ...rest)
     let result: string | null = null
-    await withObjectLease(host, key, async () => { result = await plainRun(command, params, ...rest) })
+    // A thread is taken with the comment permission, which a person who may only comment has.
+    await withObjectLease(host, key, async () => { result = await plainRun(command, params, ...rest) }, command.startsWith('comment.') ? { permission: 'comment' } : undefined)
     return result
   }, [host, plainRun, scope])
   const session = { ...opened, run }
@@ -224,6 +227,52 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   useEffect(() => {
     if (sync) void sync.pull().catch((error: unknown) => toast('error', t('syncFailed'), message(error)))
   }, [change.revision, sync, t])
+
+  const activatePage = useCallback((page: string) => latest.current.run('page.activate', { page }), [])
+
+  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
+  // thread goes on the selected elements, else at the middle of the view on the shown page; the
+  // pins are the canvas's (CommentPins). Double-clicking a thread in the panel goes to its place.
+  const goToThread = useCallback(
+    (anchor: PinAnchor) => {
+      const view = sync?.view
+      if (!view) return
+      const page = pinPage(anchor, (id) => view.pageOf(id)?.id ?? null)
+      if (!page) return
+      const reveal = () => {
+        const box = (id: string) => {
+          const element = view.elements.get(id)
+          return element ? view.rect(element) : null
+        }
+        const spot = pinSpot(anchor, page, (id) => view.pageOf(id)?.id === page, box)
+        if (spot) canvasApi.current?.reveal({ x0: spot.x - 40, y0: spot.y - 40, x1: spot.x + 40, y1: spot.y + 40 })
+        const ids = (anchor.ids ?? []).filter((id) => view.pageOf(id)?.id === page)
+        if (ids.length) onSelection(ids)
+      }
+      if (page === latest.current.state?.page) reveal()
+      else void activatePage(page).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)))
+    },
+    [activatePage, onSelection, sync],
+  )
+  const commentOptions = useMemo<CommentsOptions>(
+    () => ({
+      markerVariant: () => 'pin',
+      selectionAnchor: () => {
+        const view = sync?.view
+        const page = latest.current.state?.page
+        if (!view || !page) return null
+        const ids = selectionRef.current.filter((id) => view.pageOf(id)?.id === page).slice(0, 100)
+        if (ids.length) return { ids, page, label: elementLabel(view.elements.get(ids[0])?.text, t('commentElement')) }
+        const shown = canvas.current?.view()
+        if (!shown) return null
+        const point = { x: Math.round(shown.x + shown.width / shown.zoom / 2), y: Math.round(shown.y + shown.height / shown.zoom / 2) }
+        const name = latest.current.state?.pages.find((item) => item.id === page)?.name ?? ''
+        return { page, point, label: t('commentPoint', { page: name }) }
+      },
+      onActivate: (thread) => goToThread(thread.anchor),
+    }),
+    [goToThread, selectionRef, sync, t],
+  )
 
   const { byId } = editor
   // Insert › From text…: the dialog with the live preview.
@@ -833,6 +882,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       zoom={zoom}
       rail={rail}
       exportOptions={exportOptions}
+      commentOptions={commentOptions}
       ownKeys={manifest.ui.keys}
       shortcuts={shortcuts}
       panels={panels}

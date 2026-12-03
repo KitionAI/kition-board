@@ -19,6 +19,7 @@ use kition_kit::session::{Damage, KitSession, KitSessionDocument, history_scope}
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 
+mod clock;
 mod collab;
 mod context;
 mod files;
@@ -614,6 +615,13 @@ impl BoardDocument {
             "file.inspect" => self.file_inspect(&params),
             "file.properties" => self.file_properties(&params),
             "file.render" => self.render_view(&params),
+            "comment.list" => self.comment_list(&params),
+            "comment.add" => self.comment_write(command, &params, origin),
+            "comment.reply" => self.comment_write(command, &params, origin),
+            "comment.edit" => self.comment_write(command, &params, origin),
+            "comment.resolve" => self.comment_write(command, &params, origin),
+            "comment.move" => self.comment_write(command, &params, origin),
+            "comment.delete" => self.comment_write(command, &params, origin),
             _ if !kition_board_model::mutates(command) => Ok(kition_board_model::read(self.session.model(), command, &params)?),
             _ => {
                 let doc_id = self.doc_id();
@@ -642,6 +650,69 @@ impl BoardDocument {
                 Ok(value)
             }
         }
+    }
+}
+
+impl BoardDocument {
+    /// A comment command (`kition_board_model::comments`): one transaction of the caller, written
+    /// as them, at the time of the page's clock unless `created` says otherwise.
+    fn comment_write(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
+        let now = clock::now();
+        let caller = kition_board_model::comments::Caller { principal: &origin.principal, local: *origin == local_person(), now: &now };
+        let (value, damage) = self.session.execute(origin, |model, tx| kition_board_model::comments::write(model, tx, command, params, &caller))?;
+        self.changed(&damage);
+        Ok(value)
+    }
+
+    /// `comment.list { resolved?, author?, page? }` → `{ threads }`: each thread with its anchor
+    /// as written, its comments in order, and the page it shows on now (`page`), or `orphaned`
+    /// when its elements or its page are gone.
+    fn comment_list(&self, params: &Value) -> Result<Value, String> {
+        let resolved = match params.get("resolved") {
+            None | Some(Value::Null) => None,
+            Some(Value::Bool(flag)) => Some(*flag),
+            Some(_) => return Err("invalid-params: `resolved` must be true or false".into()),
+        };
+        let text = |key: &str| match params.get(key) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(text)) => Ok(Some(text.as_str())),
+            Some(_) => Err(format!("invalid-params: `{key}` must be a string")),
+        };
+        let (author, page) = (text("author")?, text("page")?);
+        let model = self.session.model();
+        let threads = kition_kit::kdm::comment::threads(self.session.replica()).map_err(|error| error.to_string())?;
+        let listed: Vec<Value> = threads
+            .iter()
+            .filter(|thread| resolved.is_none_or(|wanted| thread.resolved == wanted))
+            .filter(|thread| author.is_none_or(|author| thread.comments.iter().any(|comment| comment.author == author)))
+            .filter_map(|thread| {
+                let shown = thread.anchor().and_then(|anchor| kition_board_model::comments::shown_on(model, &anchor));
+                if page.is_some_and(|page| shown.as_ref().map(ObjectId::as_str) != Some(page)) {
+                    return None;
+                }
+                let comments: Vec<Value> = thread
+                    .comments
+                    .iter()
+                    .map(|comment| {
+                        let mut out =
+                            json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body, "created": comment.created });
+                        if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
+                            fields.insert("name".into(), json!(name));
+                        }
+                        out
+                    })
+                    .collect();
+                let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
+                if let Some(fields) = out.as_object_mut() {
+                    match &shown {
+                        Some(page) => fields.insert("page".into(), json!(page.as_str())),
+                        None => fields.insert("orphaned".into(), json!(true)),
+                    };
+                }
+                Some(out)
+            })
+            .collect();
+        Ok(json!({ "threads": listed }))
     }
 }
 

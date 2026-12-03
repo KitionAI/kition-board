@@ -1,0 +1,28 @@
+format: 1
+id: board.review.comments/editor
+feature: board.review.comments
+intent: >-
+  In the editor, through the development host: the person selects a shape and starts a thread from
+  the frame's comments panel; it is anchored to the shape and its pin sits at the shape's top-right
+  corner. A reply joins it; the shape dragged by the person carries the pin along; resolve takes
+  the pin away and reopen brings it back; saved and opened again, the board shows the thread in
+  the panel and its pin on the shape; the reply deleted, then the thread with its last comment. A
+  person who may only comment (`?role=commenter`) starts a thread on an element of the read-only
+  board, written as them, and the element stays as it was.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/comments.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/comments.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-03"
+timeout_s: 300
+requires: [chromium, webkit]

@@ -25,6 +25,7 @@ import { flushSync } from 'react-dom'
 import { Button, ICON_STROKE, toast, useFrameShortcuts, useKitEditor, withObjectLease, type KitPresenceRange, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
 import { LockIcon } from '@kition/tessera/icons/react'
 import { Collaboration } from './Collaboration'
+import { CommentPins } from './CommentPins'
 import { boardScope } from '../board/leases'
 import * as clipboard from '../board/clipboard'
 import { PicturesUnavailable } from '../board/pictures'
@@ -2515,6 +2516,7 @@ export function BoardCanvas(props: Props) {
           onCommit={commitText}
         />
       ) : null}
+      <CommentPins layer={layerRef} store={store} sync={sync} page={page} revision={tick} />
       <Collaboration surface={container} layer={layerRef} store={store} sync={sync} page={page} selection={selection}
         range={editing && editing.id === textRange?.focus.object ? textRange : null} />
       {barShown && selBox ? <SelectionBar selection={barSelection} style={barStyle?.key === selectionKey ? barStyle.value : null} anchor={barAnchor ?? selBox} clear={barClear} viewport={store} others={barOthers} actions={barActions} t={t} /> : null}

@@ -25,6 +25,9 @@ const enUS: Catalog = {
   textLineColor: 'Text and line colour',
   marksFailed: 'Some text marks were not applied',
   minimap: 'Overview',
+  // A comment thread's place, shown with it (an element without text, a point on a page).
+  commentElement: 'Element',
+  commentPoint: 'A point on {page}',
   toolSelect: 'Select',
   toolHand: 'Hand',
   toolNote: 'Sticky note',
@@ -337,6 +340,8 @@ const zhCN: Catalog = {
   textLineColor: '文字和线条颜色',
   marksFailed: '部分文字标记没有应用',
   minimap: '概览',
+  commentElement: '元素',
+  commentPoint: '“{page}”上的一点',
   toolSelect: '选择',
   toolHand: '抓手',
   toolNote: '便签',

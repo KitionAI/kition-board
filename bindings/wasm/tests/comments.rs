@@ -1,0 +1,205 @@
+//! Comment threads on a board (KitModel M23, KitCommon CM-C; cases `board.review.comments/*`):
+//! a thread on an element or a point of a page, replies, edits by the author only, resolve,
+//! move, delete; the thread follows its element as it moves, is kept in the saved file, survives
+//! the element's deletion as `orphaned`, and is written as its caller.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+
+use kition_board_kit::BoardDocument;
+use kition_kit::KitDocument;
+use kition_kit::kdm::Origin;
+use kition_kit::session::KitSessionDocument;
+use serde_json::{Value, json};
+
+fn board() -> BoardDocument {
+    BoardDocument::create("Plan.kboard", 1920, 1080).unwrap()
+}
+
+fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
+    doc.execute(command, params.clone()).unwrap_or_else(|error| panic!("{command} {params}: {error}"))
+}
+
+fn fails(doc: &mut BoardDocument, command: &str, params: Value, code: &str) -> String {
+    let error = doc.execute(command, params.clone()).err().unwrap_or_else(|| panic!("{command} {params} should fail"));
+    assert!(error.starts_with(code), "{command} {params}: {error}");
+    error
+}
+
+fn shape(doc: &mut BoardDocument, x: f64, y: f64) -> String {
+    let made = run(doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [x, y], "size": [100, 60], "text": "Idea" }] }));
+    made["created"][0].as_str().unwrap().to_owned()
+}
+
+fn page(doc: &BoardDocument) -> String {
+    doc.model().pages()[0].id.as_str().to_owned()
+}
+
+fn threads(doc: &mut BoardDocument) -> Vec<Value> {
+    run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().clone()
+}
+
+/// An anchor with its point's coordinates as plain numbers (however the register stored them).
+fn anchor_of(thread: &Value) -> Value {
+    let mut anchor = thread["anchor"].clone();
+    if let Some(point) = anchor.get_mut("point") {
+        *point = json!([point["x"].as_f64().unwrap(), point["y"].as_f64().unwrap()]);
+    }
+    anchor
+}
+
+fn bodies(thread: &Value) -> Vec<String> {
+    thread["comments"].as_array().unwrap().iter().map(|comment| comment["body"].as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn a_thread_on_an_element_takes_replies_edits_resolve_and_delete() {
+    let mut doc = board();
+    let a = shape(&mut doc, 100.0, 100.0);
+    let page = page(&doc);
+    let added = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [a], "point": [20, 10], "label": "Idea" }, "body": "Why this?", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z" }),
+    );
+    let thread = added["thread"].as_str().unwrap().to_owned();
+    let first = added["comment"].as_str().unwrap().to_owned();
+    let listed = threads(&mut doc);
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["id"], json!(thread));
+    assert_eq!(anchor_of(&listed[0]), json!({ "ids": [a], "page": page, "point": [20.0, 10.0], "label": "Idea" }));
+    assert_eq!(listed[0]["page"], json!(page));
+    assert_eq!(listed[0]["resolved"], json!(false));
+    assert_eq!(
+        listed[0]["comments"][0],
+        json!({ "id": first, "author": "person:ann", "name": "Ann", "body": "Why this?", "created": "2026-12-03T09:00:00Z" })
+    );
+
+    let reply = run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Because.", "author": "person:bob" }));
+    let second = reply["comment"].as_str().unwrap().to_owned();
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Why this?", "Because."]);
+    // A comment written without `created` is dated now.
+    let created = threads(&mut doc)[0]["comments"][1]["created"].as_str().unwrap().to_owned();
+    assert!(created.len() == 20 && created.ends_with('Z') && created.as_str() > "2026-01-01", "{created}");
+
+    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": first, "body": "Why this shape?", "author": "person:ann" }));
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Why this shape?", "Because."]);
+
+    run(&mut doc, "comment.resolve", json!({ "id": thread }));
+    assert_eq!(threads(&mut doc)[0]["resolved"], json!(true));
+    assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"], json!([]));
+    run(&mut doc, "comment.resolve", json!({ "id": thread, "resolved": false }));
+    assert_eq!(threads(&mut doc)[0]["resolved"], json!(false));
+
+    run(&mut doc, "comment.delete", json!({ "id": thread, "comment": second }));
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Why this shape?"]);
+    run(&mut doc, "comment.delete", json!({ "id": thread }));
+    assert!(threads(&mut doc).is_empty());
+    fails(&mut doc, "comment.reply", json!({ "id": thread, "body": "Late" }), "not-found");
+    // The element was never touched.
+    assert!(doc.model().element(&kition_kit::kdm::ObjectId::from_string(&a)).is_some());
+}
+
+#[test]
+fn a_thread_follows_its_element_and_is_orphaned_when_it_goes() {
+    let mut doc = board();
+    let a = shape(&mut doc, 100.0, 100.0);
+    let thread =
+        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "point": [100, 0] }, "body": "Corner" }))["thread"].as_str().unwrap().to_owned();
+    let before = threads(&mut doc)[0]["anchor"].clone();
+    run(&mut doc, "element.move", json!({ "ids": [a], "delta": [300, 200] }));
+    let after = threads(&mut doc);
+    // The anchor names the element and a point on it: where the element goes, the thread goes.
+    assert_eq!(after[0]["anchor"], before, "moving the element leaves the anchor as it was");
+    assert_eq!(after[0]["page"], json!(page(&doc)));
+    let moved = doc.model().element(&kition_kit::kdm::ObjectId::from_string(&a)).unwrap().position.unwrap();
+    assert_eq!((moved.x, moved.y), (400.0, 300.0));
+
+    run(&mut doc, "element.delete", json!({ "ids": [a] }));
+    let gone = threads(&mut doc);
+    assert_eq!(gone[0]["id"], json!(thread));
+    assert_eq!(gone[0]["orphaned"], json!(true), "{gone:?}");
+    assert!(gone[0].get("page").is_none());
+    // Undo brings the element back, and the thread is on it again.
+    KitSessionDocument::undo(&mut doc).unwrap();
+    assert_eq!(threads(&mut doc)[0]["page"], json!(page(&doc)));
+}
+
+#[test]
+fn a_thread_on_a_point_of_a_page_and_moved_to_an_element() {
+    let mut doc = board();
+    let page = page(&doc);
+    let other = run(&mut doc, "page.add", json!({ "name": "Other" }))["page"].as_str().unwrap().to_owned();
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "page": other, "point": { "x": 40, "y": 50 } }, "body": "Empty here" }))["thread"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(anchor_of(&threads(&mut doc)[0]), json!({ "page": other, "point": [40.0, 50.0] }));
+    assert_eq!(run(&mut doc, "comment.list", json!({ "page": page }))["threads"], json!([]));
+    assert_eq!(run(&mut doc, "comment.list", json!({ "page": other }))["threads"].as_array().unwrap().len(), 1);
+    let a = shape(&mut doc, 0.0, 0.0);
+    run(&mut doc, "comment.move", json!({ "id": thread, "anchor": { "ids": [a] } }));
+    let moved = threads(&mut doc);
+    assert_eq!(moved[0]["anchor"], json!({ "ids": [a], "page": page }));
+    assert_eq!(moved[0]["page"], json!(page));
+}
+
+#[test]
+fn anchors_and_comments_are_checked() {
+    let mut doc = board();
+    let a = shape(&mut doc, 0.0, 0.0);
+    let page = page(&doc);
+    let other = run(&mut doc, "page.add", json!({ "name": "Other" }))["page"].as_str().unwrap().to_owned();
+    fails(&mut doc, "comment.add", json!({ "body": "Where?" }), "invalid-params");
+    fails(&mut doc, "comment.add", json!({ "anchor": {}, "body": "Where?" }), "invalid-params");
+    fails(&mut doc, "comment.add", json!({ "anchor": { "ids": ["missing"] }, "body": "Where?" }), "not-found");
+    fails(&mut doc, "comment.add", json!({ "anchor": { "page": "missing", "point": [0, 0] }, "body": "Where?" }), "not-found");
+    fails(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "page": other }, "body": "Where?" }), "invalid-params");
+    fails(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "range": { "start": 0, "end": 1 } }, "body": "Text" }), "invalid-params");
+    fails(&mut doc, "comment.add", json!({ "anchor": { "ids": [a] }, "body": "   " }), "invalid-params");
+    fails(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "point": [1e300, 0] }, "body": "Far" }), "invalid-params");
+    fails(&mut doc, "comment.reply", json!({ "id": a, "body": "An element is no thread" }), "not-found");
+    // Nothing was written by the refused calls.
+    assert!(threads(&mut doc).is_empty());
+    let thread =
+        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "page": page }, "body": "Fine" }))["thread"].as_str().unwrap().to_owned();
+    fails(&mut doc, "comment.delete", json!({ "id": thread, "comment": "missing" }), "not-found");
+    fails(&mut doc, "comment.edit", json!({ "id": thread, "comment": "missing", "body": "x" }), "not-found");
+}
+
+#[test]
+fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
+    let mut doc = board();
+    let a = shape(&mut doc, 0.0, 0.0);
+    // A commenter (another principal than the page's own person): written as them, never as someone else.
+    let carol = Origin::person("person:carol");
+    let added = doc.execute_as("comment.add", json!({ "anchor": { "ids": [a] }, "body": "From Carol" }), &carol).unwrap();
+    let thread = added["thread"].as_str().unwrap().to_owned();
+    let first = added["comment"].as_str().unwrap().to_owned();
+    assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], json!("person:carol"));
+    let error = doc.execute_as("comment.reply", json!({ "id": thread, "body": "As Dave", "author": "person:dave" }), &carol).unwrap_err();
+    assert!(error.starts_with("invalid-params") && error.contains("caller"), "{error}");
+    // Another person does not change Carol's comment; Carol does.
+    let dave = Origin::person("person:dave");
+    let error = doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Dave's words" }), &dave).unwrap_err();
+    assert!(error.starts_with("invalid-params") && error.contains("only its author"), "{error}");
+    doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Carol's words" }), &carol).unwrap();
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Carol's words"]);
+    // An agent writes as itself.
+    let agent = Origin::agent("agent:helper");
+    doc.execute_as("comment.reply", json!({ "id": thread, "body": "Noted" }), &agent).unwrap();
+    assert_eq!(threads(&mut doc)[0]["comments"][1]["author"], json!("agent:helper"));
+}
+
+#[test]
+fn threads_are_saved_with_the_board_and_undone_as_one_step() {
+    let mut doc = board();
+    let a = shape(&mut doc, 0.0, 0.0);
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [a] }, "body": "Keep me", "created": "2026-12-03T10:00:00Z" }));
+    let listed = threads(&mut doc);
+    let mut reopened = BoardDocument::open("Plan.kboard", &doc.save(None).unwrap()).unwrap();
+    assert_eq!(threads(&mut reopened), listed, "the saved board keeps its threads");
+    // The comment is one undo step of the person, and Redo puts it back.
+    KitSessionDocument::undo(&mut doc).unwrap();
+    assert!(threads(&mut doc).is_empty());
+    KitSessionDocument::redo(&mut doc).unwrap();
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Keep me"]);
+}

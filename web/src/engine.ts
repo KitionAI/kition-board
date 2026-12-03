@@ -1,5 +1,8 @@
 import type { KitModuleManifest } from '@kition/sdk/editor'
 
+/** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
+export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'] as const
+
 /**
  * The engine, from this package's own folder. Its fonts are the page's: Inter first (Droid Sans
  * Fallback has no Latin letters), then Droid Sans Fallback for Chinese and Japanese, so the
@@ -13,5 +16,6 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_board_kit',
     documentClass: 'BoardDocument',
     fonts: [new URL('./fonts/Inter-Variable.ttf', document.baseURI).href, new URL('./fonts/DroidSansFallbackFull.ttf', document.baseURI).href],
+    commentCommands: COMMENT_COMMANDS,
   }
 }

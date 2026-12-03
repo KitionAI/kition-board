@@ -604,6 +604,7 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "image",
+ "js-sys",
  "kition-board-check",
  "kition-board-kboard",
  "kition-board-kdm",

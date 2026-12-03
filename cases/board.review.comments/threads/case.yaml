@@ -1,0 +1,24 @@
+format: 1
+id: board.review.comments/threads
+feature: board.review.comments
+intent: >-
+  Comment threads are the shared CommentThread and Comment objects beside the board's content: a
+  thread on an element (a point on it, or its top-right corner) or at a point of a page takes
+  replies, edits by its author only, resolve and reopen, a move to other elements and deletes (its
+  last comment takes the thread with it). Its anchor names the element, so it follows the element
+  as it moves; an element deleted leaves the thread `orphaned` until an undo brings it back. A
+  comment is written as its caller (a commenter or an agent cannot write as someone else), each
+  write is one undo step, and the saved board keeps its threads.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: comments }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-03"

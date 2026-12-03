@@ -172,6 +172,14 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
         }
     }
     match command {
+        // A comment command writes only comment threads: an anchor's elements and page must be
+        // there (the declared objects above), and a thread command holds what of the thread (and
+        // of the comment) it reads or writes.
+        "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => {
+            let mut premises = needs.finish();
+            premises.extend(thread_premises(command, params));
+            return Some(Under { premises, ..Under::default() });
+        }
         "element.style" | "element.set" => {
             let key = if command == "element.style" { "style" } else { "set" };
             for id in &targets {
@@ -621,6 +629,26 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
         }
     }
     Some(under)
+}
+
+/// What a comment command holds of its thread and comment: a reply the thread being there, a
+/// resolve its `resolved`, a move its `anchor`, an edit the thread's list (the comment is its own)
+/// and the comment's author and text, a delete of one comment the list and the comment whole, a
+/// delete of the thread the thread whole. None moves: no position is read.
+fn thread_premises(command: &str, params: &Value) -> Vec<Premise> {
+    let Some(thread) = params.get("id").and_then(Value::as_str) else { return Vec::new() };
+    let comment = params.get("comment").and_then(Value::as_str);
+    let none = std::iter::empty::<String>;
+    let on = |id: &str| Premise::on(json!(id)).positions(none());
+    match (command, comment) {
+        ("comment.reply", _) => vec![on(thread).fields(none())],
+        ("comment.resolve", _) => vec![on(thread).fields(["resolved"])],
+        ("comment.move", _) => vec![on(thread).fields(["anchor"])],
+        ("comment.edit", Some(comment)) => vec![on(thread).fields(["comments"]), on(comment).fields(["author", "body"])],
+        ("comment.delete", Some(comment)) => vec![on(thread).fields(["comments"]), on(comment)],
+        ("comment.delete", None) => vec![on(thread)],
+        _ => Vec::new(),
+    }
 }
 
 /// What a paste reads of the board through its payload: without `at`, whether an element a ref
