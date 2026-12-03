@@ -1,4 +1,4 @@
-//! The board scene through the document: `elementSvg`, `textMetrics`, `blob`, the
+//! The board scene through the document: `elementSvg`, `textMetrics`, `wantedPictures` and `addPicture`, the
 //! document frame in `inspect()`, and `render` drawing the same fragments; the 5,000-element
 //! board the editor's pan budget uses, timed.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
@@ -48,7 +48,7 @@ fn element_svg_answers_fragments_by_revision() {
 }
 
 #[test]
-fn text_metrics_and_blobs_for_the_editor() {
+fn text_metrics_and_picture_bytes_for_the_editor() {
     let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
     let metrics: Value = serde_json::from_str(
         &doc.text_metrics(&json!({ "texts": [{ "text": "aaa bbb", "size": 10, "family": "mono", "maxWidth": 40 }] }).to_string()).unwrap(),
@@ -59,11 +59,23 @@ fn text_metrics_and_blobs_for_the_editor() {
     assert_eq!(result["height"], 25.0);
     assert!(doc.text_metrics("{}").is_err());
 
-    let png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAwMDAwMAAAA0EAf9n8uLhAAAAAElFTkSuQmCC";
-    let inserted = doc.execute("image.insert", json!({ "data": png, "mime": "image/png", "position": [0, 0], "size": [40, 40] })).unwrap();
-    let hash = inserted["blob"].as_str().unwrap();
-    assert_eq!(&doc.blob(hash)[..4], b"\x89PNG");
-    assert!(doc.blob("missing").is_empty());
+    // A picture names the host's asset: the editor's fragment holds the reference; the engine
+    // wants the bytes until the editor gives them from the host's store.
+    let png: &[u8] = b"\x89PNG\r\n\x1a\n a picture";
+    let reference = format!("kition-asset:{}", kition_kit::session::sha256_hex(png));
+    let inserted = doc
+        .execute(
+            "image.insert",
+            json!({ "image": { "ref": reference, "mime": "image/png", "size": png.len() }, "position": [0, 0], "size": [40, 40] }),
+        )
+        .unwrap();
+    let id = inserted["created"][0].as_str().unwrap();
+    let fragments: Value = serde_json::from_str(&doc.element_svg(&json!({ "ids": [id] }).to_string()).unwrap()).unwrap();
+    let svg = fragments["fragments"][0]["svg"].as_str().unwrap();
+    assert!(svg.contains(&format!("data-asset=\"{reference}\"")) && !svg.contains("base64"), "{svg}");
+    assert_eq!(doc.wanted_pictures(), vec![reference.clone()]);
+    assert!(doc.add_picture(&reference, png).unwrap());
+    assert!(doc.wanted_pictures().is_empty());
 }
 
 #[test]

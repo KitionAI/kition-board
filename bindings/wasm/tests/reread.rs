@@ -1,10 +1,8 @@
 //! Session continuity on reread (kition-sdk call-context.md, "Session Continuity On Reread"): a
 //! clean board whose file another writer saved takes the file's difference into its live replica,
-//! keeping both undo histories, the page the editor shows and its blobs; a refused reread changes
+//! keeping both undo histories, the page the editor shows and its picture bytes; a refused reread changes
 //! nothing. A file another program wrote with a broken board is taken in as the open repaired it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
-
-use std::collections::BTreeMap;
 
 use kition_board_kboard as kboard;
 use kition_board_kdm::{ELEMENT, End, file, schema};
@@ -142,7 +140,7 @@ fn a_broken_file_written_outside_is_taken_in_repaired() {
         vec![one.clone(), two.clone(), gone.clone(), connector.clone()],
         "the file lists the deleted shape"
     );
-    let broken = file::save_file(&replica, BTreeMap::new(), None).unwrap().bytes;
+    let broken = file::save_file(&replica, None).unwrap().bytes;
     let fresh = BoardDocument::open(FILE, &broken).unwrap();
 
     assert!(live.reconcile_reread(&fresh).unwrap());

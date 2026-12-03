@@ -4,8 +4,10 @@
 // one undo step), a second paste steps on from the first, cut and paste, a connector pasted with the
 // two shapes it joins stays bound to the copies, Alt pressed during a drag leaves the original and
 // makes a copy at the drop, the canvas menu's order rows, its empty-canvas rows, a locked element's
-// rows (case board.editing/clipboard); a pasted PNG becomes one picture with a blob, one undo takes
-// it away, and a dropped PNG lands centred on the drop point (case board.editing/pictures); and a
+// rows (case board.editing/clipboard); a pasted PNG goes to the host's asset store and becomes one
+// picture naming it (kition-asset:<sha256>), drawn from the store, a save writes no picture bytes,
+// one undo takes it away, and a dropped PNG lands centred on the drop point (case
+// board.editing/pictures); and a
 // read-only board neither cuts nor pastes. Then, on a page of its own: the style panel's Shape
 // section turns a rectangle into a document with its box, label and connector kept, and one undo
 // brings the rectangle back (case board.editing/change-shape); Cmd/Ctrl+B on a selected word stores
@@ -20,6 +22,7 @@
 // gets a notice, inserts nothing and leaves the frame on the board (regressions/issue-file-drop). The
 // harness is web/tests/flow.mjs's.
 // Run with the proxy variables unset: the dev server is on loopback.
+import { createHash } from 'node:crypto'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 
@@ -64,8 +67,9 @@ const inspect = () => page.evaluate(async () => (await window.devHost.connection
 const elementCount = async () => (await inspect()).elements
 const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }])).completed[0].result
 
-/** A 2 × 2 PNG (as in flow.mjs's picture step). */
+/** A 2 × 2 PNG (as in flow.mjs's picture step), and the reference the host's asset store names it by. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGMIc73yH4QZYAwAUnYJuZK5ts8AAAAASUVORK5CYII='
+const PNG_REF = `kition-asset:${createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex')}`
 
 /** A stored element's box, whichever form its position and size take. */
 const boxOf = (element) => {
@@ -101,9 +105,9 @@ try {
     await page.mouse.click(at.x, at.y, options)
   }
   const personPage = async () => (await inspect()).page
-  /** The person's New page, from the View tab. */
+  /** The person's Add page, from the Page tab. */
   const newPage = async () => {
-    await kit.getByTestId('ribbon-tab-View').click()
+    await kit.getByTestId('ribbon-tab-Page').click()
     await kit.getByTestId('board-cmd-page.add').click()
     await kit.getByTestId('ribbon-tab-Edit').click()
   }
@@ -354,11 +358,43 @@ try {
   }, PNG)
   const [picture] = await made(count + 1)
   const pictureStored = picture ? await storedOne(picture) : null
-  const drawn = picture ? await until(async () => board((id) => Boolean(document.querySelector(`[data-id="${id}"] image[data-blob]`)?.getAttribute('href')), picture), 50) : false
+  const drawn = picture
+    ? await until(
+        async () =>
+          board(
+            ({ id, ref }) => {
+              const image = document.querySelector(`[data-id="${id}"] image[data-asset="${ref}"]`)
+              return Boolean(image?.getAttribute('href')) && document.querySelector(`[data-id="${id}"] [data-placeholder]`)?.getAttribute('display') === 'none'
+            },
+            { id: picture, ref: PNG_REF },
+          ),
+        50,
+      )
+    : false
+  const pastedImage = pictureStored?.image ?? null
   step(
-    'a pasted PNG becomes one image element with a blob',
-    (await elementCount()) === count + 1 && pictureStored?.kind === 'image' && typeof pictureStored?.image?.hash === 'string' && pictureStored.image.hash.length > 0 && drawn,
-    `through ${pasteWay}; ${picture} ${JSON.stringify(pictureStored ?? null).slice(0, 200)} drawn ${drawn} ${warnings.slice(-3).join(' | ')}`,
+    'a pasted PNG becomes one picture naming its asset (kition-asset:<sha256>), drawn from the host',
+    (await elementCount()) === count + 1 && pictureStored?.kind === 'image' && pastedImage?.ref === PNG_REF && pastedImage?.mime === 'image/png' && pastedImage?.size === 74 && pastedImage?.width === 2 && pastedImage?.height === 2 && !('hash' in (pastedImage ?? {})) && drawn,
+    `through ${pasteWay}; ${picture} ${JSON.stringify(pictureStored ?? null).slice(0, 300)} drawn ${drawn} ${warnings.slice(-3).join(' | ')}`,
+  )
+  // The bytes are in the host's asset store, read through the editor's one resolver.
+  const keptHash = await board(async (ref) => {
+    const url = await window.kitBoard.pictureUrl(ref)
+    if (!url) return null
+    const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer())
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  }, PNG_REF)
+  step("the picture's bytes are in the host's asset store", `kition-asset:${keptHash}` === PNG_REF, String(keptHash))
+  // A save writes the reference, not the bytes: no blobs/ entry, no PNG in the file.
+  const fileVersion = () => page.evaluate(() => window.devHost.files.get('Sample.kboard')?.version ?? 0)
+  const versionBefore = await fileVersion()
+  await page.keyboard.press(`${mod}+s`)
+  await until(async () => (await fileVersion()) > versionBefore)
+  const savedFile = Buffer.from(await page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Sample.kboard').bytes)]))
+  step(
+    'a save writes no picture bytes (no blobs/ entry)',
+    (await fileVersion()) > versionBefore && !savedFile.includes(Buffer.from('blobs/')) && !savedFile.includes(Buffer.from(PNG, 'base64')),
+    `version ${versionBefore} → ${await fileVersion()}, ${savedFile.length} bytes`,
   )
   await page.keyboard.press(`${mod}+z`)
   const pictureGone = await until(async () => (await elementCount()) === count && !(await shown()).includes(picture))

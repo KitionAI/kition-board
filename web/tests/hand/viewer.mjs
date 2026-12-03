@@ -65,10 +65,10 @@ await run([
       (await count('board-style')) === 0 &&
       (await count('board-style-empty')) === 0 &&
       (await count('board-style-panel')) === 0 &&
-      (await count('board-shape-library-body')) === 0 &&
-      (await count('board-shape-library-row')) === 0
+      (await count('board-shape-picker')) === 0 &&
+      (await count('board-shape-library')) === 0
     step('no side panel: no style sections and no shape library', await empty())
-    step('no prompt to style or draw', (await kit.getByText('pick a drawing tool').count()) === 0)
+    step('no prompt to style or draw', (await kit.getByText('pick a drawing tool').count()) === 0 && (await kit.getByText('to change its style').count()) === 0)
     step('a click selects the sticky note', await pickSticky())
     await page.waitForTimeout(300)
     step('with a selection there is still no side panel', await empty())
@@ -86,6 +86,9 @@ await run([
     for (const id of ['page.add', 'page.rename', 'page.duplicate', 'page.delete', 'page.move']) {
       step(`no ${id} row`, (await countOf(`[data-kit-ui-id="command:${id}"]`)) === 0)
     }
+    step('no Page menu', (await count('ribbon-tab-Page')) === 0)
+    step('no row that edits (Cut, Paste, the Insert tools, the stacking order)', (await countOf('[data-kit-ui-id="control:edit.cut"], [data-kit-ui-id="control:edit.paste"], [data-kit-ui-id^="control:tool."], [data-kit-ui-id^="control:arrange."], [data-kit-ui-id="control:view.stylePanel"]')) === 0)
+    step('View keeps the zoom rows and the minimap', (await count('board-control-view.zoomIn')) === 1 && (await count('board-control-view.zoomToFit')) === 1 && (await count('board-control-view.minimap')) === 1)
   }],
 
   ['viewer-gestures', async () => {

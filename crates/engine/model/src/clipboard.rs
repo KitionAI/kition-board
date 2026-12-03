@@ -4,13 +4,16 @@
 //! The payload (`application/x-kition-board+json`, version 1) lists elements with a `ref` (their
 //! id where they were copied) and their fields; `parent` and binding targets name refs. Pasting
 //! makes new ids, keeps references inside the payload, keeps a binding to an element outside it
-//! when that element is on the destination page, and frees the end otherwise.
+//! when that element is on the destination page, and frees the end otherwise. A picture travels
+//! as its asset reference (`kition-asset:<sha256>`): the bytes are the host's, kept once for the
+//! whole workspace, so a picture copied on one board shows on another.
 //!
 //! Ported from Kition's `packages/board-editor/src/lib/boardClipboard.ts` and `boardHierarchy.ts`
 //! (`cloneBoardElementTrees`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use kition_board_kdm::asset::ImageRef;
 use kition_board_kdm::geometry::clamp_anchor;
 use kition_board_kdm::{BoardModel, ELEMENT, Element, End, Kind, PageView, Point};
 use kition_kit::kdm::{ObjectId, Tx};
@@ -64,7 +67,7 @@ pub fn element_json(element: &Element) -> Value {
         out.insert("waypoints".into(), Point::list_json(&element.waypoints));
     }
     if let Some(image) = &element.image {
-        out.insert("image".into(), json!({ "hash": image.hash, "mime": image.mime, "size": image.size }));
+        out.insert("image".into(), image.to_json());
     }
     if let Some(card) = &element.card {
         out.insert("card".into(), card.clone());
@@ -133,7 +136,11 @@ pub fn instantiate(
                     let points = params::points(value, field, 100_000)?;
                     fields.insert(field.clone(), Point::list_json(&points.iter().map(|p| p.offset(dx, dy)).collect::<Vec<_>>()));
                 }
-                "image" | "card" if fields::uses(kind, field) => {
+                "image" if fields::uses(kind, field) => {
+                    let image = ImageRef::parse(value).map_err(|reason| invalid(format!("a payload picture: {reason}")))?;
+                    fields.insert(field.clone(), image.to_json());
+                }
+                "card" if fields::uses(kind, field) => {
                     fields.insert(field.clone(), value.clone());
                 }
                 other => {
@@ -242,9 +249,8 @@ pub fn copy(model: &BoardModel, params: &Value) -> Result<Value> {
 }
 
 /// `edit.paste { page?, payload, at? }`: copies of a payload; `at` puts the copies' top-left
-/// there, otherwise copies of elements still on the page are offset by 24. A picture whose bytes
-/// the board does not store is left out and named in `skipped`; a payload of only such pictures is
-/// refused (`not-found`, `board.image-missing-blob`).
+/// there, otherwise copies of elements still on the page are offset by 24. A picture pastes as its
+/// asset reference; one whose `image` is not a reference is refused (`invalid-params`).
 pub fn paste(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
     let payload = params.get("payload").and_then(Value::as_object).ok_or_else(|| invalid("`payload` must be a board clipboard payload"))?;
@@ -282,42 +288,8 @@ pub fn paste(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value)
             if still_here { (24.0, 24.0) } else { (0.0, 0.0) }
         }
     };
-    // A picture names its bytes by hash; a payload copied on another board can name bytes this
-    // board does not store. Such a picture is left out (a copy would be a broken picture,
-    // `board.image-missing-blob`) and named in the answer; the rest lands where it would have.
-    let (kept, skipped): (Vec<&Value>, Vec<&Value>) = items.iter().partition(|item| !missing_picture(ctx, item));
-    if kept.is_empty() {
-        return Err(params::not_found(
-            "board.image-missing-blob: the payload's pictures are not stored in this board; insert the picture files instead",
-        ));
-    }
-    let owned: Vec<Value>;
-    let kept: &[Value] = if skipped.is_empty() {
-        items
-    } else {
-        owned = kept.into_iter().cloned().collect();
-        &owned
-    };
-    let (ids, _) = instantiate(model, tx, page, kept, dx, dy, Keys::Drop)?;
-    let mut answer = created(&ids);
-    if !skipped.is_empty() {
-        let named: Vec<Value> = skipped
-            .iter()
-            .map(|item| json!({ "ref": item.get("ref").cloned().unwrap_or(Value::Null), "reason": "board.image-missing-blob" }))
-            .collect();
-        if let Some(fields) = answer.as_object_mut() {
-            fields.insert("skipped".into(), Value::Array(named));
-        }
-    }
-    Ok(answer)
-}
-
-/// Whether payload `item` is a picture whose bytes the board does not store.
-fn missing_picture(ctx: &Ctx<'_>, item: &Value) -> bool {
-    if item.get("kind").and_then(Value::as_str) != Some(Kind::Image.as_str()) {
-        return false;
-    }
-    item.get("image").and_then(|image| image.get("hash")).and_then(Value::as_str).is_none_or(|hash| ctx.blobs.get(hash).is_none())
+    let (ids, _) = instantiate(model, tx, page, items, dx, dy, Keys::Drop)?;
+    Ok(created(&ids))
 }
 
 /// `element.duplicate { ids, offset? }`: copies next to the originals (offset `[24, 24]`).

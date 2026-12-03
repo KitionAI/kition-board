@@ -128,7 +128,7 @@ async fn a_board_tells_its_identity_and_forks_into_a_new_document_without_histor
     let content = Replica::load(kition_board_kdm::schema(), &forked.content, ActorId::random()).unwrap();
     assert_eq!(content.doc_id().to_string(), fork_id, "the fork's content is the new document");
     assert_eq!((forked.meta.kit.as_str(), forked.meta.schema_version), (source.meta.kit.as_str(), source.meta.schema_version));
-    assert_eq!(forked.blobs, source.blobs);
+    assert!(!fork_bytes.windows(6).any(|window| window == b"blobs/"), "the fork holds no picture bytes");
     assert_eq!(forked.extra, source.extra, "entries the board does not know are kept");
 
     // The fork edits, saves and opens again as any board, under its own id.

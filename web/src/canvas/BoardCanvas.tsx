@@ -27,6 +27,7 @@ import { LockIcon } from '@kition/tessera/icons/react'
 import { Collaboration } from './Collaboration'
 import { boardScope } from '../board/leases'
 import * as clipboard from '../board/clipboard'
+import { PicturesUnavailable } from '../board/pictures'
 import { anchorPoint, center, contains, distance, grow, nearestEdgeAnchor, offset, rotate, segmentIn, union, type Point, type Rect } from '../board/geometry'
 import { HIT_MARGIN, pick } from '../board/hit'
 import { outlinePath, rayAnchor } from '../board/outline'
@@ -82,6 +83,16 @@ export type BoardCanvasApi = {
   freeSpot: (size: { w: number; h: number }) => Point
   /** Scrolls the view, zooming out only when it must, so `area` is whole in it; nothing when it already is. */
   reveal: (area: Rect) => void
+  /** Edit › Cut, Copy, Paste and Select all: what Cmd/Ctrl+X, C, V and A do (a paste goes to the middle of the view). */
+  cut: () => void
+  copy: () => void
+  paste: () => void
+  selectAll: () => void
+  /** Edit › Duplicate and Delete, Arrange › Group and Ungroup on the selection: what Cmd/Ctrl+D, Delete, Cmd/Ctrl+G and Cmd/Ctrl+Shift+G do. */
+  duplicate: () => void
+  remove: () => void
+  group: () => void
+  ungroup: () => void
 }
 
 type Props = {
@@ -106,6 +117,10 @@ type Props = {
   area: DocumentArea | null
   revision: number
   render: (x: number, y: number, scale: number, width: number, height: number) => Promise<Uint8Array>
+  /** Keeps a pasted or dropped picture in the host's asset store (refused where the host keeps none). */
+  keepPicture: clipboard.KeepPicture
+  /** Whether the minimap is shown (View › Minimap); shown when not given. */
+  minimap?: boolean
   t: Strings
   handle: Ref<KitCanvasHandle>
   api: Ref<BoardCanvasApi>
@@ -322,6 +337,8 @@ export function BoardCanvas(props: Props) {
   const [menu, setMenu] = useState<{ at: Point; world: Point; ids: string[] | null } | null>(null)
   /** The paste and drop of this render, for the page's listeners and the test hooks. */
   const clip = useRef<{ paste: (from: clipboard.Carried, at: Point | null) => void; drop: (files: File[], clientX: number, clientY: number) => void }>({ paste: () => undefined, drop: () => undefined })
+  /** The Edit menu's Cut, Copy, Paste and Select all of this render (`BoardCanvasApi`). */
+  const editRows = useRef<Omit<BoardCanvasApi, 'keyDown' | 'grow' | 'edit' | 'focus' | 'element' | 'libraryDrag' | 'freeSpot' | 'reveal'> | null>(null)
 
   const store = useMemo<ViewportStore>(
     () => ({
@@ -465,6 +482,7 @@ export function BoardCanvas(props: Props) {
       parent: (id) => sync.view.elements.get(id)?.parent ?? null,
       trace: () => trace.current.slice(-12),
       textMetrics: (request) => sync.textMetrics(request),
+      pictureUrl: (ref) => sync.pictureUrl(ref),
       move: async (ids, dx, dy) => {
         const started = performance.now()
         await commitRef.current('element.move', { ids, delta: [dx, dy] })
@@ -1028,8 +1046,8 @@ export function BoardCanvas(props: Props) {
   }
   /**
    * Pastes the board payload `from` holds (or the copy kept here) with its top-left at `at`; selects
-   * the copies. Pictures copied on another board whose files this board does not have are left out
-   * by the engine (`skipped`), and the person is told.
+   * the copies. A picture travels as its asset reference, so a picture copied on another board of
+   * the workspace shows here too.
    */
   const pasteBoard = async (from: clipboard.Carried | null, at: Point) => {
     const payload = await clipboard.payloadFor(from)
@@ -1037,10 +1055,13 @@ export function BoardCanvas(props: Props) {
     const place = clipboard.pastePlace(at)
     const t = latest.current.t
     const answer = await commit('edit.paste', { ...onPage(), payload, at: [place.x, place.y] }, undefined, (reason) => toast('error', t('pasteFailed'), reason))
-    if (Array.isArray(answer?.skipped) && answer.skipped.length) toast('warning', t('picturesLeftOut'), t('picturesLeftOutHint'))
     selectMade(createdOf(answer))
   }
-  /** One image.insert per picture, centred on `at` and each further one 24 units on; selects them. */
+  /**
+   * One image.insert per picture, centred on `at` and each further one 24 units on; selects them.
+   * Each is kept in the host's asset store first; a host that keeps none refuses them all, with one
+   * notice.
+   */
   const placePictures = async (files: File[], at: Point, named: boolean) => {
     const made: string[] = []
     for (const [index, file] of files.entries()) {
@@ -1049,11 +1070,17 @@ export function BoardCanvas(props: Props) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer())
         const centre = { x: at.x + index * clipboard.PICTURE_STEP, y: at.y + index * clipboard.PICTURE_STEP }
-        const answer = await latest.current.run('image.insert', { ...onPage(), ...(await clipboard.pictureParams(bytes, mime, named ? file.name : '', centre)) })
+        const params = await clipboard.pictureParams(latest.current.keepPicture, bytes, mime, file.name, named ? file.name : '', centre)
+        const answer = await latest.current.run('image.insert', { ...onPage(), ...params })
         made.push(...createdOf(answer ? (JSON.parse(answer) as Record<string, unknown>) : null))
       } catch (error) {
-        // Too large, or not a picture after all: the engine's reason, as the picture tool shows it.
-        toast('error', latest.current.t('pictureFailed'), errorText(error))
+        const t = latest.current.t
+        if (error instanceof PicturesUnavailable) {
+          toast('error', t('picturesUnavailable'), t('picturesUnavailableHint'))
+          break
+        }
+        // Too large, or not a picture after all: the reason, as the picture tool shows it.
+        toast('error', t('pictureFailed'), errorText(error))
       }
     }
     if (!made.length) return
@@ -1180,6 +1207,42 @@ export function BoardCanvas(props: Props) {
     })
   }
 
+  // The menus' rows on the selection (Cut, Copy, Paste, Select all, Duplicate, Delete, Group,
+  // Ungroup): the keys' own code, on the selection of now. A read-only board copies and selects
+  // only, as its keys do.
+  editRows.current = {
+    cut: () => {
+      const ids = latest.current.selection
+      if (ids.length && !latest.current.readOnly) cutIds(ids)
+    },
+    copy: () => {
+      const ids = latest.current.selection
+      if (ids.length) copyIds(ids)
+    },
+    paste: () => {
+      if (latest.current.readOnly) return
+      const v = viewport.current
+      const middle = { x: v.x + v.width / v.zoom / 2, y: v.y + v.height / v.zoom / 2 }
+      void clipboard.systemText().then((from) => pasteBoard(from, middle))
+    },
+    selectAll,
+    duplicate: () => {
+      const ids = latest.current.selection
+      if (ids.length && !latest.current.readOnly) duplicateIds(ids)
+    },
+    remove: () => {
+      const ids = latest.current.selection
+      if (ids.length && !latest.current.readOnly) deleteIds(ids)
+    },
+    group: () => {
+      const ids = latest.current.selection
+      if (ids.length > 1 && !latest.current.readOnly) groupIds(ids)
+    },
+    ungroup: () => {
+      const ids = latest.current.selection
+      if (ids.length && !latest.current.readOnly) ungroupIds(ids)
+    },
+  }
   /**
    * A library cell dragged over the page: over the canvas its default box is previewed
    * centred on the pointer; let go there, one `element.add` makes that shape there (in the frame
@@ -1760,6 +1823,14 @@ export function BoardCanvas(props: Props) {
       libraryDrag: (drag: ShapeDrag) => libraryDrag(drag),
       freeSpot: (size) => freeSpot(size),
       reveal: (area) => reveal(area),
+      cut: () => editRows.current?.cut(),
+      copy: () => editRows.current?.copy(),
+      paste: () => editRows.current?.paste(),
+      selectAll: () => editRows.current?.selectAll(),
+      duplicate: () => editRows.current?.duplicate(),
+      remove: () => editRows.current?.remove(),
+      group: () => editRows.current?.group(),
+      ungroup: () => editRows.current?.ungroup(),
       keyDown: (event: KeyboardEvent) => {
         // A text box open while the canvas still holds the keys (a box opened by a press or a double-click
         // takes the focus once that press is over, which a slow machine can leave for later): Escape and
@@ -2461,7 +2532,7 @@ export function BoardCanvas(props: Props) {
         </Button>
       ) : null}
       <CanvasMenu menu={menuState} t={t} onAction={onMenu} onClose={() => setMenu(null)} />
-      <Minimap area={props.area} page={page} revision={props.revision} render={props.render} viewport={store} onCenter={(x, y) => applyView({ x: x - viewport.current.width / viewport.current.zoom / 2, y: y - viewport.current.height / viewport.current.zoom / 2 })} label={t('minimap')} />
+      {props.minimap === false ? null : <Minimap area={props.area} page={page} revision={props.revision} render={props.render} viewport={store} onCenter={(x, y) => applyView({ x: x - viewport.current.width / viewport.current.zoom / 2, y: y - viewport.current.height / viewport.current.zoom / 2 })} label={t('minimap')} />}
     </div>
   )
 }
@@ -2481,6 +2552,8 @@ type BoardWindow = Window & {
     parent: (id: string) => string | null
     trace: () => string[]
     textMetrics: (request: string) => Promise<string>
+    /** The address a picture's asset loads from, through the one resolver (`board/pictures.ts`): the host's store. */
+    pictureUrl: (ref: string) => Promise<string | null>
     /** Moves `ids` as a drag's commit does: command sent → change shown, in ms. */
     move: (ids: string[], dx: number, dy: number) => Promise<number>
     /**

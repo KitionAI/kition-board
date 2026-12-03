@@ -8,9 +8,10 @@
 use std::collections::BTreeMap;
 
 use kition_kit::kdm::{ObjectId, Replica, TextRun};
-use kition_kit::session::{BlobRef, Result};
+use kition_kit::session::Result;
 use serde_json::{Map, Value, json};
 
+use crate::asset::ImageRef;
 use crate::geometry::{Point, Rect, Size};
 
 /// An element's `kind`.
@@ -156,7 +157,8 @@ pub struct Element {
     pub start: Option<End>,
     pub end: Option<End>,
     pub waypoints: Vec<Point>,
-    pub image: Option<BlobRef>,
+    /// A picture's asset reference; `None` when its `image` is missing or not a reference.
+    pub image: Option<ImageRef>,
     pub card: Option<Value>,
     pub source_ref_ids: Vec<String>,
     /// [`PLAIN_REGISTERS`] that hold a value.
@@ -193,7 +195,7 @@ impl Element {
             start: End::parse(&get("start")?),
             end: End::parse(&get("end")?),
             waypoints: Point::parse_list(&get("waypoints")?),
-            image: serde_json::from_value(get("image")?).ok(),
+            image: ImageRef::parse(&get("image")?).ok(),
             card: Some(get("card")?).filter(|card| !card.is_null()),
             source_ref_ids: get("sourceRefIds")?
                 .as_array()

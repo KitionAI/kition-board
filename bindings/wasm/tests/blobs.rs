@@ -1,88 +1,116 @@
-//! Pictures as blobs (design note 1.2, 2.1): they travel in the `.kboard` file and between
-//! replicas (`blobs`, `blobsSince`, `addBlobs`), and a picture whose bytes arrive after its change
-//! (`blobs-late`) shows once they come.
+//! Pictures are references to assets the host keeps (the kit asset standard): the `.kboard` file
+//! and the changes between replicas hold `kition-asset:<sha256>` and never the bytes, the blob
+//! bundles of the SDK's contract stay empty, and the engine draws a picture with the bytes the
+//! editor hands it from the host's store (`addPicture`), which no save keeps. Saves write the
+//! content the document holds now.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
 use kition_board_kboard as kboard;
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
-use kition_kit::kdm::Origin;
-use kition_kit::session::KitSessionDocument;
+use kition_kit::session::{KitSessionDocument, sha256_hex};
 use serde_json::json;
 
 const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n not really a picture";
+const OTHER: &[u8] = b"\x89PNG\r\n\x1a\n another picture";
 
-/// Adds an image element showing `bytes` to the first page, through the session.
+fn reference(bytes: &[u8]) -> String {
+    format!("kition-asset:{}", sha256_hex(bytes))
+}
+
+/// Inserts a picture of `bytes` as the editor does once the host kept them: by reference.
 fn add_picture(doc: &mut BoardDocument, bytes: &[u8]) -> String {
-    let blob = doc.session_mut().blobs_mut().put(bytes, "image/png");
-    let page = doc.model().pages()[0].id.clone();
-    let hash = blob.hash.clone();
-    doc.session_mut()
-        .execute(&Origin::person("person:test"), |_, tx| {
-            let mut fields = serde_json::Map::new();
-            fields.insert("kind".into(), json!("image"));
-            fields.insert("position".into(), json!({ "x": 10, "y": 10 }));
-            fields.insert("size".into(), json!({ "w": 100, "h": 80 }));
-            fields.insert("image".into(), serde_json::to_value(&blob).unwrap());
-            fields.insert("alt".into(), json!("A chart"));
-            let id = tx.create("Element", fields)?;
-            let at = tx.list_items(&page, "elements")?.len();
-            tx.list_insert(&page, "elements", at, &id)?;
-            Ok(())
-        })
-        .unwrap();
-    hash
+    let image = json!({ "ref": reference(bytes), "mime": "image/png", "size": bytes.len(), "name": "chart.png" });
+    let answer = doc.execute("image.insert", json!({ "image": image, "position": [10, 10], "size": [100, 80], "alt": "A chart" })).unwrap();
+    assert_eq!(answer["asset"], json!(reference(bytes)));
+    answer["created"][0].as_str().unwrap().to_owned()
+}
+
+/// Whether a `.kboard` file holds only `mimetype`, `meta.json` and `content.json`: no `blobs/`
+/// entry, nothing else.
+fn only_content(file: &[u8]) -> bool {
+    kboard::read(file).unwrap().extra.is_empty() && !holds(file, b"blobs/")
+}
+
+fn holds(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack.windows(needle.len()).any(|window| window == needle)
 }
 
 #[test]
-fn pictures_travel_in_the_file() {
+fn pictures_are_references_in_the_file() {
     let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
-    let hash = add_picture(&mut doc, PICTURE);
+    let id = add_picture(&mut doc, PICTURE);
     let bytes = doc.save(None).unwrap();
-    let parts = kboard::read(&bytes).unwrap();
-    assert_eq!(parts.blobs.get(&hash).map(Vec::as_slice), Some(PICTURE));
+    assert!(only_content(&bytes), "no blobs/ entries: the file holds no picture bytes");
+    assert!(!holds(&bytes, PICTURE));
+    let content = String::from_utf8(kboard::read(&bytes).unwrap().content).unwrap();
+    assert!(content.contains(&reference(PICTURE)), "the content names the asset: {content}");
+    assert!(!holds(content.as_bytes(), PICTURE));
+
     let back = BoardDocument::open("Plan.kboard", &bytes).unwrap();
-    assert!(back.has_blob(&hash));
-    assert!(back.missing_blobs().is_empty());
-    assert_eq!(back.inspect().unwrap()["missingBlobs"], json!([]));
+    let element = back.model().element(&kition_kit::kdm::ObjectId::from_string(&id)).unwrap();
+    let image = element.image.as_ref().unwrap();
+    assert_eq!(
+        (image.hash.as_str(), image.mime.as_str(), image.size, image.name.as_deref()),
+        (&sha256_hex(PICTURE)[..], "image/png", PICTURE.len() as u64, Some("chart.png"))
+    );
+    assert_eq!(back.inspect().unwrap()["assets"], json!([reference(PICTURE)]));
+    assert_eq!(back.wanted_pictures(), vec![reference(PICTURE)], "an opened board holds no picture bytes");
 }
 
 #[test]
-fn a_picture_whose_bytes_come_late_shows_when_they_arrive() {
+fn the_engine_draws_a_picture_with_the_bytes_it_is_given_and_saves_none() {
+    let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+    add_picture(&mut doc, PICTURE);
+    let saved = doc.save(None).unwrap();
+    doc.mark_saved();
+    let svg = |doc: &mut BoardDocument| {
+        let exported = doc.execute("file.export", json!({ "format": "svg" })).unwrap();
+        exported["base64"].as_str().unwrap().to_owned()
+    };
+    let without = svg(&mut doc);
+    assert!(
+        doc.add_picture(&reference(PICTURE), OTHER).is_err_and(|error| error.starts_with("invalid-params")),
+        "bytes that do not hash to the reference are refused"
+    );
+    assert!(doc.add_picture("pictures/chart.png", PICTURE).is_err(), "a path is no reference");
+    let revision = doc.revision();
+    assert!(doc.add_picture(&reference(PICTURE), PICTURE).unwrap());
+    assert!(!doc.add_picture(&reference(PICTURE), PICTURE).unwrap(), "given once");
+    assert_eq!(doc.revision(), revision, "not an edit");
+    assert!(!doc.dirty());
+    assert!(doc.wanted_pictures().is_empty());
+    assert_ne!(svg(&mut doc), without, "the export draws the picture once the engine has its bytes");
+    assert_eq!(doc.save(None).unwrap(), saved, "the bytes the engine holds are never saved");
+}
+
+#[test]
+fn changes_between_replicas_carry_references_not_bytes() {
     let mut a = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
     // A replica that follows `a` (the page's or a draft's): from its snapshot, on its line of changes.
     let mut b = BoardDocument::open_with_replica("Plan.kboard", &[], &kition_kit::session::__snapshot(&a).unwrap(), &[]).unwrap();
     let since = b.version().encode();
-    let hash = add_picture(&mut a, PICTURE);
-    // The changes arrive first.
+    a.add_picture(&reference(PICTURE), PICTURE).unwrap();
+    add_picture(&mut a, PICTURE);
     let changes = kition_kit::session::__export_changes(&a, &since).unwrap();
+    assert!(!holds(&changes, PICTURE), "the changes hold no picture bytes");
+    assert!(a.blobs_bundle().is_empty(), "the blob bundle of the SDK's contract is empty");
     KitSessionDocument::import_changes(&mut b, &changes).unwrap();
-    assert_eq!(b.missing_blobs(), vec![hash.clone()]);
-    assert_eq!(b.inspect().unwrap()["missingBlobs"], json!([hash.clone()]));
-    let without = kboard::read(&b.save(None).unwrap()).unwrap();
-    assert!(without.blobs.is_empty(), "a save never invents bytes it lacks");
-    // Then the blobs: only what b lacks.
-    let bundle = a.blobs_since(&since).unwrap();
-    assert!(!bundle.is_empty());
-    let revision = b.revision();
-    assert!(b.add_blobs(&bundle).unwrap(), "a late blob changes the view");
-    assert!(b.revision() > revision);
-    assert!(b.missing_blobs().is_empty());
-    assert!(!b.add_blobs(&bundle).unwrap(), "adding them again changes nothing");
-    assert_eq!(kboard::read(&b.save(None).unwrap()).unwrap().blobs.get(&hash).map(Vec::as_slice), Some(PICTURE));
-    // A peer at the current version needs nothing; one with nothing needs every referenced blob.
-    assert!(b.blobs_since(&b.version().encode()).unwrap().is_empty());
-    assert_eq!(a.blobs_since(&[]).unwrap(), a.blobs_bundle());
+    assert_eq!(b.inspect().unwrap()["assets"], json!([reference(PICTURE)]));
+    assert_eq!(b.wanted_pictures(), vec![reference(PICTURE)], "b reads the bytes from the host, by the reference");
+    assert!(!b.add_blobs(&[]).unwrap());
+    assert!(b.add_blobs(b"bytes").is_err(), "a board's changes carry no blobs");
+    assert!(only_content(&b.save(None).unwrap()));
 }
 
 #[test]
-fn a_board_opens_from_a_stored_replica_and_its_blobs() {
+fn a_board_opens_from_a_stored_replica_without_blobs() {
     let mut a = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
-    let hash = add_picture(&mut a, PICTURE);
+    add_picture(&mut a, PICTURE);
     let snapshot = kition_kit::session::__snapshot(&a).unwrap();
     let alone = BoardDocument::open_with_replica("Plan.kboard", &[], &snapshot, &a.blobs_bundle()).unwrap();
     assert_eq!(alone.doc_id(), a.doc_id());
-    assert!(alone.has_blob(&hash));
+    assert_eq!(alone.assets(), vec![reference(PICTURE)]);
     // With the file too, edits only the file has are kept.
     let file = a.save(None).unwrap();
     let mut later = BoardDocument::open("Plan.kboard", &file).unwrap();
@@ -93,9 +121,9 @@ fn a_board_opens_from_a_stored_replica_and_its_blobs() {
     let both = BoardDocument::open_with_replica("Plan.kboard", &newer_file, &snapshot, &[]).unwrap();
     assert_eq!(both.doc_id(), a.doc_id());
     assert_eq!(both.model().element_count(), 2);
-    assert!(both.has_blob(&hash), "the file's blobs come along");
+    assert_eq!(both.assets(), vec![reference(PICTURE)]);
     assert!(BoardDocument::open_with_replica("Plan.kboard", &[], b"not a replica", &[]).is_err());
-    assert!(BoardDocument::open_with_replica("Plan.kboard", &[], &snapshot, b"short").is_err(), "a damaged blob bundle");
+    assert!(BoardDocument::open_with_replica("Plan.kboard", &[], &snapshot, b"bytes").is_err(), "a board takes no blob bundle");
 }
 
 #[test]
@@ -118,25 +146,21 @@ fn saves_write_the_content_the_document_holds_now() {
     assert_eq!(BoardDocument::open("Plan.kboard", &second).unwrap().model().element_count(), 41);
 }
 
-/// Only the blobs the current state references travel in the file: a picture deleted before the
-/// save leaves its bytes behind, though the history still references them.
+/// Pictures come and go and the file never holds their bytes: after one of two pictures is
+/// deleted, the file names only the one left, and neither picture's bytes are in it.
 #[test]
-fn a_deleted_picture_leaves_its_bytes_out_of_the_file() {
+fn a_file_holds_no_picture_bytes_whatever_pictures_come_and_go() {
     let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
-    let kept = add_picture(&mut doc, PICTURE);
-    let other: &[u8] = b"\x89PNG\r\n\x1a\n another picture";
-    let gone = add_picture(&mut doc, other);
-    let model = doc.model();
-    let id = model.pages()[0]
-        .elements
-        .iter()
-        .find(|id| model.element(id).and_then(|element| element.image.as_ref()).is_some_and(|image| image.hash == gone))
-        .unwrap()
-        .clone();
-    doc.execute("element.delete", json!({ "ids": [id.as_str()] })).unwrap();
-    let parts = kboard::read(&doc.save(None).unwrap()).unwrap();
-    assert!(parts.blobs.contains_key(&kept));
-    assert!(!parts.blobs.contains_key(&gone), "the deleted picture's bytes are not in the file");
-    let back = BoardDocument::open("Plan.kboard", &kboard::write(&parts).unwrap()).unwrap();
-    assert!(back.missing_blobs().is_empty(), "the board the file holds misses nothing");
+    doc.add_picture(&reference(PICTURE), PICTURE).unwrap();
+    doc.add_picture(&reference(OTHER), OTHER).unwrap();
+    add_picture(&mut doc, PICTURE);
+    let gone = add_picture(&mut doc, OTHER);
+    doc.execute("element.delete", json!({ "ids": [gone] })).unwrap();
+    let file = doc.save(None).unwrap();
+    assert!(only_content(&file));
+    assert!(!holds(&file, PICTURE) && !holds(&file, OTHER), "no picture's bytes are in the file");
+    let content = String::from_utf8(kboard::read(&file).unwrap().content).unwrap();
+    assert!(content.contains(&reference(PICTURE)) && !content.contains(&reference(OTHER)), "only the picture left is named: {content}");
+    let back = BoardDocument::open("Plan.kboard", &file).unwrap();
+    assert_eq!(back.inspect().unwrap()["assets"], json!([reference(PICTURE)]));
 }

@@ -584,7 +584,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "sha2",
  "thiserror",
  "zip",
 ]
@@ -619,7 +618,6 @@ dependencies = [
 name = "kition-board-model"
 version = "0.1.0"
 dependencies = [
- "kition-board-kboard",
  "kition-board-kdm",
  "kition-board-text",
  "kition-kit",

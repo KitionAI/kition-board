@@ -107,10 +107,10 @@ export async function open(which = 'chromium', query = 'modes=classic') {
 
   /** The person's page: what the editor shows. */
   const personPage = async () => (await inspect()).page
-  /** The person's New page (View tab), at a known view: 100%, the board's origin at the canvas corner. */
+  /** The person's Add page (Page tab), at a known view: 100%, the board's origin at the canvas corner. */
   const newPage = async () => {
     const before = await personPage()
-    await kit.getByTestId('ribbon-tab-View').click()
+    await kit.getByTestId('ribbon-tab-Page').click()
     await kit.getByTestId('board-cmd-page.add').click()
     await kit.getByTestId('ribbon-tab-Edit').click()
     await until(async () => (await personPage()) !== before && (await shown()).length === 0)

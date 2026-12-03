@@ -13,7 +13,6 @@ workspace = true
 [dependencies]
 kition-kit = { workspace = true }
 kition-board-kdm = { workspace = true }
-kition-board-kboard = { workspace = true }
 kition-board-text = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

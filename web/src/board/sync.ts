@@ -22,7 +22,8 @@ export type BoardEngine = {
   snapshot(): Promise<Uint8Array>
   exportChanges(since: ArrayBuffer): Promise<{ changes: ArrayBuffer; blobs: ArrayBuffer }>
   elementSvg(request: string): Promise<string>
-  blob(hash: string): Promise<Uint8Array>
+  /** The address a picture's asset loads from (`board/pictures.ts`), null when the host lacks it. */
+  pictureUrl(ref: string): Promise<string | null>
   textMetrics(request: string): Promise<string>
   /** `shape.previews`'s answer: each shape's `outline`, what a bound end meets (design note 1.4). */
   shapePreviews(): Promise<unknown>
@@ -267,9 +268,9 @@ export class BoardSync {
     return typeof format === 'string' ? format : null
   }
 
-  /** A picture's bytes. */
-  blob(hash: string) {
-    return this.engine.blob(hash)
+  /** The address a picture's asset (`kition-asset:<sha256>`) loads from, null when the host lacks it. */
+  pictureUrl(ref: string) {
+    return this.engine.pictureUrl(ref)
   }
 
   close() {

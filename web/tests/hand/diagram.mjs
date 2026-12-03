@@ -4,10 +4,12 @@
 // cover a neighbour); a red fill from the bar is one element.style that one Undo takes back, and the
 // keys are the canvas's again; a selected connector becomes an elbow and takes another arrowhead; a
 // selection of three is aligned left; the bar is gone while a shape is dragged and while a text box
-// is open; the style sections come before the folded library when something is selected or a
-// drawing tool is in hand, and the library is open on top when nothing is; a library cell dragged
-// onto the canvas makes that shape where it was let go; the hint on an empty page; the shortcuts
-// (? and the header's button); tool lock (Q). Connectors: near a shape's edge the select
+// is open; the style panel's first line says what it styles (a hint, "1 shape", "1 connector", "1 sticky
+// note", "2 elements", what a drawing tool makes next), its sections follow the context and nothing in
+// it passes its content box, and the rail's Shape button opens the shape picker beside the rail,
+// whose picked shape the tool draws; a picker cell dragged onto the canvas makes that shape where it
+// was let go; the hint on an empty page; the shortcuts
+// (? and the More menu's Keyboard shortcuts); tool lock (Q). Connectors: near a shape's edge the select
 // tool shows its four side midpoints, and the connector tool over a shape outlines it with its own
 // outline; an end within 16 px of a midpoint snaps to it; the line being drawn is the engine's own
 // connector with its arrowhead and is the route it then commits; a connector drawn from a handle
@@ -36,13 +38,17 @@
 // A bar menu closed with Escape gives the keys back to the canvas (the next Escape clears the
 // selection, a tool letter picks its tool); a web address typed or pasted whole into the link
 // card's dialog, after the "https://" it starts with, is kept once; the menus and their commands
-// read in Chinese when the editor opens in zh-CN; and the Insert menu's Frame, Connector, Card and
-// Picture do what the rail's tools do, and the View menu's page commands start on the page shown.
+// read in Chinese when the editor opens in zh-CN; and the Insert menu lists the rail's tools in the
+// rail's order (each picks its tool; Card and Picture pick a file) then From text… and From
+// template…, and the Page menu's commands start on the page shown.
 // The eraser takes only ink (shapes, a group, a connector stay and do not fade); Mermaid styling lines are left out
 // and counted under the preview (in English and in Chinese) while a `click` line is still refused;
 // a selected connector's segment middle point keeps off its label; a dragged mind-map node is drawn
 // over the other nodes; a diagram from text goes into free space near the middle of the view and
-// the view shows it whole. Later stages add their scenarios to this file.
+// the view shows it whole. The menus: the top bar holds no button of the board's own; Edit's Cut,
+// Copy, Paste, Duplicate, Delete and Select all; Arrange › Order's four rows; the Page menu's rows;
+// View's zoom rows and its Minimap and Style panel toggles. Later stages add their scenarios to
+// this file.
 // The cases under cases/board.editor.* and cases/regressions name these scenarios.
 import { open } from './harness.mjs'
 
@@ -215,7 +221,7 @@ const ttd = () =>
 /** Opens Insert › From text… from the menu; answers whether the dialog opened. */
 const openFromText = async () => {
   await kit.getByTestId('ribbon-tab-Insert').click()
-  const row = kit.getByTestId('board-from-text')
+  const row = kit.getByTestId('board-control-diagram.fromText')
   const listed = await until(async () => (await row.count()) === 1, 40)
   if (listed) await row.click()
   return listed && (await until(async () => (await ttd()).open, 40))
@@ -409,32 +415,130 @@ await h.run([
     await page.keyboard.press('Escape')
     await until(async () => !(await editorOpen()), 20)
   }],
-  // With something selected the style sections come first and the library is one row.
+  // The style panel: its first line says what it styles, its sections follow the context, nothing in
+  // it touches or passes its edges (16px in on each side); the shape picker opens beside the rail.
   ['panel-order', async () => {
-    const [shape] = await fresh([RECT])
-    const state = kit.getByTestId('board-shape-library-state')
-    const order = () => kit.getByTestId('board-panel-order').getAttribute('data-first')
-    step('with nothing selected the library is open on top', (await order()) === 'library' && (await state.getAttribute('data-folded')) === 'false' && (await kit.getByTestId('board-shape-search').count()) === 1)
+    const STICKY = { kind: 'shape', shapeStyle: 'sticky', position: { x: 560, y: 300 }, size: { w: 160, h: 160 } }
+    const [shape, sticky] = await fresh([RECT, STICKY])
+    const connector = await connectorOf({ from: { element: shape }, to: { element: sticky } })
+    const heading = () => kit.getByTestId('board-style-heading').textContent().catch(() => null)
+    const sections = () => kit.locator('[data-testid="board-style-panel"] > [data-testid^="board-style-"].kui-panel-section').evaluateAll((nodes) => nodes.map((node) => node.dataset.testid.slice('board-style-'.length).replace(/-section$/, '')))
+    /**
+     * What of the panel lies outside its content box (16px in from each side): every control, swatch
+     * grid and row by its border box, every text by its glyphs; and whether its body scrolls sideways.
+     */
+    const outside = () =>
+      board(() => {
+        const panel = document.querySelector('[data-testid="board-style"]')
+        if (!panel) return ['no panel']
+        const box = panel.getBoundingClientRect()
+        const [left, right] = [box.left + 16 - 0.5, box.right - 16 + 0.5]
+        const out = []
+        const check = (what, r) => {
+          if (r.width > 0 && r.height > 0 && (r.left < left || r.right > right)) out.push(`${what} ${Math.round(r.left - box.left)}..${Math.round(box.right - r.right)}`)
+        }
+        for (const node of panel.querySelectorAll('button, input, select, [role=slider], .kui-segmented, .kui-number-field, .kui-select, .board-swatches, .board-style-row')) check(node.dataset.testid ?? node.className ?? node.tagName, node.getBoundingClientRect())
+        const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT)
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+          if (!text.textContent.trim()) continue
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          for (const r of range.getClientRects()) check(`text "${text.textContent.trim().slice(0, 12)}"`, r)
+        }
+        const body = panel.querySelector('.kui-panel-body')
+        if (body && body.scrollWidth > body.clientWidth + 1) out.push(`body scrolls sideways ${body.scrollWidth} > ${body.clientWidth}`)
+        return out
+      })
+    // Nothing selected, the select tool: a short hint, no shape library, a white panel 248px wide.
+    await until(async () => (await heading()) === 'Select something to change its style.', 40)
+    const look = await board(() => {
+      const panel = document.querySelector('[data-testid="board-style"]')
+      const probe = document.createElement('div')
+      probe.style.background = 'var(--kit-surface)'
+      document.body.append(probe)
+      const surface = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return { width: panel?.getBoundingClientRect().width, background: panel ? getComputedStyle(panel).backgroundColor : null, surface }
+    })
+    step(
+      'with nothing selected the panel shows a short hint and no shape library, on the white surface, 248px wide',
+      (await heading()) === 'Select something to change its style.' && (await kit.locator('[data-testid="board-style"] [data-testid="board-shape-library"]').count()) === 0 && look.background === look.surface && look.width === 248,
+      `${await heading()} ${JSON.stringify(look)}`,
+    )
+    // A selected shape: its count and kind, then Fill, Line, Text, Opacity; the fill swatches on the first screen.
     await select(shape)
-    await until(async () => (await order()) === 'style', 20)
-    const style = await rectOf('board-style-panel')
-    const library = await rectOf('board-shape-library')
+    await until(async () => (await heading()) === '1 shape', 40)
     const fill = await rectOf('board-style-fillColor-white')
-    step('with a shape selected the style sections are above the library', style && library && style.y0 < library.y0 && (await state.getAttribute('data-folded')) === 'true', `style ${fmt(style)} library ${fmt(library)}`)
+    step('a selected shape: "1 shape", then Fill, Line, Text and Opacity', (await heading()) === '1 shape' && JSON.stringify(await sections()) === JSON.stringify(['fill', 'line', 'text', 'opacity']), `${await heading()} ${JSON.stringify(await sections())}`)
     step('and the fill swatches are on the first screen without scrolling', fill && fill.y1 <= 900, fmt(fill))
-    const folded = await rectOf('board-shape-library-row')
-    step('the folded library is one row', folded && folded.y1 - folded.y0 < 56, fmt(folded))
+    step('nothing of the panel passes its content box with a shape selected', (await outside()).length === 0, JSON.stringify(await outside()))
+    // A selected connector: Line (with its route and ends), then Opacity.
     await page.keyboard.press('Escape')
-    await until(async () => (await order()) === 'library', 20)
+    await until(async () => (await selection()).length === 0, 20)
+    // The connector runs from the rectangle's middle (380, 350) toward the note's (640, 380): a click halfway.
+    const onLine = await screen(510, 365)
+    await page.mouse.click(onLine.x, onLine.y)
+    await until(async () => JSON.stringify(await selection()) === JSON.stringify([connector]), 40)
+    await until(async () => (await heading()) === '1 connector', 40)
+    step('a selected connector: "1 connector", then Line and Opacity, its ends in Line', (await heading()) === '1 connector' && JSON.stringify(await sections()) === JSON.stringify(['line', 'opacity']) && (await kit.locator('[data-testid="board-style-line"] [data-testid="board-style-endArrowhead"]').count()) === 1, `${await heading()} ${JSON.stringify(await sections())}`)
+    step('nothing of the panel passes its content box with a connector selected', (await outside()).length === 0, JSON.stringify(await outside()))
+    // A selected sticky note: Fill (its colours) and Text only.
+    await page.keyboard.press('Escape')
+    await until(async () => (await selection()).length === 0, 20)
+    await select(sticky)
+    await until(async () => (await heading()) === '1 sticky note', 40)
+    step('a selected sticky note: "1 sticky note", then Fill and Text', (await heading()) === '1 sticky note' && JSON.stringify(await sections()) === JSON.stringify(['fill', 'text']), `${await heading()} ${JSON.stringify(await sections())}`)
+    step('nothing of the panel passes its content box with a sticky note selected', (await outside()).length === 0, JSON.stringify(await outside()))
+    // A shape and a sticky note: "2 elements".
+    const at = await centre(shape)
+    await page.keyboard.down('Shift')
+    await page.mouse.click(at.x, at.y)
+    await page.keyboard.up('Shift')
+    await until(async () => (await selection()).length === 2, 20)
+    step('a shape and a sticky note: "2 elements"', await until(async () => (await heading()) === '2 elements', 40), `${await heading()}`)
+    // A drawing tool: what it makes next.
+    await page.keyboard.press('Escape')
+    await until(async () => (await selection()).length === 0, 20)
     await page.keyboard.press('p')
-    const drawing = await until(async () => (await order()) === 'style' && (await kit.getByTestId('board-style-panel').getAttribute('data-target')) === 'defaults', 20)
-    step('with a drawing tool in hand the style sections come first too', drawing, `${await order()}`)
+    const pen = await until(async () => (await heading()) === 'New pen strokes use these styles' && (await kit.getByTestId('board-style-panel').getAttribute('data-target')) === 'defaults', 40)
+    step('the pen: "New pen strokes use these styles", then Line and Opacity', pen && JSON.stringify(await sections()) === JSON.stringify(['line', 'opacity']), `${await heading()} ${JSON.stringify(await sections())}`)
+    // The Shape button opens the picker beside the rail; a picked shape is what the tool draws.
+    const button = await rectOf('board-tool-shape')
+    await kit.locator('.kui-tool-rail [data-testid="board-tool-shape"]').click()
+    await until(async () => (await kit.getByTestId('board-shape-picker').count()) === 1 && (await heading()) === 'New shapes use these styles', 40)
+    const railBox = await rectOf('board-tool-rail')
+    const pickerBox = await rectOf('board-shape-picker')
+    step(
+      'the Shape button opens the shape picker beside the rail, level with the button',
+      railBox && pickerBox && button && pickerBox.x0 >= railBox.x1 && pickerBox.x0 <= railBox.x1 + 16 && Math.abs(pickerBox.y0 - button.y0) <= 8 && (await kit.locator('[data-testid="board-shape-picker"] [data-testid="board-library-rectangle"][aria-pressed=true]').count()) === 1,
+      `rail ${fmt(railBox)} button ${fmt(button)} picker ${fmt(pickerBox)}`,
+    )
+    step('the shape tool: "New shapes use these styles", then Fill, Line, Text and Opacity', (await heading()) === 'New shapes use these styles' && JSON.stringify(await sections()) === JSON.stringify(['fill', 'line', 'text', 'opacity']), `${await heading()} ${JSON.stringify(await sections())}`)
+    step('nothing of the panel passes its content box with the shape tool', (await outside()).length === 0, JSON.stringify(await outside()))
+    await kit.locator('[data-testid="board-shape-picker"] [data-testid="board-library-hexagon"]').click()
+    await until(async () => (await kit.getByTestId('board-shape-picker').count()) === 0, 20)
+    const before = await h.shown()
+    await drag(await screen(820, 120), await screen(960, 220))
+    let made = null
+    await until(async () => {
+      made = (await h.shown()).find((id) => !before.includes(id)) ?? null
+      return made != null
+    })
+    const drawn = made ? await storedOne(made) : null
+    step('a shape picked in the picker is the one the tool draws', drawn?.kind === 'shape' && drawn?.shapeType === 'hexagon', JSON.stringify(drawn)?.slice(0, 160))
     await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('v')
     await until(async () => (await tool()) === 'select', 20)
   }],
-  // A library cell dragged onto the canvas makes that shape where it is let go.
+  // A picker cell dragged onto the canvas makes that shape where it is let go.
   ['library-drag', async () => {
     await fresh([])
+    const openPicker = async () => {
+      await kit.locator('.kui-tool-rail [data-testid="board-tool-shape"]').click()
+      return until(async () => (await kit.locator('[data-testid="board-shape-picker"] [data-testid^="board-library-"]').count()) === 44, 40)
+    }
+    await openPicker()
     const cell = await testid('board-library-diamond')
     const to = await screen(520, 380)
     await page.mouse.move(cell.x, cell.y)
@@ -452,8 +556,9 @@ await h.run([
       element?.shapeType === 'diamond' && box && near((box.x0 + box.x1) / 2, 520, 2) && near((box.y0 + box.y1) / 2, 380, 2) && preview === 1,
       `${JSON.stringify(element)?.slice(0, 160)} ${fmt(box)} preview ${preview}`,
     )
-    step('the new shape is selected and the tool is still Select', JSON.stringify(await selection()) === JSON.stringify([made]) && (await tool()) === 'select', `${JSON.stringify(await selection())} ${await tool()}`)
+    step('the new shape is selected, the tool is Select again and the picker closed', JSON.stringify(await selection()) === JSON.stringify([made]) && (await tool()) === 'select' && (await kit.getByTestId('board-shape-picker').count()) === 0, `${JSON.stringify(await selection())} ${await tool()}`)
     // A click on a cell still picks the shape tool.
+    await openPicker()
     await kit.getByTestId('board-library-cylinder').click()
     step('a click on a cell still makes it the shape tool', await until(async () => (await tool()) === 'shape', 20), `${await tool()}`)
     await kit.getByTestId('board-canvas').focus()
@@ -474,7 +579,7 @@ await h.run([
     step('the hint goes once the page holds an element', gone, `${(await h.shown()).length} ${await hint.count()}`)
     await page.keyboard.press('Escape')
   }],
-  // ? and the header's button show the shortcuts; the keys come back to the canvas.
+  // ? and the More menu's Keyboard shortcuts show the shortcuts; the keys come back to the canvas.
   ['shortcuts', async () => {
     await fresh([RECT])
     await page.keyboard.press('?')
@@ -486,8 +591,9 @@ await h.run([
     await page.keyboard.press('n')
     step('closed, the keys go to the canvas again', await until(async () => (await tool()) === 'note', 20), `${await tool()}`)
     await page.keyboard.press('Escape')
+    await kit.getByTestId('board-more').click()
     await kit.getByTestId('board-shortcuts-open').click()
-    step("the header's button shows them too", await until(async () => (await kit.getByTestId('board-shortcuts').count()) === 1, 20))
+    step("the More menu's Keyboard shortcuts shows them too", await until(async () => (await kit.getByTestId('board-shortcuts').count()) === 1, 20))
     await page.keyboard.press('Escape')
     await until(async () => (await kit.getByTestId('board-shortcuts').count()) === 0, 20)
   }],
@@ -1161,7 +1267,7 @@ await h.run([
       const app = zh.frameLocator('#kit')
       await app.getByTestId('board-canvas').waitFor()
       await app.getByTestId('ribbon-tab-Insert').click()
-      await app.getByTestId('board-from-text').click()
+      await app.getByTestId('board-control-diagram.fromText').click()
       await app.getByTestId('board-ttd-format-mermaid').click()
       const frame = await (await zh.$('#kit')).contentFrame()
       await frame.waitForFunction(() => document.querySelector('[data-testid="board-ttd-source"]')?.value?.startsWith('flowchart'))
@@ -1266,12 +1372,12 @@ await h.run([
       await zh.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
       const app = zh.frameLocator('#kit')
       await app.getByTestId('board-canvas').waitFor()
-      const tabs = await Promise.all(['Edit', 'Insert', 'Arrange', 'View'].map((tab) => app.getByTestId(`ribbon-tab-${tab}`).textContent()))
-      step('the menus read in Chinese', JSON.stringify(tabs) === JSON.stringify(['编辑', '插入', '排列', '视图']), JSON.stringify(tabs))
+      const tabs = await Promise.all(['Edit', 'Insert', 'Arrange', 'Page', 'View'].map((tab) => app.getByTestId(`ribbon-tab-${tab}`).textContent()))
+      step('the menus read in Chinese', JSON.stringify(tabs) === JSON.stringify(['编辑', '插入', '排列', '页面', '视图']), JSON.stringify(tabs))
       const rows = []
-      for (const tab of ['Edit', 'Insert', 'Arrange', 'View']) {
+      for (const tab of ['Edit', 'Insert', 'Arrange', 'Page', 'View']) {
         await app.getByTestId(`ribbon-tab-${tab}`).click()
-        const items = app.locator('[data-testid^="board-cmd-"], [data-testid^="board-insert-"], [data-testid="board-from-text"]')
+        const items = app.locator('[data-testid^="board-cmd-"], [data-testid^="board-control-"]')
         await items.first().waitFor()
         for (const text of await items.allTextContents()) rows.push(text.trim())
       }
@@ -1281,9 +1387,11 @@ await h.run([
       await zh.close()
     }
   }],
-  // Insert › Frame, Connector, Card and Picture do what the rail's tools do (before,
-  // Card and Picture failed with "give exactly one of file and url" and Frame and Connector asked for
-  // their parameters as JSON); View › Rename page and the other page commands start on the page shown.
+  // Insert lists the rail's tools in the rail's order, then From text… and From template…; each
+  // tool row picks the rail's tool (before, Card and Picture failed with "give exactly one of file
+  // and url" and Frame and Connector asked for their parameters as JSON); Card places a card for a
+  // picked file; From template… opens the gallery; Page › Rename page and the other page commands
+  // start on the page shown.
   ['menu-rows', async () => {
     await fresh([])
     const toastText = () => board(() => [...document.querySelectorAll('.kui-toast, [role="alert"], [role="status"]')].map((node) => node.textContent ?? '').join(' | '))
@@ -1291,17 +1399,16 @@ await h.run([
       await kit.getByTestId(`ribbon-tab-${tab}`).click()
       await kit.getByTestId(testId).click()
     }
-    const engineRows = async () => {
-      await kit.getByTestId('ribbon-tab-Insert').click()
-      return kit.locator('[data-testid="board-cmd-frame.add"], [data-testid="board-cmd-connector.add"]').count()
+    await kit.getByTestId('ribbon-tab-Insert').click()
+    const listed = await kit.locator('[data-testid^="board-cmd-"], [data-testid^="board-control-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')))
+    const insertRows = ['tool.shape', 'tool.note', 'tool.mindmap', 'tool.text', 'tool.connector', 'tool.pen', 'tool.highlight', 'tool.frame', 'cmd-image.insert', 'cmd-card.add', 'tool.link', 'diagram.fromText', 'template.open'].map((id) => (id.startsWith('cmd-') ? `board-${id}` : `board-control-${id}`))
+    step("Insert lists the rail's tools in the rail's order, then From text… and From template…", JSON.stringify(listed) === JSON.stringify(insertRows), JSON.stringify(listed))
+    step('Insert has no row asking for Frame\'s or Connector\'s parameters', !listed.includes('board-cmd-frame.add') && !listed.includes('board-cmd-connector.add'))
+    for (const [id, picked] of [['tool.shape', 'shape'], ['tool.note', 'note'], ['tool.mindmap', 'mindmap'], ['tool.text', 'text'], ['tool.connector', 'connector'], ['tool.pen', 'pen'], ['tool.highlight', 'highlight'], ['tool.frame', 'frame']]) {
+      await row('Insert', `board-control-${id}`)
+      step(`Insert › ${id.slice('tool.'.length)} picks the ${picked} tool, no dialog`, (await until(async () => (await tool()) === picked, 20)) && (await kit.locator('.kui-dialog').count()) === 0, `${await tool()}`)
+      await page.keyboard.press('Escape')
     }
-    step('Insert lists Frame and Connector once, as the tools (no row asking for their parameters)', (await engineRows()) === 0 && (await kit.locator('[data-testid^="board-insert-"]').count()) === 2)
-    await row('Insert', 'board-insert-connector')
-    step('Insert › Connector picks the connector tool, no dialog', (await until(async () => (await tool()) === 'connector', 20)) && (await kit.locator('.kui-dialog').count()) === 0, `${await tool()}`)
-    await page.keyboard.press('Escape')
-    await row('Insert', 'board-insert-frame')
-    step('Insert › Frame picks the frame tool, no dialog', (await until(async () => (await tool()) === 'frame', 20)) && (await kit.locator('.kui-dialog').count()) === 0, `${await tool()}`)
-    await page.keyboard.press('Escape')
     await page.evaluate(() => window.devHost.files.set('Notes/Plan.md', { bytes: new TextEncoder().encode('# Plan').buffer, version: 1 }))
     const before = await h.shown()
     await row('Insert', 'board-cmd-card.add')
@@ -1311,13 +1418,224 @@ await h.run([
     step('Insert › Card places a card for a picked file, as the rail\'s card tool does', card?.kind === 'card' && card.card?.target?.path === 'Notes/Plan.md' && !/failed/i.test(await toastText()), `${JSON.stringify(card?.card)} ${await toastText()}`)
     await page.evaluate(() => window.devHost.files.delete('Notes/Plan.md'))
     await page.keyboard.press('Escape')
-    await row('View', 'board-cmd-page.rename')
+    await row('Insert', 'board-control-template.open')
+    step('Insert › From template… opens the template gallery', await until(async () => (await kit.getByTestId('board-templates').count()) === 1, 20))
+    await page.keyboard.press('Escape')
+    await until(async () => (await kit.getByTestId('board-templates').count()) === 0, 20)
+    await row('Page', 'board-cmd-page.rename')
     const dialog = kit.locator('.kui-dialog')
     await until(async () => (await dialog.count()) === 1, 20)
     const fields = await dialog.locator('input').evaluateAll((inputs) => inputs.map((input) => input.value))
     const shown = await h.personPage()
-    step('View › Rename page starts on the page shown', fields.includes(shown), `${JSON.stringify(fields)} vs ${shown}`)
+    step('Page › Rename page starts on the page shown', fields.includes(shown), `${JSON.stringify(fields)} vs ${shown}`)
     await page.keyboard.press('Escape')
+    await kit.getByTestId('ribbon-tab-Edit').click()
+  }],
+  // The top bar's right end is the frame's own (save state, Ask Agent, ⋯): the board puts no buttons
+  // there; Templates are in Insert › From template… and the keyboard shortcuts in ⋯.
+  ['top-bar', async () => {
+    const end = kit.locator('[data-testid="board-top-bar"] .kui-ribbon-end')
+    const buttons = await end.locator('button').evaluateAll((nodes) => nodes.map((node) => ({ id: node.getAttribute('data-testid'), ui: node.getAttribute('data-kit-ui-id') })))
+    const own = buttons.filter((button) => (button.ui ?? '').startsWith('control:') || /^board-(templates|shortcuts)-open$/.test(button.id ?? ''))
+    step('the top bar holds no button of the board\'s own (no Templates, no Keyboard shortcuts)', buttons.length > 0 && own.length === 0, JSON.stringify(buttons))
+    step('and ends with the frame\'s More button', buttons.at(-1)?.id === 'board-more', JSON.stringify(buttons.at(-1)))
+    step('the Templates control is gone everywhere', (await kit.locator('[data-kit-ui-id="control:templates"], [data-testid="board-templates-open"]').count()) === 0)
+  }],
+  // Edit: Undo, Redo | Cut, Copy, Paste | Duplicate, Delete | Select all; each row works.
+  ['edit-rows', async () => {
+    const ids = await fresh([RECT, { ...RECT, position: { x: 600, y: 300 } }])
+    const row = async (testId) => {
+      await kit.getByTestId('ribbon-tab-Edit').click()
+      await kit.getByTestId(testId).click()
+    }
+    await kit.getByTestId('ribbon-tab-Edit').click()
+    const listed = await kit.locator('[data-testid^="board-cmd-"], [data-testid^="board-control-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')))
+    const expected = ['cmd-edit.undo', 'cmd-edit.redo', 'control-edit.cut', 'control-edit.copy', 'control-edit.paste', 'cmd-element.duplicate', 'cmd-element.delete', 'control-edit.selectAll'].map((id) => `board-${id}`)
+    step('Edit lists Cut, Copy, Paste, Duplicate, Delete and Select all in that order', JSON.stringify(listed.filter((id) => !/edit\.(undo|redo)$/.test(id))) === JSON.stringify(expected.slice(2)), JSON.stringify(listed))
+    await row('board-control-edit.selectAll')
+    const all = await until(async () => JSON.stringify([...(await selection())].sort()) === JSON.stringify([...ids].sort()), 20)
+    step('Edit › Select all selects everything on the page', all, JSON.stringify(await selection()))
+    await row('board-control-edit.copy')
+    await page.waitForTimeout(200)
+    await row('board-control-edit.paste')
+    let pasted = []
+    const madeCopies = await until(async () => (pasted = (await h.shown()).filter((id) => !ids.includes(id))).length === 2, 40)
+    step('Edit › Copy, then Paste, places a copy of both, selected', madeCopies && JSON.stringify([...(await selection())].sort()) === JSON.stringify([...pasted].sort()), `${JSON.stringify(pasted)} selected ${JSON.stringify(await selection())}`)
+    await row('board-control-edit.cut')
+    const cut = await until(async () => (await h.shown()).length === 2, 40)
+    const afterCut = await h.shown()
+    step('Edit › Cut takes the selection away', cut && pasted.every((id) => !afterCut.includes(id)), JSON.stringify(afterCut))
+    await row('board-control-edit.paste')
+    const back = await until(async () => (await h.shown()).length === 4, 40)
+    step('and Paste puts what was cut back', back, `${(await h.shown()).length} shown`)
+    const copies = await selection()
+    await row('board-cmd-element.delete')
+    const deleted = await until(async () => (await h.shown()).length === 2, 40)
+    const left = await h.shown()
+    step('Edit › Delete deletes the selection', deleted && copies.length === 2 && copies.every((id) => !left.includes(id)) && ids.every((id) => left.includes(id)), `${JSON.stringify(copies)} selected; ${JSON.stringify(left)} shown`)
+    await kit.getByTestId('board-canvas').focus()
+    const first = await screen(380, 350)
+    await page.mouse.click(first.x, first.y)
+    await until(async () => JSON.stringify(await selection()) === JSON.stringify([ids[0]]), 20)
+    await row('board-cmd-element.duplicate')
+    const duplicated = await until(async () => (await h.shown()).length === 3, 40)
+    step('Edit › Duplicate copies the selected shape', duplicated, `${(await h.shown()).length} shown`)
+    // Classic draws Undo and Redo once, as the ribbon's history group (the Edit menu has them in Menus).
+    await kit.getByTestId('board-undo').click()
+    step('Undo takes the copy away', await until(async () => (await h.shown()).length === 2, 40), `${(await h.shown()).length} shown`)
+    await kit.getByTestId('board-redo').click()
+    step('Redo puts it back', await until(async () => (await h.shown()).length === 3, 40), `${(await h.shown()).length} shown`)
+    await kit.getByTestId('board-canvas').focus()
+    await page.keyboard.press('Escape')
+  }],
+  // Arrange › Order is a submenu of four rows, each one element.reorder on the selection.
+  ['order-rows', async () => {
+    const [a, b, c] = await fresh([RECT, { ...RECT, position: { x: 340, y: 320 } }, { ...RECT, position: { x: 380, y: 340 } }])
+    const order = async () => (await h.stored(await h.shown())).map((element) => element.ref)
+    const row = async (name) => {
+      await kit.getByTestId('ribbon-tab-Arrange').click()
+      await kit.getByTestId(`board-control-arrange.${name}`).click()
+    }
+    await kit.getByTestId('ribbon-tab-Arrange').click()
+    const listed = await kit.locator('[data-testid^="board-control-arrange."]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')))
+    step('Arrange › Order holds Bring to front, Bring forward, Send backward and Send to back', JSON.stringify(listed) === JSON.stringify(['bringToFront', 'bringForward', 'sendBackward', 'sendToBack'].map((name) => `board-control-arrange.${name}`)), JSON.stringify(listed))
+    await kit.getByTestId('board-canvas').focus()
+    const at = await screen(310, 310)
+    await page.mouse.click(at.x, at.y)
+    await until(async () => JSON.stringify(await selection()) === JSON.stringify([a]), 20)
+    const start = JSON.stringify(await order())
+    await row('bringToFront')
+    const front = await until(async () => JSON.stringify(await order()) === JSON.stringify([b, c, a]), 40)
+    step('Bring to front puts the selected shape on top', start === JSON.stringify([a, b, c]) && front, `${start} -> ${JSON.stringify(await order())}`)
+    await row('sendBackward')
+    const backward = await until(async () => JSON.stringify(await order()) === JSON.stringify([b, a, c]), 40)
+    step('Send backward moves it one step down', backward, JSON.stringify(await order()))
+    await row('bringForward')
+    const forward = await until(async () => JSON.stringify(await order()) === JSON.stringify([b, c, a]), 40)
+    step('Bring forward moves it one step up', forward, JSON.stringify(await order()))
+    await row('sendToBack')
+    const back = await until(async () => JSON.stringify(await order()) === JSON.stringify([a, b, c]), 40)
+    step('Send to back puts it under the others', back, JSON.stringify(await order()))
+    // Group, Ungroup and Lock run on the selection, without the parameters dialog.
+    const arrange = async (id) => {
+      await kit.getByTestId('ribbon-tab-Arrange').click()
+      await kit.getByTestId(`board-cmd-${id}`).click()
+    }
+    await kit.getByTestId('board-canvas').focus()
+    await page.keyboard.press(`${mod}+a`)
+    await until(async () => (await selection()).length === 3, 20)
+    await arrange('arrange.group')
+    let group = null
+    const grouped = await until(async () => {
+      const now = await selection()
+      group = now.length === 1 && ![a, b, c].includes(now[0]) ? now[0] : null
+      return group != null && (await storedOne(group))?.kind === 'group'
+    }, 40)
+    step('Arrange › Group groups the selection, no dialog', grouped && (await kit.locator('.kui-dialog').count()) === 0, JSON.stringify(await selection()))
+    await arrange('arrange.ungroup')
+    const ungrouped = await until(async () => JSON.stringify([...(await selection())].sort()) === JSON.stringify([a, b, c].sort()) && !(await h.shown()).includes(group), 40)
+    step('Arrange › Ungroup takes it apart, its members selected', ungrouped && (await kit.locator('.kui-dialog').count()) === 0, JSON.stringify(await selection()))
+    // The clipboard payload does not carry `locked`: the canvas menu on a member says which it offers.
+    const offers = async (row) => {
+      await page.keyboard.press('Escape').catch(() => undefined)
+      const at = await screen(310, 310)
+      await page.mouse.click(at.x, at.y, { button: 'right' })
+      const shown = await until(async () => (await kit.getByTestId('board-canvas-menu').count()) === 1, 20)
+      const has = shown && (await kit.getByTestId(`board-canvas-menu-${row}`).count()) === 1
+      await page.keyboard.press('Escape')
+      return has
+    }
+    await arrange('element.lock')
+    const locked = await until(() => offers('unlock'), 20)
+    step('Arrange › Lock locks the selection, no dialog', locked && (await kit.locator('.kui-dialog').count()) === 0)
+    await kit.getByTestId('board-canvas').focus()
+    await page.keyboard.press(`${mod}+a`)
+    await until(async () => (await selection()).length === 3, 20)
+    await arrange('element.lock')
+    step('and again unlocks it', await until(() => offers('lock'), 20))
+    await kit.getByTestId('board-canvas').focus()
+    await page.keyboard.press('Escape')
+  }],
+  // Page: Add page, Rename page, Duplicate page, Delete page, Move page (the rows View held before).
+  ['page-rows', async () => {
+    await fresh([RECT])
+    const pages = async () => ((await h.inspect()).pages ?? []).map((item) => (typeof item === 'string' ? item : item.id))
+    const row = async (id) => {
+      await kit.getByTestId('ribbon-tab-Page').click()
+      await kit.getByTestId(`board-cmd-${id}`).click()
+    }
+    await kit.getByTestId('ribbon-tab-Page').click()
+    const listed = await kit.locator('[data-testid^="board-cmd-"], [data-testid^="board-control-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')))
+    step('Page lists Add, Rename, Duplicate, Delete and Move page', JSON.stringify(listed) === JSON.stringify(['add', 'rename', 'duplicate', 'delete', 'move'].map((name) => `board-cmd-page.${name}`)), JSON.stringify(listed))
+    await kit.getByTestId('ribbon-tab-View').click()
+    step('View holds no page row any more', (await kit.locator('[data-testid^="board-cmd-page."]').count()) === 0)
+    const start = await pages()
+    const home = await h.personPage()
+    await row('page.add')
+    const added = await until(async () => (await pages()).length === start.length + 1 && (await h.personPage()) !== home, 40)
+    const made = await h.personPage()
+    step('Page › Add page makes a page and shows it', added, `${JSON.stringify(start)} -> ${JSON.stringify(await pages())}, shown ${made}`)
+    await row('page.duplicate')
+    const duplicated = await until(async () => (await pages()).length === start.length + 2 && (await h.personPage()) !== made, 40)
+    const copy = await h.personPage()
+    step('Page › Duplicate page copies the page shown and shows the copy, no dialog', duplicated && (await kit.locator('.kui-dialog').count()) === 0, `${JSON.stringify(await pages())}, shown ${copy}`)
+    await row('page.delete')
+    const deleted = await until(async () => (await pages()).length === start.length + 1 && !(await pages()).includes(copy), 40)
+    step('Page › Delete page deletes the page shown, no dialog', deleted && (await kit.locator('.kui-dialog').count()) === 0, JSON.stringify(await pages()))
+    await row('page.move')
+    const dialog = kit.locator('.kui-dialog')
+    const asked = await until(async () => (await dialog.count()) === 1, 20)
+    const fields = asked ? await dialog.locator('input').evaluateAll((inputs) => inputs.map((input) => input.value)) : []
+    step('Page › Move page asks where, on the page shown', asked && fields.includes(await h.personPage()), JSON.stringify(fields))
+    await page.keyboard.press('Escape')
+    // Back to the page the scenario started on; the page it added goes.
+    const extra = (await pages()).filter((id) => !start.includes(id))
+    if (extra.length) await ai(extra.map((id) => ({ command: 'page.delete', params: { page: id } })))
+    await until(async () => (await pages()).length === start.length, 40)
+    await kit.getByTestId(`board-page-tab-${home}`).click()
+    await until(async () => (await h.personPage()) === home, 40)
+    await kit.getByTestId('ribbon-tab-Edit').click()
+  }],
+  // View: Zoom in, Zoom out, Zoom to fit, Actual size (the frame's zoom commands), Minimap and
+  // Style panel (shown or hidden).
+  ['view-rows', async () => {
+    await fresh([{ ...RECT, position: { x: 2400, y: 1600 } }])
+    const zoom = () => board(() => window.kitBoard.viewport().zoom)
+    const row = async (name) => {
+      await kit.getByTestId('ribbon-tab-View').click()
+      await kit.getByTestId(`board-control-view.${name}`).click()
+    }
+    await kit.getByTestId('ribbon-tab-View').click()
+    const listed = await kit.locator('[data-testid^="board-cmd-"], [data-testid^="board-control-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')))
+    step('View lists Zoom in, Zoom out, Zoom to fit, Actual size, Minimap and Style panel', JSON.stringify(listed) === JSON.stringify(['zoomIn', 'zoomOut', 'zoomToFit', 'zoomToActual', 'minimap', 'stylePanel'].map((name) => `board-control-view.${name}`)), JSON.stringify(listed))
+    const z0 = await zoom()
+    await row('zoomIn')
+    const zoomedIn = await until(async () => (await zoom()) > z0 * 1.1, 20)
+    step('View › Zoom in zooms in', zoomedIn, `${z0} -> ${await zoom()}`)
+    const z1 = await zoom()
+    await row('zoomOut')
+    await row('zoomOut')
+    const zoomedOut = await until(async () => (await zoom()) < z1 / 1.3, 20)
+    step('View › Zoom out zooms out', zoomedOut, `${z1} -> ${await zoom()}`)
+    await row('zoomToActual')
+    step('View › Actual size is 100%', await until(async () => near(await zoom(), 1, 0.001), 20), `${await zoom()}`)
+    await row('zoomToFit')
+    const fitted = await until(async () => {
+      const v = await board(() => window.kitBoard.viewport())
+      return v.x <= 2400 && v.y <= 1600 && v.x + v.width / v.zoom >= 2560 && v.y + v.height / v.zoom >= 1700
+    }, 20)
+    step('View › Zoom to fit shows the whole board', fitted, JSON.stringify(await board(() => window.kitBoard.viewport())))
+    step('the minimap is shown', (await kit.getByTestId('board-minimap').count()) === 1)
+    await row('minimap')
+    step('View › Minimap hides it', await until(async () => (await kit.getByTestId('board-minimap').count()) === 0, 20))
+    await row('minimap')
+    step('and shows it again', await until(async () => (await kit.getByTestId('board-minimap').count()) === 1, 20))
+    step('the style panel is shown', (await kit.getByTestId('board-style').count()) === 1)
+    await row('stylePanel')
+    step('View › Style panel hides it', await until(async () => (await kit.getByTestId('board-style').count()) === 0, 20))
+    await row('stylePanel')
+    step('and shows it again', await until(async () => (await kit.getByTestId('board-style').count()) === 1, 20))
+    await board(() => window.kitBoard.setViewport({ x: 0, y: 0, zoom: 1 }))
     await kit.getByTestId('ribbon-tab-Edit').click()
   }],
 ])

@@ -159,10 +159,10 @@ What `board_inspect` reports for a new document made at that size (generated fro
     "x": 0,
     "y": 0
   },
+  "assets": [],
   "canRedo": false,
   "canUndo": false,
   "elements": 0,
-  "missingBlobs": [],
   "page": "01a1a5c9-71b4-77ea-9045-89f42e550af6",
   "pages": [
     {

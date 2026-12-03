@@ -1,7 +1,7 @@
 /**
  * The board's clipboard (design note 4.3): copy, cut and paste on the engine's `edit.copy`
- * and `edit.paste`, and pictures pasted or dropped on the canvas (`image.insert` with `data` and
- * `mime`, the picture tool's path).
+ * and `edit.paste`, and pictures pasted or dropped on the canvas (kept in the host's asset store,
+ * then `image.insert` with their reference, the picture tool's path; `board/pictures.ts`).
  *
  * The payload is the engine's (`application/x-kition-board+json`); the editor never builds one. A
  * copy keeps it here and also writes it to the system clipboard as text prefixed `kition-board:`
@@ -11,6 +11,7 @@
  * starts again.
  */
 import type { Point } from './geometry'
+import type { PictureValue } from './pictures'
 
 export const PAYLOAD_TYPE = 'application/x-kition-board+json'
 /** What a board payload on the system clipboard starts with. */
@@ -24,7 +25,7 @@ export const MAX_PICTURE_SIDE = 800
 /** How long the editor waits for the system clipboard (or a picture's decoding) before going on without it. */
 const WAIT_MS = 500
 
-/** The picture types the engine stores, by file extension (`PICTURE_EXTENSIONS` in tools.ts). */
+/** The picture types the board shows, by file extension (`PICTURE_EXTENSIONS` in tools.ts). */
 export const PICTURE_MIME: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' }
 const PICTURE_TYPES = new Set(Object.values(PICTURE_MIME))
 
@@ -90,7 +91,7 @@ export function holding(): boolean {
 /** What a paste event, a drop or the system clipboard carries, read while the event lasts (its data empties afterwards). */
 export type Carried = { files: File[]; text: string | null; stale: boolean }
 
-/** The picture type of `file` (its own type, else its extension's), or null when it is no picture the engine stores. */
+/** The picture type of `file` (its own type, else its extension's), or null when it is no picture the board shows. */
 export function pictureMime(file: { type: string; name: string }): string | null {
   if (PICTURE_TYPES.has(file.type)) return file.type
   const extension = file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()
@@ -143,12 +144,6 @@ export function pastePlace(at: Point): Point {
   return { x: at.x + count * PASTE_STEP, y: at.y + count * PASTE_STEP }
 }
 
-export function base64(bytes: Uint8Array): string {
-  let out = ''
-  for (let at = 0; at < bytes.length; at += 0x8000) out += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  return btoa(out)
-}
-
 /** A picture's size in pixels, as the browser decodes it; null when it cannot. */
 async function naturalSize(bytes: Uint8Array, mime: string): Promise<{ w: number; h: number } | null> {
   const url = URL.createObjectURL(new Blob([bytes.slice().buffer as ArrayBuffer], { type: mime }))
@@ -162,16 +157,21 @@ async function naturalSize(bytes: Uint8Array, mime: string): Promise<{ w: number
   }
 }
 
+/** Keeps a picture in the host's asset store and answers its `image` value (`keepPicture` in pictures.ts, wired in App.tsx). */
+export type KeepPicture = (picture: { bytes: Uint8Array; mime: string; name?: string; pixels: { w: number; h: number } | null }) => Promise<PictureValue>
+
 /**
- * `image.insert`'s parameters for a picture's bytes (the picture tool, a paste and a drop): centred
- * on `centre` at its natural size, at most 800 units on its longer side (320 × 240 when the browser
- * cannot read its size). The engine checks the bytes, their type and its size limit.
+ * `image.insert`'s parameters for a picture's bytes (the picture tool, a paste and a drop): the
+ * bytes go to the host's asset store (`keep`, which refuses where the host keeps none) and the
+ * board gets their reference, centred on `centre` at the picture's natural size, at most 800 units
+ * on its longer side (320 × 240 when the browser cannot read its size).
  */
-export async function pictureParams(bytes: Uint8Array, mime: string, alt: string, centre: Point | null): Promise<Record<string, unknown>> {
+export async function pictureParams(keep: KeepPicture, bytes: Uint8Array, mime: string, name: string, alt: string, centre: Point | null): Promise<Record<string, unknown>> {
   const natural = await naturalSize(bytes, mime)
+  const image = await keep({ bytes, mime, name, pixels: natural })
   const scale = natural ? Math.min(1, MAX_PICTURE_SIDE / Math.max(natural.w, natural.h)) : 1
   const size = natural ? [natural.w * scale, natural.h * scale] : [320, 240]
-  const params: Record<string, unknown> = { data: base64(bytes), mime, size }
+  const params: Record<string, unknown> = { image, size }
   if (alt) params.alt = alt
   if (centre) params.position = [centre.x - size[0] / 2, centre.y - size[1] / 2]
   return params

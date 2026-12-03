@@ -14,7 +14,6 @@
 
 use kition_board_kdm::BoardModel;
 use kition_kit::kdm::{ObjectId, Tx};
-use kition_kit::session::BlobSink;
 use serde_json::Value;
 
 pub mod acts;
@@ -41,8 +40,6 @@ pub use params::Result;
 
 /// What a command may use besides the view and the transaction.
 pub struct Ctx<'a> {
-    /// Where `image.insert` puts picture bytes (the document's blob store).
-    pub blobs: &'a mut dyn BlobSink,
     /// The board's KDM document id (a board card must not show its own board).
     pub doc_id: &'a str,
     /// The page the editor shows: where commands without `page` work.

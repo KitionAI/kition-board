@@ -1,0 +1,44 @@
+format: 1
+id: board.platform.display-modes/menus
+feature: board.platform.display-modes
+intent: >-
+  The menus and the top bar: the top bar's right end is the frame's own (no Templates or Keyboard
+  shortcuts button of the board's); Edit's Cut, Copy, Paste, Duplicate, Delete and Select all run on
+  the selection; Arrange › Order is a submenu of Bring to front, Bring forward, Send backward and
+  Send to back, each one element.reorder, and Group, Ungroup and Lock run without a dialog; the Page
+  menu holds Add, Rename, Duplicate, Delete and Move page; View's Zoom in, Zoom out, Zoom to fit and
+  Actual size zoom, and Minimap and Style panel hide and show what they name.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "web/tests/hand/diagram.mjs"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: top-bar
+      browsers: [chromium, webkit]
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: edit-rows
+      browsers: [chromium, webkit]
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: order-rows
+      browsers: [chromium, webkit]
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: page-rows
+      browsers: [chromium, webkit]
+  - flow:
+      spec: web/tests/hand/diagram.mjs
+      scenario: view-rows
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-12-03"
+timeout_s: 600
+requires: [chromium, webkit]
+tags: [browser]

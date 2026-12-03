@@ -1,19 +1,21 @@
 //! `kition-board-kit`: the Board kit's engine (`kit.board`) on the Kition SDK, engine contract 2.
 //!
 //! A board is a KDM replica (`kition-board-kdm`); a `.kboard` file is a ZIP holding the
-//! document's content (the replica's content snapshot: its state, no history) and its blobs. The
-//! history stays with the host (`snapshot`), never in the file. Commands are transactions of the replica (`kition_kit::session::KitSession`);
+//! document's content (the replica's content snapshot: its state, no history). A picture is a
+//! reference to an asset the host keeps (`kition-asset:<sha256>`); its bytes are never in the file
+//! or in the changes. The editor hands the engine the bytes of the pictures it draws
+//! ([`BoardDocument::add_picture`]), for what the engine draws itself. The history stays with the host (`snapshot`), never in the file. Commands are transactions of the replica (`kition_kit::session::KitSession`);
 //! the same document runs in the page as WebAssembly under the kit's editor (`web/`) and headless as
 //! `kition-board`.
 
 use std::sync::{Arc, Mutex};
 
-use kition_board_kdm::blobs::SharedBlobs;
 use kition_board_kdm::file::{self, FileBase};
-use kition_board_kdm::{BoardModel, DanglingEnd, PageView, referenced_blobs};
+use kition_board_kdm::pictures::PictureCache;
+use kition_board_kdm::{BoardModel, DanglingEnd, PageView};
 use kition_board_scene::{Raster, Revisions};
 use kition_kit::kdm::{ActorId, ObjectId, Origin, UndoScope, Version};
-use kition_kit::session::{BlobSource, Damage, KitSession, KitSessionDocument, history_scope};
+use kition_kit::session::{Damage, KitSession, KitSessionDocument, history_scope};
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 
@@ -23,7 +25,6 @@ mod files;
 mod render;
 mod scene;
 
-pub use collab::BlobLog;
 pub use context::EDITOR_STATE;
 pub use scene::add_font;
 
@@ -32,7 +33,7 @@ pub const EXTENSION: &str = "kboard";
 
 /// Commands whose file parameters the engine reads through lent files (`kition-board`'s
 /// SANDBOXED list), until typed `file` parameters land in `kition-headless`.
-pub const SANDBOXED: &[&str] = &["card.add", "card.setTarget", "image.insert"];
+pub const SANDBOXED: &[&str] = &["card.add", "card.setTarget"];
 
 /// The formats a board exports to (`kit.json` `exports`, KHP A41), as `file.export` writes them.
 pub const EXPORTS: &[&str] = &["png", "svg", "pdf"];
@@ -45,9 +46,9 @@ fn local_person() -> Origin {
 /// One open board.
 pub struct BoardDocument {
     session: KitSession<BoardModel>,
-    /// The session's blob store (a clone shares it), enumerable for saves and the blob exchange.
-    blobs: SharedBlobs,
-    blob_log: BlobLog,
+    /// The picture bytes the editor handed the engine (a clone is the session's blob store), for
+    /// what the engine draws: never saved, never exchanged.
+    blobs: PictureCache,
     /// What the file holds: a save of its version writes the same bytes.
     base: Option<FileBase>,
     /// The connector ends the file had dangling, which opening detached (`board_check` reports
@@ -75,7 +76,7 @@ pub struct BoardDocument {
     saved: u64,
     /// The appearance revisions `elementSvg` handed out.
     revisions: Mutex<Revisions>,
-    /// The raster of the shown page, kept until the board, the page, the fonts or the blobs change.
+    /// The raster of the shown page, kept until the board, the page, the fonts or the picture bytes change.
     raster: Mutex<Option<(RasterKey, Arc<Raster>)>>,
     /// The editor's minimap in the host's dark scheme (`renderScheme`), kept like the raster; a
     /// view concern only: it is never saved, and every other picture is drawn light.
@@ -123,11 +124,10 @@ impl BoardDocument {
         SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect())
     }
 
-    fn new(session: KitSession<BoardModel>, blobs: SharedBlobs, base: Option<FileBase>) -> Self {
+    fn new(session: KitSession<BoardModel>, blobs: PictureCache, base: Option<FileBase>) -> Self {
         Self {
             session,
             blobs,
-            blob_log: BlobLog::default(),
             base,
             detached: Vec::new(),
             saving: Mutex::new(None),
@@ -144,13 +144,11 @@ impl BoardDocument {
         }
     }
 
-    /// A document over `replica` with `blobs` as its store.
-    fn attach(replica: kition_kit::kdm::Replica, blobs: SharedBlobs, base: Option<FileBase>) -> Result<Self, String> {
+    /// A document over `replica`, holding no picture bytes yet.
+    fn attach(replica: kition_kit::kdm::Replica, base: Option<FileBase>) -> Result<Self, String> {
+        let blobs = PictureCache::default();
         let session = KitSession::from_replica(replica, Box::new(blobs.clone()))?;
-        let mut document = Self::new(session, blobs, base);
-        // The blobs a document starts with arrived with the state it opened.
-        document.blob_log.record(document.session.version(), document.blobs.hashes());
-        Ok(document)
+        Ok(Self::new(session, blobs, base))
     }
 
     /// The view.
@@ -222,18 +220,9 @@ impl BoardDocument {
         self.settle();
     }
 
-    /// Logs the blobs the store gained since it held `before` hashes, at the replica's version now.
-    fn log_new_blobs(&mut self, before: usize) {
-        if self.blobs.len() != before {
-            let known = self.blob_log.known();
-            let added: Vec<String> = self.blobs.hashes().into_iter().filter(|hash| !known.contains(hash)).collect();
-            self.blob_log.record(self.session.version(), added);
-        }
-    }
-
     /// `file.inspect` → the structure of the whole board: its title, its pages in order (id, name,
-    /// element count and document area), the element count and the pictures whose bytes are
-    /// missing. The page the editor shows is not part of the file, and not answered.
+    /// element count and document area), the element count and the asset references its pictures
+    /// name. The page the editor shows is not part of the file, and not answered.
     pub(crate) fn file_inspect(&self, _params: &Value) -> Result<Value, String> {
         let model = self.session.model();
         Ok(json!({
@@ -244,7 +233,7 @@ impl BoardDocument {
                 .map(|page| json!({ "id": page.id.as_str(), "name": page.name, "elements": page.elements.len(), "area": kition_board_scene::area(model, Some(page)).to_json() }))
                 .collect::<Vec<_>>(),
             "elements": model.element_count(),
-            "missingBlobs": self.missing_blobs(),
+            "assets": self.assets(),
         }))
     }
 
@@ -270,13 +259,26 @@ impl BoardDocument {
         }))
     }
 
-    /// Hashes the view references that the store lacks (pictures whose bytes have not arrived).
-    pub fn missing_blobs(&self) -> Vec<String> {
-        self.session.model().image_hashes().into_iter().filter(|hash| !self.blobs.contains(hash)).collect()
+    /// The asset references (`kition-asset:<sha256>`) the board's pictures name, sorted.
+    pub fn assets(&self) -> Vec<String> {
+        self.session.model().image_hashes().iter().map(|hash| kition_board_kdm::asset::asset_ref(hash)).collect()
     }
 
-    fn file_blobs(&self) -> std::collections::BTreeMap<String, Vec<u8>> {
-        referenced_blobs(self.session.model(), &self.blobs)
+    /// The asset references of the pictures the board shows whose bytes the engine was not given
+    /// ([`Self::add_picture`]): what the editor reads from the host for the engine.
+    pub fn wanted_pictures(&self) -> Vec<String> {
+        let model = self.session.model();
+        model.image_hashes().into_iter().filter(|hash| !self.blobs.contains(hash)).map(|hash| kition_board_kdm::asset::asset_ref(&hash)).collect()
+    }
+
+    /// Gives the engine the bytes of the picture `reference` (`kition-asset:<sha256>`), read from
+    /// the host's asset store, for what the engine draws (the minimap, thumbnails, exports). Not an
+    /// edit: the board does not change, nothing is saved or sent to other replicas. Answers whether
+    /// the bytes were new; refuses bytes that do not hash to the reference.
+    pub fn add_picture(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, String> {
+        let hash = kition_board_kdm::asset::asset_hash_of(reference)
+            .ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?;
+        self.blobs.insert(hash, bytes)
     }
 
     /// The version the session is at, encoded (for tests and hosts).
@@ -332,11 +334,7 @@ impl KitDocument for BoardDocument {
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         check_name(name)?;
         let opened = file::open_file(bytes, ActorId::random())?;
-        let blobs = SharedBlobs::default();
-        for (hash, bytes) in &opened.blobs {
-            blobs.insert(hash, bytes)?;
-        }
-        let mut document = Self::attach(opened.replica, blobs, Some(opened.base))?;
+        let mut document = Self::attach(opened.replica, Some(opened.base))?;
         document.detached = opened.detached;
         Ok(document)
     }
@@ -347,7 +345,7 @@ impl KitDocument for BoardDocument {
     fn create(name: &str, width: u32, height: u32) -> Result<Self, String> {
         let size = kition_board_kdm::Size::new(f64::from(width), f64::from(height));
         let replica = kition_board_kdm::create_replica(&title_of(name), Some(size), ActorId::random(), &Origin::system("create"))?;
-        Self::attach(replica, SharedBlobs::default(), None)
+        Self::attach(replica, None)
     }
 
     fn width(&self) -> u32 {
@@ -391,7 +389,7 @@ impl KitDocument for BoardDocument {
                 .map(|page| json!({ "id": page.id.as_str(), "name": page.name, "elements": page.elements.len(), "area": kition_board_scene::area(model, Some(page)).to_json() }))
                 .collect::<Vec<_>>(),
             "elements": model.element_count(),
-            "missingBlobs": self.missing_blobs(),
+            "assets": self.assets(),
             "area": self.area().to_json(),
         }))
     }
@@ -413,23 +411,23 @@ impl KitDocument for BoardDocument {
     }
 
     /// The board as a `.kboard` file: the document's content (`content.json`, the state with no
-    /// history, rule M16b) and the blobs its state references; the same bytes for the same state.
+    /// history, rule M16b), its pictures as asset references; the same bytes for the same state.
     /// `name`, when given, must be a `.kboard` name.
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         if let Some(name) = name {
             check_name(name)?;
         }
-        let saved = file::save_file(self.session.replica(), self.file_blobs(), self.base.as_ref())?;
+        let saved = file::save_file(self.session.replica(), self.base.as_ref())?;
         if let Ok(mut saving) = self.saving.lock() {
             *saving = Some(saved.base);
         }
         Ok(saved.bytes)
     }
 
-    /// `board_check` (design note 5.3): broken references, missing pictures, overflowing labels and
+    /// `board_check` (design note 5.3): broken references, pictures that name no asset, overflowing labels and
     /// flow-chart problems, errors first.
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        kition_board_check::check_opened(self.session.model(), &self.blobs, &self.detached)
+        kition_board_check::check_opened(self.session.model(), &self.detached)
     }
 
     /// The shown page as `format`, one of [`EXPORTS`], as `file.export` draws it with `options`
@@ -461,7 +459,7 @@ impl KitDocument for BoardDocument {
     /// into the live replica instead of replacing it: nothing when both hold the same state,
     /// otherwise the file's state written by object id as one `system` transaction labelled
     /// `import`, outside both undo histories and repaired like any import. Object ids, the undo
-    /// histories, the page the editor shows and the blobs stay; the file read becomes the base of
+    /// histories, the page the editor shows and the picture bytes the engine holds stay; the file read becomes the base of
     /// the next save. A file of another document is not reconciled (`false`, nothing changed).
     /// Refuses, changing nothing, when the file deleted the page the editor shows
     /// (`deleted active page`).
@@ -474,19 +472,12 @@ impl KitDocument for BoardDocument {
         }
         let before = kition_kit::session::state(self.session.replica())?;
         let after = kition_kit::session::state(fresh.session.replica())?;
-        let blobs_before = self.blobs.len();
-        for hash in fresh.blobs.hashes() {
-            if let Some(bytes) = BlobSource::get(&fresh.blobs, &hash) {
-                self.blobs.insert(&hash, &bytes)?;
-            }
-        }
         if before != after {
             let schema = kition_board_kdm::schema();
             let ((), damage) =
                 self.session.execute(&Origin::system("import"), |_, tx| kition_kit::session::write_state(tx, &schema, &before, &after))?;
             self.changed(&damage);
         }
-        self.log_new_blobs(blobs_before);
         self.base.clone_from(&fresh.base);
         self.detached.clone_from(&fresh.detached);
         // A save taken before the reread is no longer what the file holds.
@@ -603,8 +594,7 @@ impl BoardDocument {
         if let Some(schema) = self.parameter_schemas().get(command) {
             kition_kit::schema::refuse_unknown(command, schema, &params).map_err(|error| format!("invalid-params: {error}"))?;
         }
-        let blobs_before = self.blobs.len();
-        let result = match command {
+        match command {
             // In the scope its `scope` parameter names, else the origin's (E14a, M12a).
             "edit.undo" => history_scope(&params, origin)
                 .map_err(|error| error.to_string())
@@ -626,7 +616,6 @@ impl BoardDocument {
             "file.render" => self.render_view(&params),
             _ if !kition_board_model::mutates(command) => Ok(kition_board_model::read(self.session.model(), command, &params)?),
             _ => {
-                let mut blobs = self.blobs.clone();
                 let doc_id = self.doc_id();
                 // An agent's command works in the page it was told about: one another writer
                 // deleted is refused (`params::page`), not replaced by the page the editor falls
@@ -637,7 +626,7 @@ impl BoardDocument {
                     _ => self.active_page().map(|page| page.id.clone()),
                 };
                 let (value, damage) = self.session.execute(origin, |model, tx| {
-                    let mut ctx = kition_board_model::Ctx { blobs: &mut blobs, doc_id: &doc_id, active_page: active.as_ref() };
+                    let mut ctx = kition_board_model::Ctx { doc_id: &doc_id, active_page: active.as_ref() };
                     kition_board_model::run(model, tx, &mut ctx, command, &params)
                 })?;
                 self.changed(&damage);
@@ -652,9 +641,7 @@ impl BoardDocument {
                 }
                 Ok(value)
             }
-        };
-        self.log_new_blobs(blobs_before);
-        result
+        }
     }
 }
 

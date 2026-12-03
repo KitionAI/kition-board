@@ -82,7 +82,7 @@
         "mindMapBranchSide": { "kind": "string", "optional": true },
         "mindMapDirection": { "kind": "string", "optional": true },
         "mindMapCollapsed": { "kind": "boolean", "optional": true, "label": "collapsed" },
-        "image": { "kind": "blob", "optional": true },
+        "image": { "kind": "json", "optional": true },
         "alt": { "kind": "string", "optional": true },
         "card": { "kind": "json", "optional": true },
         "sourceRefIds": { "kind": "json", "optional": true }

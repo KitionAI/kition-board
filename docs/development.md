@@ -28,8 +28,9 @@ Board in your own app, start with the [README](../README.md).
 
 - **One replica, one file.** A board is a KDM replica (`crates/kdm/kdm-model/model/schema.json`,
   schema `kit.board` 1). A `.kboard` file (`application/vnd.kition.board+zip`) is a ZIP holding
-  the replica's content (`content.json`: its state, no history) and the pictures it shows as blobs; the
-  history stays in the host's history store.
+  the replica's content (`content.json`: its state, no history); a picture is a reference to an
+  asset the host keeps (`kition-asset:<sha256>`), never its bytes; the history stays in the host's
+  history store.
   New files are `Untitled board.kboard`. The details are in [architecture.md](architecture.md).
 - **One engine everywhere.** The engine implements kition-sdk's `KitDocument` on a KDM session
   (engine contract 2). It runs in the page as WebAssembly in a Web Worker under the kit's own

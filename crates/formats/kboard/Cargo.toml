@@ -1,6 +1,6 @@
 [package]
 name = "kition-board-kboard"
-description = "The .kboard file of Kition Board: a ZIP container holding the KDM content (content.json) and the blobs, as bytes."
+description = "The .kboard file of Kition Board: a ZIP container holding the KDM content (content.json), as bytes; pictures are references to the host's assets."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,5 @@ workspace = true
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
 thiserror = { workspace = true }
 zip = { workspace = true }

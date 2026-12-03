@@ -159,7 +159,7 @@ fn pdf_size(w: f64, h: f64) -> Result<krilla::geom::Size, String> {
         .ok_or_else(|| "the page is too small for a PDF".to_owned())
 }
 
-/// Vector PDF of one page per `(tree_of, size)`, drawn from `blobs`. The PDF writer decodes
+/// Vector PDF of one page per `(tree_of, size)`, drawn with the picture bytes `blobs` holds. The PDF writer decodes
 /// pictures itself and refuses a damaged one: those are drawn as missing pictures (as the editor
 /// draws a picture whose bytes it lacks), and if the writer still refuses, every picture is.
 fn pdf<F>(drawn: &[(F, krilla::geom::Size)], places: &[(&BoardModel, &PageView)], blobs: &dyn BlobSource) -> Result<Vec<u8>, String>

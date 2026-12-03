@@ -4,7 +4,7 @@ feature: board.templates
 intent: >-
   Templates end to end in the editor, through the development host (web/tests/proof.mjs, its
   templates step): each of the six templates (mind map, flow chart, roadmap, kanban, retrospective,
-  storyboard) is placed from the template gallery as one template.insert; one undo takes the whole
+  storyboard) is placed from the template gallery (Insert › From template…) as one template.insert; one undo takes the whole
   template away and one redo puts it back; the board saved after all six reopens with every element.
 layer: gate
 dimension: function

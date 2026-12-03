@@ -65,8 +65,8 @@ await h.run([
     await page.keyboard.press('n')
     step('after a ribbon tab, N picks the sticky note', await until(async () => (await tool()) === 'note', 20), `tool ${await tool()}`)
     await page.keyboard.press('Escape')
-    await kit.getByTestId('ribbon-tab-Edit').click()
-    await kit.getByTestId('board-templates-open').click()
+    await kit.getByTestId('ribbon-tab-Insert').click()
+    await kit.getByTestId('board-control-template.open').click()
     await until(async () => (await kit.getByTestId('board-templates').count()) === 1)
     await page.keyboard.press('Escape')
     await until(async () => (await kit.getByTestId('board-templates').count()) === 0)
@@ -645,8 +645,9 @@ await h.run([
   // While drawn, a shape is previewed as that shape; Shift draws it square.
   ['draw-preview', async () => {
     await fresh([])
-    await kit.getByTestId('board-library-ellipse').click()
-    await until(async () => (await tool()) === 'shape', 20)
+    await kit.locator('.kui-tool-rail [data-testid="board-tool-shape"]').click()
+    await kit.locator('[data-testid="board-shape-picker"] [data-testid="board-library-ellipse"]').click()
+    await until(async () => (await tool()) === 'shape' && (await kit.getByTestId('board-shape-picker').count()) === 0, 20)
     await kit.getByTestId('board-canvas').focus()
     let preview = null
     await drag(await screen(300, 300), await screen(500, 420), {

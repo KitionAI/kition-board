@@ -2,13 +2,15 @@
 //! `image.insert`, `image.setAlt`, `link.retarget`.
 //!
 //! A card points at a workspace file (`target.path`, relative to the board's folder or rooted with
-//! `/`, plus the target's `docId` when known) or a web address. A picture is read once into a blob.
+//! `/`, plus the target's `docId` when known) or a web address. A picture names an asset the host
+//! keeps (`kition-asset:<sha256>`, `kition_board_kdm::asset`): the editor puts the bytes in the
+//! host's store (`asset.put`) and inserts the reference; the board never holds the bytes.
 //! Files are read only through the host's lent files (`kition_kit::host`); a host that lends
 //! nothing still gets its card, with the target state unknown (design note 3.3).
 
 use std::collections::BTreeSet;
 
-use kition_board_kboard as kboard;
+use kition_board_kdm::asset::ImageRef;
 use kition_board_kdm::{BoardModel, ELEMENT, Kind, Point, Rect, Size};
 use kition_kit::kdm::{ObjectId, Tx};
 use serde_json::{Map, Value, json};
@@ -17,7 +19,7 @@ use crate::Ctx;
 use crate::edit;
 use crate::params::{self, Result, invalid};
 
-/// The largest picture `image.insert` takes.
+/// The largest picture `image.insert` takes (its `image.size`).
 pub const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 
 /// A card's kind from its target's extension.
@@ -164,82 +166,22 @@ pub fn set_target(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &V
     Ok(json!({ "updated": [id.as_str()], "card": card }))
 }
 
-/// The MIME of picture bytes, from their signature.
-pub fn sniff_mime(bytes: &[u8]) -> Option<&'static str> {
-    let starts = |prefix: &[u8]| bytes.starts_with(prefix);
-    if starts(b"\x89PNG\r\n\x1a\n") {
-        Some("image/png")
-    } else if starts(b"\xff\xd8\xff") {
-        Some("image/jpeg")
-    } else if starts(b"GIF87a") || starts(b"GIF89a") {
-        Some("image/gif")
-    } else if starts(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        Some("image/webp")
-    } else {
-        let head = String::from_utf8_lossy(bytes.get(..bytes.len().min(512)).unwrap_or_default()).to_ascii_lowercase();
-        (head.trim_start().starts_with("<svg") || (head.contains("<?xml") && head.contains("<svg"))).then_some("image/svg+xml")
-    }
-}
-
-/// A picture's pixel size from its header (PNG, GIF, JPEG); `None` when unknown.
-pub fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
-    let four = |at: usize| bytes.get(at..at + 4).and_then(|b| <[u8; 4]>::try_from(b).ok());
-    let two = |at: usize| bytes.get(at..at + 2).and_then(|b| <[u8; 2]>::try_from(b).ok());
-    let be32 = |at: usize| four(at).map(u32::from_be_bytes);
-    let le16 = |at: usize| two(at).map(|b| u32::from(u16::from_le_bytes(b)));
-    let be16 = |at: usize| two(at).map(|b| u32::from(u16::from_be_bytes(b)));
-    match sniff_mime(bytes)? {
-        "image/png" => Some((be32(16)?, be32(20)?)),
-        "image/gif" => Some((le16(6)?, le16(8)?)),
-        "image/jpeg" => {
-            let mut at = 2;
-            while let (Some(0xff), Some(marker)) = (bytes.get(at).copied(), bytes.get(at + 1).copied()) {
-                let length = usize::try_from(be16(at + 2)?).ok()?;
-                if (0xc0..=0xcf).contains(&marker) && ![0xc4, 0xc8, 0xcc].contains(&marker) {
-                    return Some((be16(at + 7)?, be16(at + 5)?));
-                }
-                at = at.checked_add(2 + length)?;
-            }
-            None
-        }
-        _ => None,
-    }
-    .filter(|(w, h)| *w > 0 && *h > 0)
-}
-
-/// `image.insert { page?, file? | data?, mime?, position?, size?, alt? }`: `file` is a workspace
-/// picture read once through the host; `data` base64 bytes (the editor's paste).
+/// `image.insert { page?, image, position?, size?, alt? }`: `image` is the picture's asset reference
+/// with its properties, `{ ref: "kition-asset:<sha256>", mime, size, name?, width?, height? }`, as
+/// the host's asset store answered it. The board stores the reference, never the bytes; without
+/// `size` the picture takes its pixel size (at most 800 wide), else 320 × 240.
 pub fn image_insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
-    let bytes = match (params::opt_string(params, "file")?, params::opt_string(params, "data")?) {
-        (Some(file), None) => {
-            let path = check_path(file)?;
-            let size = kition_kit::host::size(&path).map_err(|error| invalid(format!("cannot read {path}: {error}")))?;
-            if size > MAX_IMAGE_BYTES as u64 {
-                return Err(invalid(format!("{path} is larger than {MAX_IMAGE_BYTES} bytes")));
-            }
-            kition_kit::host::read(&path).map_err(|error| invalid(format!("cannot read {path}: {error}")))?
-        }
-        (None, Some(data)) => {
-            if data.len() > MAX_IMAGE_BYTES / 3 * 4 + 4 {
-                return Err(invalid(format!("`data` is larger than {MAX_IMAGE_BYTES} bytes")));
-            }
-            if !data.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'=' | b'\n' | b'\r')) {
-                return Err(invalid("`data` must be base64"));
-            }
-            kboard::base64_decode(data)
-        }
-        _ => return Err(invalid("give exactly one of `file` and `data`")),
-    };
-    let sniffed = sniff_mime(&bytes).ok_or_else(|| invalid("the file is not a PNG, JPEG, GIF, WebP or SVG picture"))?;
-    if let Some(mime) = params::opt_string(params, "mime")?
-        && mime != sniffed
-    {
-        return Err(invalid(format!("the bytes are {sniffed}, not {mime}")));
+    let image = params.get("image").filter(|value| !value.is_null()).ok_or_else(|| {
+        invalid("`image` is required: the picture's asset reference { ref: \"kition-asset:<sha256>\", mime, size, name?, width?, height? } from the host's asset store")
+    })?;
+    let image = ImageRef::parse(image).map_err(invalid)?;
+    if image.size > MAX_IMAGE_BYTES as u64 {
+        return Err(invalid(format!("the picture is larger than {MAX_IMAGE_BYTES} bytes")));
     }
     let size = match params.get("size").filter(|value| !value.is_null()) {
         Some(size) => params::size(size, "size")?,
-        None => match pixel_size(&bytes) {
+        None => match image.pixels {
             Some((w, h)) => {
                 let scale = (800.0 / f64::from(w)).min(1.0);
                 Size::new(f64::from(w) * scale, f64::from(h) * scale)
@@ -249,19 +191,17 @@ pub fn image_insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, para
     };
     let position = params::opt_point(params, "position")?.unwrap_or_else(|| default_position(model, page));
     let alt = params::opt_string(params, "alt")?;
-    // The bytes are stored once every parameter is checked: a refused call stores nothing.
-    let blob = ctx.blobs.put(&bytes, sniffed);
     let mut fields = Map::new();
     fields.insert("kind".into(), json!(Kind::Image.as_str()));
     fields.insert("position".into(), position.to_object());
     fields.insert("size".into(), size.to_json());
-    fields.insert("image".into(), json!({ "hash": blob.hash, "mime": blob.mime, "size": blob.size }));
+    fields.insert("image".into(), image.to_json());
     if let Some(alt) = alt {
         fields.insert("alt".into(), json!(alt));
     }
     let id = tx.create(ELEMENT, fields)?;
     edit::append(tx, &page.id, &id)?;
-    Ok(json!({ "created": [id.as_str()], "blob": blob.hash }))
+    Ok(json!({ "created": [id.as_str()], "asset": image.reference() }))
 }
 
 /// `image.setAlt { id, alt }`.
@@ -328,18 +268,5 @@ mod tests {
         assert!(check_path("file:///x.md").is_err());
         assert!(check_path("a\\b.md").is_err());
         assert!(check_path("").is_err());
-    }
-
-    #[test]
-    fn pictures_are_recognised_by_their_bytes() {
-        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
-        png.extend_from_slice(&640u32.to_be_bytes());
-        png.extend_from_slice(&480u32.to_be_bytes());
-        assert_eq!(sniff_mime(&png), Some("image/png"));
-        assert_eq!(pixel_size(&png), Some((640, 480)));
-        assert_eq!(pixel_size(b"GIF89a\x10\x00\x20\x00"), Some((16, 32)));
-        assert_eq!(sniff_mime(b"<svg xmlns='http://www.w3.org/2000/svg'/>"), Some("image/svg+xml"));
-        assert_eq!(sniff_mime(b"plain text"), None);
-        assert_eq!(pixel_size(b"\xff\xd8\xff\xe0\xff\xff"), None, "a broken JPEG never panics");
     }
 }

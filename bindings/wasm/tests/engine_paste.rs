@@ -1,7 +1,7 @@
 //! Paste and pictures: a paste writes a healthy board (no binding the repair
 //! would drop, no anchor it would clamp, no parent it would clear), puts its copies where `at`
-//! says, and stores a bound end where the copy's text puts it; a refused picture stores no
-//! bytes. Found by the independent reading of the write handlers.
+//! says, and stores a bound end where the copy's text puts it; a refused picture inserts nothing.
+//! Found by the independent reading of the write handlers.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kdm::{BoardModel, End, Point};
@@ -11,8 +11,10 @@ use kition_kit::kdm::ObjectId;
 use kition_kit::session::KitSessionDocument;
 use serde_json::{Value, json};
 
-/// A 1 × 1 PNG.
-const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+/// A picture's asset reference, as the host's asset store answers it.
+fn picture() -> Value {
+    json!({ "ref": format!("kition-asset:{}", "c0".repeat(32)), "mime": "image/png", "size": 70, "width": 1, "height": 1 })
+}
 
 fn board() -> BoardDocument {
     BoardDocument::create("Paste.kboard", 1920, 1080).unwrap()
@@ -147,14 +149,15 @@ fn a_pasted_end_on_a_sizeless_text_is_where_the_text_is() {
     assert_eq!(stored, derived);
 }
 
-/// image.insert refused for its `alt` stores no picture bytes.
+/// image.insert refused for its `alt` inserts nothing; the same picture with a valid `alt` is one
+/// picture naming its asset.
 #[test]
-fn a_refused_picture_stores_no_bytes() {
-    let hash = run(&mut board(), "image.insert", json!({"data":PNG,"position":[0,0]}))["blob"].as_str().unwrap().to_owned();
+fn a_refused_picture_inserts_nothing() {
     let mut doc = board();
-    let refused = doc.execute("image.insert", json!({"data":PNG,"position":[0,0],"alt":7}));
+    let refused = doc.execute("image.insert", json!({"image":picture(),"position":[0,0],"alt":7}));
     assert!(refused.as_ref().is_err_and(|error| error.starts_with("invalid-params")), "{refused:?}");
-    assert!(!doc.has_blob(&hash), "a refused insert left its bytes");
-    run(&mut doc, "image.insert", json!({"data":PNG,"position":[0,0],"alt":"A dot"}));
-    assert!(doc.has_blob(&hash));
+    assert_eq!(doc.model().element_count(), 0, "a refused insert left a picture");
+    assert!(doc.assets().is_empty());
+    run(&mut doc, "image.insert", json!({"image":picture(),"position":[0,0],"alt":"A dot"}));
+    assert_eq!(doc.assets(), vec![picture()["ref"].as_str().unwrap().to_owned()]);
 }

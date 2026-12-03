@@ -4,9 +4,9 @@
  * the bar is the kit family's own part tabs (kition-sheet's sheet tabs).
  *
  * A click or Enter shows a page (`page.activate`: editor state, not an edit). The arrows, Home and
- * End move between the tabs; F2 or a double-click renames; the context menu (right-click, the shown
- * tab's arrow, Shift+F10 or the menu key) renames, duplicates (and shows the copy), moves left or
- * right, and deletes (not the board's last page, the engine's rule). Escape gives the keys back to
+ * End move between the tabs; F2 or a double-click renames; the context menu of any tab (right-click,
+ * Shift+F10 or the menu key; no tab carries a menu arrow of its own) renames, duplicates (and shows
+ * the copy), moves left or right, and deletes (not the board's last page, the engine's rule). Escape gives the keys back to
  * the canvas. Every change is one engine command and one undo step; the engine decides which page
  * is shown after an undo or when the shown page goes. A viewer only switches pages: it has no Add
  * page, no tab menu and no rename.
@@ -21,7 +21,7 @@
 import { useRef, useState } from 'react'
 import { PlusIcon as Plus } from '@kition/tessera/icons/react'
 import { ContextMenu, IconButton, MenuItem, MenuSeparator, useKitEditor, useReadOnly, type ContextMenuPoint } from '@kition/sdk/editor'
-import { RibbonSplitArrow, Tabs, type TabChangeHow } from '@kition/tessera/ui'
+import { Tabs, type TabChangeHow } from '@kition/tessera/ui'
 
 export type PageTab = { id: string; name: string }
 
@@ -97,19 +97,6 @@ export function PageTabs({ pages, shown, onDone }: { pages: readonly PageTab[]; 
             title: page.name,
             testId: `board-page-tab-${page.id}`,
             data: { page: page.id },
-            action:
-              page.id === current && !readOnly ? (
-                <RibbonSplitArrow
-                  label={t('pageMenu')}
-                  open={menu?.page === page.id}
-                  tabIndex={-1}
-                  onClick={(event) => {
-                    const box = event.currentTarget.getBoundingClientRect()
-                    setMenu({ page: page.id, at: { x: box.left, y: box.top } })
-                  }}
-                  data-testid="board-page-menu-arrow"
-                />
-              ) : undefined,
           }))}
           activeKey={current}
           onChange={show}

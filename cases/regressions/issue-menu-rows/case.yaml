@@ -2,9 +2,11 @@ format: 1
 id: regressions/issue-menu-rows
 feature: board.platform.display-modes
 intent: >-
-  The Insert menu's Frame, Connector, Card and Picture do what the rail's tools do (pick the frame
-  or connector tool, pick a file for a card or a picture), and the View menu's page commands (Rename
-  page, Duplicate page, Delete page, Move page) start on the page shown. Before, Card and Picture
+  The Insert menu lists the rail's tools in the rail's order (Shape, Sticky note, Mind map, Text,
+  Connector, Pen, Highlighter, Frame, Picture, Card, Link card), then From text… and From template…;
+  each tool row picks the rail's tool (a file for a card or a picture), From template… opens the
+  template gallery, and the Page menu's commands (Rename page and the others, in the View menu
+  before 2026-12-03) start on the page shown. Before, Card and Picture
   failed with "give exactly one of `file` and `url`", Frame and Connector asked for a box and two
   ends typed as JSON, and the page commands asked for a page id. Seen in the Classic and Menus
   layouts.

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   EditorFrame,
-  IconButton,
   KitEditorProvider,
+  assetUrl,
+  getAsset,
+  hostKeepsAssets,
+  putAsset,
   KitElement,
   Panel,
   ToolRail,
-  commandMenuTabs,
+  catalogTabs,
   createKitStrings,
   fileMenu,
   toast,
-  useFrameShortcuts,
   useKitEditor,
   useKitEditorState,
   useKitSession,
@@ -31,12 +33,12 @@ import type { DocumentArea } from './canvas/Minimap'
 import { useColorScheme } from './colorScheme'
 import { BoardSync, type BoardEngine } from './board/sync'
 import { boardScope, installBoardLeases } from './board/leases'
-import { pictureMime, pictureParams } from './board/clipboard'
+import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
+import { PictureResolver, PicturesUnavailable, keepPicture as keepInStore, type AssetStore } from './board/pictures'
 import { engineManifest } from './engine'
-import { CATALOGS, summary } from './strings'
+import { CATALOGS, counted, summary } from './strings'
 import type { Style } from './board/style'
 import { graphOf } from './board/mindmap'
-import { FileCodeIcon as FileCode, KeyboardIcon as Keyboard, LayoutTemplateIcon as LayoutTemplate } from '@kition/tessera/icons/react'
 import { CardSection, LinkDialog, relativePath, type CardState } from './panels/Cards'
 import { FromTextDialog, type TextFormat, type TextPreview } from './panels/FromTextDialog'
 import { PageTabs, type PageTab } from './panels/PageTabs'
@@ -44,9 +46,10 @@ import { TemplateGallery } from './panels/TemplateGallery'
 import { MindMapSection, type MindNodeState } from './panels/MindMapSection'
 import { ShapeLibrary, isPreviews, type ShapeDrag } from './panels/ShapeLibrary'
 import { boardShortcuts } from './shortcuts'
+import { INSERT_ENGINE_ROWS, INSERT_TOOLS, MENU_ORDER, ORDER_ROWS, VIEW_MENUS, boardMenus, kitRowEdits } from './menus'
 import manifest from '../../kit.json'
-import { StylePanel, type ShapeChoice, type StyleTarget } from './panels/StylePanel'
-import { HIGHLIGHT_STYLE, PICTURE_EXTENSIONS, TOOLS, railId, type Tool } from './tools'
+import { StylePanel, type ShapeChoice, type StyleContext, type StyleTarget } from './panels/StylePanel'
+import { HIGHLIGHT_STYLE, PICTURE_EXTENSIONS, TOOLS, shapeIcon, type Tool } from './tools'
 
 /** What the editor reads from the engine's `inspect()`. */
 type BoardState = { elements: number; pages: PageTab[]; page: string | null; area: DocumentArea | null }
@@ -57,24 +60,8 @@ function describe(info: KitEngineInfo): BoardState {
   return { elements: inspected.elements ?? 0, pages, page: inspected.page ?? null, area: inspected.area ?? null }
 }
 
-const MENU_ORDER = ['Edit', 'Insert', 'Arrange', 'View']
-const VIEW_MENUS = ['View']
 /** The tab the editor opens on (in Classic). */
 const DEFAULT_TAB = 'Edit'
-
-/**
- * The engine commands whose Insert rows are the rail's tools instead, by the rail id they stand for:
- * each wants what the tool's gesture or picker gives it (a box, two ends, a picked file), so its own
- * row would ask for those as typed parameters, or fail without them. A command with a required
- * parameter opens its dialog from its row whatever the editor says, so Frame and Connector leave the
- * menu for rows of the editor's own; Card and Picture keep their rows, which run the tool.
- */
-const INSERT_TOOLS: ReadonlyArray<{ command: string; rail: string; own: boolean }> = [
-  { command: 'frame.add', rail: 'frame', own: true },
-  { command: 'connector.add', rail: 'connector', own: true },
-  { command: 'card.add', rail: 'card', own: false },
-  { command: 'image.insert', rail: 'image', own: false },
-]
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -141,12 +128,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }
 
 type Session = ReturnType<typeof useKitSession<BoardState>>
 
-function ShortcutsButton() {
-  const shortcuts = useFrameShortcuts()
-  const { t } = useKitEditor()
-  return <IconButton icon={Keyboard} label={t('keyboardShortcutsTitle')} onClick={shortcuts?.show} data-testid="board-shortcuts-open" />
-}
-
 function BoardEditor({ board, session, selection, onSelection, selectionRef, phrase }: { board: { current: BoardSync | null }; session: Session; selection: string[]; onSelection: (ids: string[]) => void; selectionRef: { current: string[] }; phrase?: Phrases }) {
   const editor = useKitEditor()
   const ui = useUi()
@@ -155,6 +136,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const [sync, setSync] = useState<BoardSync | null>(null)
   const [tool, setTool] = useState<Tool>('select')
   const [shapeType, setShapeType] = useState('rectangle')
+  // The shape picker beside the rail's Shape button (panels/ShapeLibrary.tsx).
+  const [picker, setPicker] = useState(false)
   // Tool lock (Q): a drawing tool stays after it made something.
   const [toolLock, setToolLock] = useState(false)
   const toggleToolLock = useCallback(() => setToolLock((on) => !on), [])
@@ -167,6 +150,39 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const latest = useRef(session)
   latest.current = session
   const readOnly = host.readOnly === true
+  // The host's asset store (Kit UI protocol section 7k): pictures are kept there, the board holds
+  // their references (`board/pictures.ts`).
+  const assets = useMemo<AssetStore>(
+    () => ({
+      keeps: () => hostKeepsAssets(host),
+      put: (bytes, mime, name) => putAsset(host, bytes, mime, name),
+      get: (ref) => getAsset(host, ref),
+      url: (ref) => assetUrl(host, ref),
+    }),
+    [host],
+  )
+  // The one resolver of pictures: the canvas's addresses and the engine's bytes.
+  const pictures = useMemo(
+    () =>
+      doc
+        ? new PictureResolver(assets, {
+            wanted: async () => JSON.parse(await doc.invoke<string>('wantedPictures')) as string[],
+            give: (ref, bytes) => doc.invoke<boolean>('addPicture', ref, bytes),
+          })
+        : null,
+    [assets, doc],
+  )
+  // Bumped when the engine took picture bytes, so what it draws (the minimap) is drawn again.
+  const [picturesGiven, setPicturesGiven] = useState(0)
+  /** Keeps a picture in the host's store, refused with the person's notice where it keeps none; the engine gets the bytes at once. */
+  const keepPicture = useCallback<KeepPicture>(
+    async (picture) => {
+      const image = await keepInStore(assets, picture, t('picturesUnavailable'))
+      if (await pictures?.give(image.ref, picture.bytes)) setPicturesGiven((count) => count + 1)
+      return image
+    },
+    [assets, pictures, t],
+  )
 
   // The page replica, loaded once the engine opened the board.
   useEffect(() => {
@@ -177,7 +193,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       snapshot: () => doc.invoke<Uint8Array>('snapshot'),
       exportChanges: (since) => latest.current.replica.exportChanges(since),
       elementSvg: (request) => doc.invoke<string>('elementSvg', request),
-      blob: (hash) => doc.invoke<Uint8Array>('blob', hash),
+      pictureUrl: (ref) => pictures?.url(ref) ?? Promise.resolve(null),
       textMetrics: (request) => doc.invoke<string>('textMetrics', request),
       shapePreviews: async () => JSON.parse(await doc.execute('shape.previews', {})) as unknown,
       connectorRoute: async (request) => JSON.parse(await doc.execute('connector.getRoute', request)) as unknown,
@@ -196,14 +212,20 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       opened?.close()
       setSync(null)
     }
-  }, [board, doc, t])
+  }, [board, doc, pictures, t])
+
+  // The engine draws the pictures it shows with their bytes from the host's store: handed over at
+  // open and after every change (a picture inserted, pasted, or brought by a collaborator).
+  useEffect(() => {
+    if (pictures) void pictures.feedEngine().then((took) => took && setPicturesGiven((count) => count + 1))
+  }, [change.revision, pictures])
 
   // Every change of the engine's board (a command, an agent, undo, a collaborator) reaches the page.
   useEffect(() => {
     if (sync) void sync.pull().catch((error: unknown) => toast('error', t('syncFailed'), message(error)))
   }, [change.revision, sync, t])
 
-  const { commands, byId } = editor
+  const { byId } = editor
   // Insert › From text…: the dialog with the live preview.
   const [fromText, setFromText] = useState(false)
   // The rail's tool for an Insert row (set once the rail's handler exists, below).
@@ -214,7 +236,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const onCommand = useCallback(
     (id: string) => {
       const ids = selectionRef.current
-      const rail = INSERT_TOOLS.find((item) => item.command === id)?.rail
+      const rail = INSERT_ENGINE_ROWS.find((item) => item.command === id)?.rail
       if (rail) railRow.current(rail)
       else if (id === 'page.add') void editor.run(id, { activate: true })
       else if (ids.length && idsOnly(byId.get(id))) void editor.run(id, { ids })
@@ -225,44 +247,95 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const onCommandRef = useRef(onCommand)
   onCommandRef.current = onCommand
   const stableCommand = useCallback((id: string) => onCommandRef.current(id), [])
-  // Insert › From text… is the editor's own row (diagram.import with a live preview, not the
-  // engine's parameter dialog).
-  // Frame and Connector are the rail's tools there too (INSERT_TOOLS).
-  const before = useMemo(
-    () =>
-      readOnly
-        ? undefined
-        : {
-            Insert: [
-              { label: t('fromTextMenu'), icon: FileCode, onSelect: () => setFromText(true), testId: 'board-from-text' },
-              ...INSERT_TOOLS.filter((item) => item.own).flatMap(({ rail }) => {
-                const item = TOOLS.find((entry) => entry.id === rail)
-                return item ? [{ label: t(item.label), icon: item.icon, onSelect: () => railRow.current(rail), testId: `board-insert-${rail}` }] : []
-              }),
-            ],
-          },
-    [readOnly, t],
-  )
-  // A read-only board's menus hold no row that edits (View's New page, Rename page, …): absent, not disabled.
-  const editingRow = useCallback((row: MenuRow) => byId.get(row.command)?.mutates === true, [byId])
+  // The editor's own rows (`kit:` in menus.ts), set below once their handlers exist.
+  const kitRow = useRef<(command: string) => void>(() => undefined)
+  const stableKitCommand = useCallback((command: string) => kitRow.current(command), [])
+  // The view's toggles (View › Minimap, Style panel): what the person sees, never saved.
+  const [minimapShown, setMinimapShown] = useState(true)
+  const [panelShown, setPanelShown] = useState(true)
+  const checked = useCallback((command: string) => (command === 'kit:view.minimap' ? minimapShown : command === 'kit:view.stylePanel' ? panelShown : undefined), [minimapShown, panelShown])
+  // A read-only board's menus hold no row that edits (Page's Add page, Insert's tools, …): absent, not disabled.
+  const editingRow = useCallback((row: MenuRow) => (row.command.startsWith('kit:') ? kitRowEdits(row.command) : byId.get(row.command)?.mutates === true), [byId])
+  const menus = useMemo(() => boardMenus(t), [t])
   const tabs = useMemo(
-    (): FrameTab[] => [
-      // KitCommon CM-S1: the File menu's rows from the SDK (Export…, Print…, Properties…), kept in a read-only board.
-      { id: 'File', label: phrase ? phrase('File') : 'File', view: true, menu: { rows: fileMenu({ byId, host, t }) } },
-      ...commandMenuTabs(commands, {
-        order: MENU_ORDER,
-        exclude: INSERT_TOOLS.filter((item) => item.own).map(({ command }) => command),
+    (): FrameTab[] => {
+      const own = catalogTabs(menus, {
         phrase,
         view: VIEW_MENUS,
         onCommand: stableCommand,
-        before,
+        onKitCommand: stableKitCommand,
+        checked,
         ...(readOnly ? { hidden: editingRow } : {}),
-      }),
-    ],
-    [before, byId, commands, editingRow, host, phrase, readOnly, stableCommand, t],
+      })
+      return [
+        // KitCommon CM-S1: the File menu's rows from the SDK (Export…, Print…, Properties…), kept in a read-only board.
+        { id: 'File', label: phrase ? phrase('File') : 'File', view: true, menu: { rows: fileMenu({ byId, host, t }) } },
+        ...MENU_ORDER.flatMap((id) => own.filter((tab) => tab.id === id)),
+      ]
+    },
+    [byId, checked, editingRow, host, menus, phrase, readOnly, stableCommand, stableKitCommand, t],
   )
 
   const run = useCallback((command: string, params: Record<string, unknown>) => latest.current.run(command, params), [])
+
+  // Page › Duplicate page and Delete page (and the palette's rows) act on the page shown, as its
+  // tab's menu does: the copy is shown; the board's last page stays. Rename page and Move page ask
+  // for the name or the place (the engine's dialog, on the page shown).
+  const { opens } = editor
+  const runCommand = editor.run
+  useEffect(() => {
+    if (readOnly) return undefined
+    const shown = () => latest.current.state?.page ?? null
+    const removals = [
+      opens('page.duplicate', () => {
+        const page = shown()
+        if (!page) return
+        void runCommand('page.duplicate', { page }).then((answer) => {
+          const copy = answer ? (JSON.parse(answer) as { page?: unknown }).page : null
+          if (typeof copy === 'string') void runCommand('page.activate', { page: copy })
+        })
+      }),
+      opens('page.delete', () => {
+        const page = shown()
+        if (page && (latest.current.state?.pages.length ?? 0) > 1) void runCommand('page.delete', { page })
+      }),
+    ]
+    return () => removals.forEach((remove) => remove())
+  }, [opens, readOnly, runCommand])
+
+  // Rows that work on the selection (Edit › Duplicate and Delete, Arrange › Group, Ungroup, Lock and
+  // Fit frame to content, and the palette's) do what their keys do on it, without the parameters
+  // dialog; with nothing selected they open the dialog as before.
+  const { setDialog } = editor
+  useEffect(() => {
+    if (readOnly) return undefined
+    const ask = (id: string) => {
+      const command = latest.current.doc ? byId.get(id) : undefined
+      if (command) setDialog(command)
+    }
+    const onSelection = (id: string, act: (ids: string[]) => boolean) => () => {
+      const ids = selectionRef.current
+      if (!ids.length || !act(ids)) ask(id)
+      canvasApi.current?.focus()
+    }
+    const removals = [
+      opens('element.duplicate', onSelection('element.duplicate', () => (canvasApi.current?.duplicate(), true))),
+      opens('element.delete', onSelection('element.delete', () => (canvasApi.current?.remove(), true))),
+      opens('arrange.group', onSelection('arrange.group', (ids) => ids.length > 1 && (canvasApi.current?.group(), true))),
+      opens('arrange.ungroup', onSelection('arrange.ungroup', () => (canvasApi.current?.ungroup(), true))),
+      opens('element.lock', onSelection('element.lock', (ids) => {
+        const locked = ids.every((id) => board.current?.view.elements.get(id)?.locked === true)
+        void runCommand('element.lock', { ids, locked: !locked })
+        return true
+      })),
+      opens('frame.fit', onSelection('frame.fit', (ids) => {
+        if (ids.length !== 1 || board.current?.view.elements.get(ids[0])?.kind !== 'frame') return false
+        void runCommand('frame.fit', { id: ids[0] })
+        return true
+      })),
+    ]
+    return () => removals.forEach((remove) => remove())
+  }, [board, byId, opens, readOnly, runCommand, selectionRef, setDialog])
 
   /** Where something placed without a gesture goes: its top-left for a `w` × `h` box in the middle of the view. */
   const middle = useCallback((w: number, h: number) => {
@@ -349,8 +422,9 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   )
 
   /**
-   * Picture: the person picks a workspace picture; its bytes go into the board in the middle of the
-   * view, at its natural size (800 at most on its longer side), as a pasted or dropped one does.
+   * Picture: the person picks a workspace picture; its bytes go to the host's asset store and the
+   * board gets their reference in the middle of the view, at its natural size (800 at most on its
+   * longer side), as a pasted or dropped one does. A host that keeps no assets refuses it.
    */
   const insertPicture = useCallback(async () => {
     try {
@@ -361,26 +435,31 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       const mime = pictureMime({ type: '', name }) ?? 'application/octet-stream'
       const view = canvas.current?.view()
       const centre = view ? { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2 } : null
-      const answer = await latest.current.run('image.insert', await pictureParams(new Uint8Array(bytes), mime, name, centre))
+      const answer = await latest.current.run('image.insert', await pictureParams(keepPicture, new Uint8Array(bytes), mime, name, name, centre))
       const created = answer ? ((JSON.parse(answer) as { created?: string[] }).created ?? []) : []
       await sync?.pull(created)
       if (created.length) onSelection(created)
     } catch (error) {
-      toast('error', t('pictureFailed'), message(error))
+      if (error instanceof PicturesUnavailable) toast('error', t('picturesUnavailable'), t('picturesUnavailableHint'))
+      else toast('error', t('pictureFailed'), message(error))
     }
-  }, [host, onSelection, sync, t])
+  }, [host, keepPicture, onSelection, sync, t])
 
-  const tools = useMemo<RailTool[]>(() => TOOLS.map((item) => ({ id: item.id, label: t(item.label), icon: item.icon, shortcut: item.shortcut, group: item.group })), [t])
-  const activeTool = railId(tool, shapeType)
+  // The Shape button shows the shape the tool draws next.
+  const tools = useMemo<RailTool[]>(() => TOOLS.map((item) => ({ id: item.id, label: t(item.label), icon: item.id === 'shape' ? shapeIcon(shapeType) : item.icon, shortcut: item.shortcut, group: item.group })), [shapeType, t])
+  const activeTool = tool
   /** A tool the host allows: from the rail, a letter, or the canvas after a gesture. */
   const chooseTool = useCallback(
     (next: Tool) => {
-      const id = railId(next, shapeType)
-      if (ui.state(`tool:${id}`).denied) return
+      if (ui.state(`tool:${next}`).denied) return
       setTool(next)
     },
-    [shapeType, ui],
+    [ui],
   )
+  // The picker closes once another tool is in hand (a letter, the canvas after a gesture).
+  useEffect(() => {
+    if (tool !== 'shape') setPicker(false)
+  }, [tool])
   const selectRail = useCallback(
     (id: string) => {
       if (id === 'image') {
@@ -395,9 +474,10 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
         setLinkDialog({ id: null, url: 'https://', title: '' })
         return
       }
-      if (id.startsWith('shape:')) {
-        setShapeType(id.slice('shape:'.length))
+      // The Shape button picks the shape tool (the shape used last) and opens or closes the picker.
+      if (id === 'shape') {
         setTool('shape')
+        setPicker((open) => !open)
       } else setTool(id as Tool)
     },
     [insertCard, insertPicture],
@@ -407,16 +487,18 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     selectRail(id)
     canvasApi.current?.focus()
   }
-  /** A shape from the library panel: the shape tool draws it next; the keys go to the canvas again. */
+  /** A shape from the picker: the shape tool draws it next, the picker closes and the keys go to the canvas again. */
   const pickShape = useCallback(
     (shape: string) => {
-      if (ui.state(`tool:${railId('shape', shape)}`).denied) return
+      if (ui.state('tool:shape').denied) return
       setShapeType(shape)
       setTool('shape')
+      setPicker(false)
       canvasApi.current?.focus()
     },
     [ui],
   )
+  const closePicker = useCallback(() => setPicker(false), [])
 
   // The style panel styles the selection, or what the active drawing tool makes next.
   const selectionKey = selection.join(',')
@@ -447,6 +529,31 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     },
     [editor, styleTarget, tool],
   )
+
+  // What the panel is for (its sections and their order) and its first line.
+  const styleContext = useMemo<StyleContext>(() => {
+    if (!styleTarget) return 'other'
+    if (!('ids' in styleTarget)) {
+      if (styleTarget.kind === 'shape') return styleTarget.shapeStyle === 'sticky' ? 'note' : 'shape'
+      return styleTarget.kind === 'text' || styleTarget.kind === 'connector' || styleTarget.kind === 'stroke' ? styleTarget.kind : 'other'
+    }
+    const kinds = new Set(
+      styleTarget.ids.map((id): StyleContext => {
+        const element = sync?.view.elements.get(id)
+        if (element?.kind === 'shape') return element.shapeStyle === 'sticky' ? 'note' : 'shape'
+        return element?.kind === 'text' || element?.kind === 'connector' || element?.kind === 'stroke' ? element.kind : 'other'
+      }),
+    )
+    return kinds.size === 1 ? [...kinds][0] : 'other'
+    // The view changes in place; `change.revision` says when.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [change.revision, styleTarget, sync])
+  const locale = host.init.locale
+  const styleHeading = !styleTarget
+    ? t('styleNothing')
+    : 'ids' in styleTarget
+      ? counted(t, locale, styleContext === 'other' ? 'elementCount' : `styleCount.${styleContext}`, styleTarget.ids.length)
+      : t(`styleNext.${tool}`)
 
   // The panels below read the selected elements from the page's view, which a pull fills after the
   // engine's revision moved: once a pull changed a selected element, they read it again (else the
@@ -498,8 +605,16 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     [editor, host, selectionRef, state?.page, sync],
   )
   const onShape = useCallback((shape: string) => void changeShape(shape), [changeShape])
-  /** A library cell dragged over the page: the canvas previews it and makes the shape where it is let go. */
-  const dragShape = useCallback((drag: ShapeDrag) => canvasApi.current?.libraryDrag(drag), [])
+  /**
+   * A picker cell dragged over the page: the canvas previews it and makes the shape where it is let
+   * go, selected; the picker closes and, unless the tool is locked, the tool goes back to Select.
+   */
+  const dragShape = useCallback((drag: ShapeDrag) => {
+    canvasApi.current?.libraryDrag(drag)
+    if (drag.phase !== 'drop') return
+    setPicker(false)
+    if (!toolLock) setTool('select')
+  }, [toolLock])
 
   // A single selected mind-map node gets its map's controls in the panel.
   const mindNode = useStable(useMemo<MindNodeState | null>(() => {
@@ -623,7 +738,9 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       const open = latest.current.doc
       return open ? open.invoke<Uint8Array>('renderScheme', scheme, x, y, scale, width, height) : Promise.resolve(new Uint8Array())
     },
-    [scheme],
+    // A new `render` draws the minimap again: the scheme changed, or the engine took picture bytes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scheme, picturesGiven],
   )
 
   // The page tabs, kept while the pages' ids and names stay (the board's other changes do not draw them again).
@@ -636,50 +753,85 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   // The frame's rail, actions and panel, kept as the same elements between changes of the
   // board, so a commit does not render them again (the commit budget).
   const rail = useMemo(() => (readOnly ? null : <ToolRail tools={tools} active={activeTool} onSelect={selectRail} />), [activeTool, readOnly, selectRail, tools])
-  const actions = useMemo(
-    () => (
-      <>
-        {readOnly ? null : (
-          <KitElement id="control:templates">
-            <IconButton icon={LayoutTemplate} label={t('templates')} onClick={() => setTemplates(true)} data-testid="board-templates-open" />
-          </KitElement>
-        )}
-        <KitElement id="control:shortcuts">
-          <ShortcutsButton />
-        </KitElement>
-      </>
-    ),
-    [readOnly, t],
-  )
-  // With something selected or a drawing tool in hand, the style sections come first and the
-  // library folds to one row; with nothing to style, the library is open on top.
-  const busy = !readOnly && styleTarget != null
+  // The editor's own menu rows (menus.ts): what the keys, the rail and the canvas menu do, the
+  // dialogs, the stacking order on the selection, the frame's zoom and the view's toggles. The keys
+  // go back to the canvas after each (a menu took the focus).
+  kitRow.current = (command: string) => {
+    const name = command.slice('kit:'.length)
+    const api = canvasApi.current
+    const ids = selectionRef.current
+    const order = ORDER_ROWS.find((item) => item.name === name)
+    const insert = INSERT_TOOLS.find((item) => item.name === name)
+    // Shape picks the shape tool with the shape used last and opens the picker beside the rail.
+    if (insert?.rail === 'shape') {
+      if (ui.state('tool:shape').denied) return
+      setTool('shape')
+      setPicker(true)
+      return
+    }
+    if (insert) return railRow.current(insert.rail)
+    if (order) {
+      if (ids.length) void editor.run('element.reorder', { ids, placement: order.placement })
+    } else if (name.startsWith('view.zoom')) void editor.run(name)
+    else
+      switch (name) {
+        case 'edit.cut':
+          api?.cut()
+          break
+        case 'edit.copy':
+          api?.copy()
+          break
+        case 'edit.paste':
+          api?.paste()
+          break
+        case 'edit.selectAll':
+          api?.selectAll()
+          break
+        case 'tool.link':
+          railRow.current('link')
+          return
+        case 'diagram.fromText':
+          setFromText(true)
+          return
+        case 'template.open':
+          setTemplates(true)
+          return
+        case 'view.minimap':
+          setMinimapShown((shown) => !shown)
+          break
+        case 'view.stylePanel':
+          setPanelShown((shown) => !shown)
+          break
+      }
+    api?.focus()
+  }
   const panels = useMemo(() => {
-    // A read-only board has nothing to style and no shapes to place: no panel at all.
-    if (readOnly) return null
-    const library = <ShapeLibrary key="library" previews={previews} active={tool === 'shape' ? shapeType : null} folded={busy} onPick={pickShape} onDrag={dragShape} />
-    const style = <StylePanel key="style" target={styleTarget} onApply={applyStyle} shape={shapeChoice} onShape={onShape} />
-    const mind = mindNode ? <MindMapSection key="mind" node={mindNode} onGrow={grow} /> : null
-    const card = cardState ? <CardSection key="card" card={cardState} onRetarget={() => void retarget()} onCaption={() => canvasApi.current?.edit(cardState.id)} /> : null
+    // A read-only board has nothing to style: no panel at all; View › Style panel hides it.
+    if (readOnly || !panelShown) return null
     return (
       <KitElement id="panel:style">
-        <Panel side="right" width={232} title={t('style')} testId="board-style">
-          <div className="board-panel-order" data-first={busy ? 'style' : 'library'} data-testid="board-panel-order">
-            {busy ? [style, mind, card, library] : [library, style, mind, card]}
-          </div>
+        <Panel side="right" width={248} title={t('style')} className="board-style-dock" testId="board-style">
+          <StylePanel target={styleTarget} context={styleContext} heading={styleHeading} onApply={applyStyle} shape={shapeChoice} onShape={onShape} />
+          {mindNode ? <MindMapSection node={mindNode} onGrow={grow} /> : null}
+          {cardState ? <CardSection card={cardState} onRetarget={() => void retarget()} onCaption={() => canvasApi.current?.edit(cardState.id)} /> : null}
         </Panel>
       </KitElement>
     )
-  }, [applyStyle, busy, cardState, dragShape, grow, mindNode, onShape, pickShape, previews, readOnly, retarget, shapeChoice, shapeType, styleTarget, t, tool])
+  }, [applyStyle, cardState, grow, mindNode, onShape, panelShown, readOnly, retarget, shapeChoice, styleContext, styleHeading, styleTarget, t])
+  // The picker opens beside the rail's Shape button, 8px past the rail's edge.
+  const pickerAnchor = picker && !readOnly ? document.querySelector('[data-kit-ui-id="tool:shape"]') : null
+  const railEdge = pickerAnchor?.closest('.kui-tool-rail')?.getBoundingClientRect().right
+  const pickerOffset = pickerAnchor && railEdge != null ? Math.max(0, railEdge - pickerAnchor.getBoundingClientRect().right) + 8 : 8
 
   return (
     <EditorFrame
       tabs={tabs}
+      // Saves on its own a moment after the last change and when the page goes away (as every kit).
+      autosave
       defaultTab={DEFAULT_TAB}
       canvas={canvas}
       zoom={zoom}
       rail={rail}
-      actions={actions}
       exportOptions={exportOptions}
       ownKeys={manifest.ui.keys}
       shortcuts={shortcuts}
@@ -714,6 +866,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
             area={state?.area ?? null}
             revision={change.revision}
             render={render}
+            keepPicture={keepPicture}
+            minimap={minimapShown}
             t={t}
             handle={canvas}
             api={canvasApi}
@@ -730,6 +884,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       {linkDialog ? <LinkDialog initial={linkDialog} onDone={placeLink} onClose={() => setLinkDialog(null)} /> : null}
       {templates ? <TemplateGallery onPick={insertTemplate} onClose={() => setTemplates(false)} /> : null}
       {fromText && !readOnly ? <FromTextDialog preview={previewText} onInsert={insertText} onClose={closeFromText} /> : null}
+      {readOnly ? null : <ShapeLibrary previews={previews} active={tool === 'shape' ? shapeType : null} anchor={pickerAnchor} offset={pickerOffset} open={pickerAnchor != null} onClose={closePicker} onPick={pickShape} onDrag={dragShape} />}
     </EditorFrame>
   )
 }

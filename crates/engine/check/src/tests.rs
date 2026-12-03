@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
-use kition_board_kdm::blobs::SharedBlobs;
+use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{BoardModel, create_replica};
 use kition_kit::diagnostics::{Diagnostic, Severity};
 use kition_kit::kdm::{ActorId, ObjectId, Origin};
@@ -11,23 +11,20 @@ use crate::check;
 
 struct Board {
     session: KitSession<BoardModel>,
-    blobs: SharedBlobs,
 }
 
 impl Board {
     fn new() -> Self {
         let replica = create_replica("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
-        let blobs = SharedBlobs::default();
-        let session = KitSession::from_replica(replica, Box::new(blobs.clone())).unwrap();
-        Self { session, blobs }
+        let session = KitSession::from_replica(replica, Box::new(PictureCache::default())).unwrap();
+        Self { session }
     }
 
     fn run(&mut self, command: &str, params: Value) -> Value {
-        let mut blobs = self.blobs.clone();
         let page = self.session.model().pages()[0].id.clone();
         self.session
             .execute(&Origin::person("person:test"), |model, tx| {
-                let mut ctx = kition_board_model::Ctx { blobs: &mut blobs, doc_id: "doc", active_page: Some(&page) };
+                let mut ctx = kition_board_model::Ctx { doc_id: "doc", active_page: Some(&page) };
                 kition_board_model::run(model, tx, &mut ctx, command, &params)
             })
             .unwrap()
@@ -43,7 +40,7 @@ impl Board {
     }
 
     fn check(&self) -> Vec<Diagnostic> {
-        check(self.session.model(), &self.blobs)
+        check(self.session.model())
     }
 
     fn codes(&self) -> Vec<String> {
@@ -137,13 +134,20 @@ fn connectors_through_nodes_and_dangling_bindings() {
 }
 
 #[test]
-fn pictures_without_bytes_and_cards_without_targets() {
+fn pictures_without_an_asset_and_cards_without_targets() {
     let mut board = Board::new();
-    let png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAwMDAwMAAAA0EAf9n8uLhAAAAAElFTkSuQmCC";
-    board.run("image.insert", json!({ "data": png, "mime": "image/png", "position": [0, 0], "size": [40, 40] }));
-    assert_eq!(count(&board.codes(), "board.image-missing-blob"), 0, "the bytes are in the board");
-    let without = check(board.session.model(), &SharedBlobs::default());
-    assert_eq!(without.iter().filter(|found| found.code == "board.image-missing-blob").count(), 1);
+    let hash = "ab".repeat(32);
+    let image = json!({ "ref": format!("kition-asset:{hash}"), "mime": "image/png", "size": 67 });
+    let picture =
+        board.run("image.insert", json!({ "image": image, "position": [0, 0], "size": [40, 40] }))["created"][0].as_str().unwrap().to_owned();
+    assert_eq!(count(&board.codes(), "board.image-no-asset"), 0, "the picture names its asset; its bytes are the host's");
+    // A picture whose `image` is not a reference (a value written around the commands).
+    let id = ObjectId::from_string(&picture);
+    board
+        .session
+        .execute(&Origin::person("person:test"), |_, tx| Ok(tx.set(&id, "image", json!({ "hash": hash, "mime": "image/png", "size": 67 }))?))
+        .unwrap();
+    assert_eq!(count(&board.codes(), "board.image-no-asset"), 1);
 
     // A card's target is checked only when files are lent.
     board.run("card.add", json!({ "file": "plans/Missing.md", "position": [0, 200] }));

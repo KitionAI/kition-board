@@ -353,23 +353,34 @@
 }
 
 /*
- * The shape library (panels/ShapeLibrary.tsx), its cells Tessera's Gallery: the engine's pictures are
- * stroked in currentColor, so they take the host's text colour in light and dark.
+ * The shape picker (panels/ShapeLibrary.tsx), a popover beside the rail, its cells Tessera's Gallery:
+ * the engine's pictures are stroked in currentColor, so they take the host's text colour in light
+ * and dark.
  */
+.kui-anchored-panel.board-shape-picker {
+  padding: 12px;
+}
+
 .board-library {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 12px;
+}
+
+.board-library-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .board-library-none,
 .board-library-heading {
-  font-size: var(--kui-font-size-xs);
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
 }
 
 .board-library-heading {
-  margin-bottom: 4px;
+  font-weight: 500;
 }
 
 .board-library-picture {
@@ -382,34 +393,171 @@
   overflow: visible;
 }
 
-/* The style panel: its controls are Tessera's (ColorGrid, Segmented, NumberField, Select). */
+/* The rail's Shape button opens the picker: the same corner mark as a slot with a flyout. */
+.kui-tool-slot:has(> [data-kit-ui-id='tool:shape'])::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  border-left: 4px solid transparent;
+  border-bottom: 4px solid var(--kit-text-muted);
+  pointer-events: none;
+}
+
+/*
+ * The style panel (panels/StylePanel.tsx): a white surface with a hairline left edge; everything in
+ * it 16px from both edges; 12px between rows, 16px and a hairline between sections; every labelled
+ * row a 72px label column and the control filling the rest. Its controls are Tessera's (ColorGrid,
+ * Segmented, Slider, NumberField, Select).
+ */
+.kui-panel.board-style-dock {
+  box-sizing: border-box;
+  background: var(--kit-surface);
+}
+
+.board-style-dock > .kui-panel-header {
+  height: 40px;
+  padding: 0 16px;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-md);
+}
+
 .board-style {
   display: flex;
   flex-direction: column;
 }
 
-.board-style-scope,
-.board-style-empty {
-  padding: 8px 12px;
+.board-style-heading {
+  padding: 0 16px 12px;
+  color: var(--kit-text-muted);
   font-size: var(--kui-font-size-sm);
+  line-height: 1.4;
 }
 
-.board-style .kui-panel-section-body > .kui-element {
+.board-style-lead {
+  padding: 0 16px 16px;
+}
+
+.board-style-dock .kui-panel-section {
+  border-top: 1px solid var(--kit-border);
+  border-bottom: 0;
+}
+
+.board-style-dock .kui-panel-section-header {
+  height: 40px;
+  padding: 0 16px;
+}
+
+.board-style-dock .kui-panel-section-toggle {
+  height: 32px;
+  padding: 0;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-md);
+  font-weight: 600;
+}
+
+.board-style-dock .kui-panel-section-chevron {
+  color: var(--kit-text-muted);
+}
+
+.board-style-dock .kui-panel-section-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  padding: 0 16px 16px;
 }
 
-/* The shape type's drop-down with its label before it, as Tessera's Choice lays its own out. */
-.board-choice {
+.board-style-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  min-height: 28px;
+}
+
+.board-style-label {
+  overflow: hidden;
+  padding-right: 8px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-style-control {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: var(--kui-font-size-sm);
+  min-width: 0;
 }
 
-.board-choice .kui-select {
+/* Icon and word segments across the control column, on one quiet track. */
+.board-style-dock .kui-segmented[data-fill] {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface-muted);
+}
+
+.board-style-dock .kui-segmented[data-fill] > * {
+  height: var(--kui-control-2xs);
+  border-radius: var(--kui-radius-md);
+}
+
+/* The palette in a fixed grid of 24px swatches, the colour of one's own as the last cell. */
+.board-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 24px);
+  gap: 6px;
+}
+
+.board-swatches .kui-color-grid {
+  display: contents;
+}
+
+.board-swatches .kui-swatch {
+  border-radius: var(--kui-radius-md);
+}
+
+.kui-swatch-button.board-swatch-custom {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: var(--kui-radius-md);
+}
+
+/* A number with steppers: minus, the box, plus. */
+.board-style-stepper {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.board-style-stepper .kui-number-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Opacity: the slider, then the value in a compact box. */
+.board-style-opacity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.board-style-opacity .kui-range {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.board-style-opacity .kui-number-field {
+  flex: none;
+}
+
+.board-style-dock .kui-select {
   min-width: 0;
 }
 
@@ -621,23 +769,14 @@
   padding: 0 6px;
 }
 
-/* The side panel puts its sections in the order App.tsx chooses (style first, or the library first). */
-.board-panel-order {
-  display: contents;
+/* A picker cell dragged toward the canvas: the Gallery's copy under the pointer (the canvas under it takes the drop). */
+.kui-gallery-drag-preview:has(.board-library-ghost) {
+  pointer-events: none;
 }
 
-/* The folded library: one row of the same cells, scrolled sideways. */
-.board-library-row {
-  display: flex;
-  gap: 4px;
-  padding: 0 12px 4px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-/* A library cell dragged toward the canvas: the Gallery's copy under the pointer. */
 .board-library-ghost {
   display: flex;
+  pointer-events: none;
   padding: 4px;
   border: 1px solid var(--kit-primary);
   border-radius: var(--kui-radius-md);

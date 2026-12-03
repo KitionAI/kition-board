@@ -2,7 +2,9 @@
 //! per code of `agent/checks.json` that `board_check` reports on it. `cargo run -p kition-board-kit --example checks -- conformance [fixture names]` (with names,
 //! only those are written; the others keep their bytes).
 //!
-//! Two fixtures are written below the commands, since no command makes their state:
+//! Three fixtures are written below the commands, since no command makes their state:
+//! - `check-image-no-asset`: a picture whose `image` names a path instead of an asset the host
+//!   keeps (`kition-asset:<sha256>`).
 //! - `check-dangling-binding`: a connector end bound to an element that does not exist. Opening
 //!   the file detaches it (rule V6); `board_check` reports the end the file had dangling while it
 //!   stays detached.
@@ -67,13 +69,11 @@ fn main() -> Result<(), String> {
             board("Cards.kboard", |doc| doc.execute("card.add", json!({ "file": "plans/Missing.md", "position": [0, 0] })).map(|_| ()))?,
         ),
         (
-            "check-image-missing-blob.kboard",
+            "check-image-no-asset.kboard",
             board("Pictures.kboard", |doc| {
-                let payload = json!({ "type": "application/x-kition-board+json", "version": 1, "elements": [{
-                    "ref": "picture", "kind": "image", "position": { "x": 0, "y": 0 }, "size": { "w": 200, "h": 120 },
-                    "image": { "hash": "0000000000000000000000000000000000000000000000000000000000000000", "mime": "image/png", "size": 67 },
-                }] });
-                doc.execute("edit.paste", json!({ "payload": payload })).map(|_| ())
+                let image = json!({ "ref": format!("kition-asset:{}", "0".repeat(64)), "mime": "image/png", "size": 67 });
+                let made = doc.execute("image.insert", json!({ "image": image, "position": [0, 0], "size": [200, 120] }))?;
+                write_raw(doc, &created(&made), "image", json!({ "ref": "pictures/chart.png", "mime": "image/png", "size": 67 }))
             })?,
         ),
         (

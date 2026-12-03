@@ -17,10 +17,8 @@
 
 mod common;
 
-use std::collections::BTreeMap;
-
 use common::*;
-use kition_board_kdm::blobs::SharedBlobs;
+use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{End, file, root_id, schema};
 use kition_kit::kdm::{ActorId, Origin, Replica, Tx, Version};
 use kition_kit::session::KitSession;
@@ -34,7 +32,7 @@ fn agent() -> Origin {
 /// repair, then opened (`file::open_file` repairs once). Opening changed the broken state, and a
 /// second repair writes nothing.
 fn opened_file(session: &Session) -> Replica {
-    let saved = file::save_file(session.replica(), BTreeMap::new(), None).unwrap();
+    let saved = file::save_file(session.replica(), None).unwrap();
     let mut replica = file::open_file(&saved.bytes, ActorId::random()).unwrap().replica;
     assert_ne!(replica.state_json().unwrap(), state(session), "opening the broken board repaired it");
     assert!(!file::repair_once(&mut replica).unwrap(), "the repaired board needs no more repair");
@@ -43,7 +41,7 @@ fn opened_file(session: &Session) -> Replica {
 
 /// `session`'s board opened from a file written elsewhere, as a session.
 fn repaired_and_settled(session: &Session) -> Session {
-    KitSession::from_replica(opened_file(session), Box::new(SharedBlobs::default())).unwrap()
+    KitSession::from_replica(opened_file(session), Box::new(PictureCache::default())).unwrap()
 }
 
 /// The session's state needs no more repair: its own (after a merge, an undo or an import) was
@@ -55,7 +53,7 @@ fn settled(session: &Session) {
 
 /// An agent's draft of `session` (`KitSession::fork`) and the version it was made at.
 fn draft(session: &Session) -> (Session, Version) {
-    let draft = session.fork(ActorId::random(), Box::new(SharedBlobs::default())).unwrap();
+    let draft = session.fork(ActorId::random(), Box::new(PictureCache::default())).unwrap();
     let base = draft.version();
     (draft, base)
 }

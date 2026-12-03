@@ -381,8 +381,8 @@ impl BoardModel {
         out
     }
 
-    /// The blob hashes the shown images reference.
+    /// The hashes of the assets the shown pictures reference.
     pub fn image_hashes(&self) -> BTreeSet<String> {
-        self.elements.values().filter_map(|element| element.image.as_ref().map(|blob| blob.hash.clone())).collect()
+        self.elements.values().filter_map(|element| element.image.as_ref().map(|image| image.hash.clone())).collect()
     }
 }

@@ -3,10 +3,11 @@ id: regressions/issue-draft-replica-blobs
 feature: board.agent.draft
 intent: >-
   `kition-board` opens a board from its replica with the pictures it shows: `model.export` of an
-  open board answers its changes and the blobs they reference, `model.open` and `model.import`
-  take them, and the replica is the same board with no picture missing, editable apart from the
-  file. An agent's headless draft (KHP A12) is such a replica; the kit sent no blobs and took
-  none, so a draft of a board with a picture lost the picture's bytes.
+  open board answers its changes, which carry each picture as its asset reference and no blobs,
+  `model.open` and `model.import` take them (and refuse blobs), and the replica is the same board
+  with the same pictures, editable apart from the file. An agent's headless draft (KHP A12) is such
+  a replica; before, pictures were bytes beside the changes, and a draft that did not get them
+  lost the picture.
 layer: gate
 source:
   kind: probe

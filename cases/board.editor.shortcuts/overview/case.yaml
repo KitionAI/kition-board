@@ -2,7 +2,7 @@ format: 1
 id: board.editor.shortcuts/overview
 feature: board.editor.shortcuts
 intent: >-
-  The ? key and the header's Keyboard shortcuts button show the shortcuts (tools, edit, text and
+  The ? key and Keyboard shortcuts in the top bar's ⋯ menu show the shortcuts (tools, edit, text and
   mind maps, view); closed, the keys go to the canvas again without a click.
 layer: gate
 dimension: function

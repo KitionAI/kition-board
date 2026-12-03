@@ -10,7 +10,7 @@ headless `kition-board` executable.
 | Kition SDK: `kition-kdm`, `kition-kit-process-protocol` | Apache-2.0 | the Kition SDK crates above |
 | serde, serde_json | MIT OR Apache-2.0 | direct |
 | zip | MIT | direct (the `.kboard` container) |
-| sha2 | MIT OR Apache-2.0 | direct (blob hashes) |
+| sha2 | MIT OR Apache-2.0 | direct (parameter digests) |
 | thiserror | MIT OR Apache-2.0 | direct |
 | ttf-parser | MIT OR Apache-2.0 | direct (text metrics) |
 | resvg, usvg | Apache-2.0 OR MIT | direct (the raster and the PNG and SVG exports) |

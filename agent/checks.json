@@ -6,10 +6,10 @@
     "fixture": "check-card-target-missing.kboard"
   },
   {
-    "code": "board.image-missing-blob",
+    "code": "board.image-no-asset",
     "severity": "error",
-    "summary": "A picture's bytes are not in the board, so it shows as a placeholder.",
-    "fixture": "check-image-missing-blob.kboard"
+    "summary": "A picture names no asset the host keeps (its image is not a kition-asset: reference), so it shows as a placeholder.",
+    "fixture": "check-image-no-asset.kboard"
   },
   {
     "code": "board.dangling-binding",

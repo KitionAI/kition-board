@@ -2,7 +2,7 @@ format: 1
 id: board.editor.library-drag/drop
 feature: board.editor.library-drag
 intent: >-
-  A library cell dragged onto the canvas makes that shape where it is let go, as one element.add,
+  A shape picker cell dragged onto the canvas makes that shape where it is let go, as one element.add,
   previewed over the canvas while dragged; a click on a cell still picks the shape tool.
 layer: gate
 dimension: function

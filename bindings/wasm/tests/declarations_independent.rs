@@ -61,8 +61,9 @@ use kition_board_kit::BoardDocument;
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 
-/// A 1 × 1 PNG.
-const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+/// A 1 × 1 PNG's asset reference, as the host's asset store answers it.
+const PNG: &str =
+    r#"{"ref":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1}"#;
 
 fn created(answer: &Value) -> Vec<String> {
     answer["created"].as_array().unwrap_or_else(|| panic!("no created in {answer}")).iter().map(|id| id.as_str().unwrap().to_owned()).collect()
@@ -111,7 +112,8 @@ pub fn fixture() -> (BoardDocument, Vec<(String, String)>) {
     role("$G", text_of(&g["group"]));
     let s = doc.execute("stroke.add", json!({"page":page,"points":[[0,900],[100,950]]})).unwrap();
     role("$S", text_of(&s["created"][0]));
-    let i = doc.execute("image.insert", json!({"page":page,"data":PNG,"position":[1200,0],"size":[100,100]})).unwrap();
+    let png: Value = serde_json::from_str(PNG).unwrap();
+    let i = doc.execute("image.insert", json!({"page":page,"image":png,"position":[1200,0],"size":[100,100]})).unwrap();
     role("$I", text_of(&i["created"][0]));
     let card = doc.execute("card.add", json!({"page":page,"url":"https://example.com","position":[1200,400]})).unwrap();
     role("$CARD", text_of(&card["created"][0]));
@@ -596,13 +598,13 @@ const ROWS: &[Row] = &[
     r("card.add", r#"{"page":"$P","url":"https://example.org"}"#, "part", &[("$P", "~geometry", "-")]),
     r(
         "image.insert",
-        r#"{"page":"$P","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==","position":[0,0],"size":[10,10]}"#,
+        r#"{"page":"$P","image":{"ref":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1},"position":[0,0],"size":[10,10]}"#,
         "part",
         &[("$P", "-", "-")],
     ),
     r(
         "image.insert",
-        r#"{"page":"$P","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}"#,
+        r#"{"page":"$P","image":{"ref":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1}}"#,
         "part",
         &[("$P", "~geometry", "-")],
     ),

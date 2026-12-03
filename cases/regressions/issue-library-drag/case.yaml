@@ -2,8 +2,8 @@ format: 1
 id: regressions/issue-library-drag
 feature: board.editor.library-drag
 intent: >-
-  A library cell dragged onto the canvas makes that shape (a diamond) centred where it was let
-  go, previewed while it is dragged, selected, with the tool still Select; a click on a cell
+  A shape picker cell dragged onto the canvas makes that shape (a diamond) centred where it was let
+  go, previewed while it is dragged, selected, with the tool Select again and the picker closed; a click on a cell
   still makes it the shape tool. Before, a shape from the library had to be clicked and then
   drawn on the canvas.
 layer: gate

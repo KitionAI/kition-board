@@ -3,12 +3,15 @@ import { connectHost, createKitStrings, defineKitUi } from '@kition/sdk/editor'
 import '@kition/sdk/editor/styles.css'
 import './app.css'
 import { App } from './App'
+import './commandIcons'
+import { boardMenus } from './menus'
 import { CATALOGS, phrasesFor } from './strings'
 import { TOOLS } from './tools'
 import manifest from '../../kit.json'
 
-/** Every element this editor draws besides engine commands and menus (Kit UI protocol section 9). */
+/** Every element this editor draws besides engine commands: its menus and their own rows, the rail, the panel (Kit UI protocol section 9). */
 const KIT_UI = defineKitUi({
+  menus: boardMenus(createKitStrings(CATALOGS, 'en-US')),
   tools: [
     ...TOOLS.map((tool) => ({ id: `tool:${tool.id}`, label: CATALOGS['en-US'][tool.label] ?? tool.label })),
   ],
@@ -18,10 +21,7 @@ const KIT_UI = defineKitUi({
   ],
   tabs: [],
   groups: [],
-  controls: [
-    { id: 'control:templates', label: 'Templates' },
-    { id: 'control:shortcuts', label: 'Keyboard shortcuts' },
-  ],
+  controls: [],
 })
 
 /**

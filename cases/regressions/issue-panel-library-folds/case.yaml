@@ -2,9 +2,10 @@ format: 1
 id: regressions/issue-panel-library-folds
 feature: board.editor.panel-order
 intent: >-
-  With something selected the shape library folds to one row under the style sections, and with
-  nothing selected it is open on top of the panel with its search. Before, the library always
-  took about 570 pixels at the top of the panel.
+  The shapes are chosen in a picker that the rail's Shape button opens beside the rail, level
+  with the button, the current shape marked; a shape picked there is the one the tool draws, and
+  the side panel holds no shape library. Before, the library took about 570 pixels at the top of
+  the side panel, and later the bottom of it, out of sight.
 layer: gate
 dimension: function
 source:

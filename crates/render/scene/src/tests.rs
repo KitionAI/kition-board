@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
-use kition_board_kdm::blobs::SharedBlobs;
+use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{BoardModel, create_replica};
 use kition_kit::kdm::{ActorId, ObjectId, Origin};
 use kition_kit::session::KitSession;
@@ -14,23 +14,23 @@ use crate::{Revisions, raster};
 /// A board driven through the engine's commands.
 struct Board {
     session: KitSession<BoardModel>,
-    blobs: SharedBlobs,
+    /// The picture bytes the engine was given (as the editor hands them over from the host).
+    blobs: PictureCache,
 }
 
 impl Board {
     fn new() -> Self {
         let replica = create_replica("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
-        let blobs = SharedBlobs::default();
+        let blobs = PictureCache::default();
         let session = KitSession::from_replica(replica, Box::new(blobs.clone())).unwrap();
         Self { session, blobs }
     }
 
     fn run(&mut self, command: &str, params: Value) -> Value {
-        let mut blobs = self.blobs.clone();
         let page = self.session.model().pages()[0].id.clone();
         self.session
             .execute(&Origin::person("person:test"), |model, tx| {
-                let mut ctx = kition_board_model::Ctx { blobs: &mut blobs, doc_id: "doc", active_page: Some(&page) };
+                let mut ctx = kition_board_model::Ctx { doc_id: "doc", active_page: Some(&page) };
                 kition_board_model::run(model, tx, &mut ctx, command, &params)
             })
             .unwrap()
@@ -58,7 +58,7 @@ impl Board {
 }
 
 /// A 2 × 2 PNG, all red.
-const RED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAwMDAwMAAAA0EAf9n8uLhAAAAAElFTkSuQmCC";
+const RED_PNG: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x02\x00\x00\x00\x02\x08\x02\x00\x00\x00\xfd\xd4\x9a\x73\x00\x00\x00\x12\x49\x44\x41\x54\x78\x9c\x63\xf8\xcf\xc0\xc0\xc0\xc0\xc0\xc0\xc0\x00\x00\x0d\x04\x01\xff\x67\xf2\xe2\xe1\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
 
 #[test]
 fn every_shape_type_draws_its_outline_and_label() {
@@ -129,12 +129,23 @@ fn text_frames_cards_and_pictures() {
     let link = board.svg(link["created"][0].as_str().unwrap());
     assert!(link.contains(">kition.ai</tspan>"), "{link}");
 
-    let picture = board.run("image.insert", json!({ "data": RED_PNG, "mime": "image/png", "position": [0, 0], "size": [40, 40], "alt": "red" }));
+    // A picture names the host's asset: the editor's fragment holds the reference over the
+    // placeholder, never bytes; what the engine draws itself inlines the bytes it was given, and
+    // draws the placeholder without them.
+    let hash = kition_kit::session::sha256_hex(RED_PNG);
+    let image = json!({ "ref": format!("kition-asset:{hash}"), "mime": "image/png", "size": RED_PNG.len() });
+    let picture = board.run("image.insert", json!({ "image": image, "position": [0, 0], "size": [40, 40], "alt": "red" }));
     let picture = picture["created"][0].as_str().unwrap().to_owned();
     let reference = board.svg(&picture);
-    assert!(reference.contains("data-blob=\"") && !reference.contains("base64"), "{reference}");
+    assert!(
+        reference.contains(&format!("data-asset=\"kition-asset:{hash}\"")) && reference.contains("data-placeholder") && !reference.contains("base64"),
+        "{reference}"
+    );
+    let without = board.fragment(&picture, Lod::Full, Pictures::Inline).svg;
+    assert!(!without.contains("<image") && without.contains("stroke-dasharray"), "the placeholder without the bytes: {without}");
+    board.blobs.insert(&hash, RED_PNG).unwrap();
     let inline = board.fragment(&picture, Lod::Full, Pictures::Inline).svg;
-    assert!(inline.contains("href=\"data:image/png;base64,iVBOR"));
+    assert!(inline.contains("href=\"data:image/png;base64,iVBOR"), "{inline}");
 }
 
 #[test]

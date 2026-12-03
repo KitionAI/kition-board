@@ -105,9 +105,9 @@ features:
     dimension: [function, platform]
     priority: P1
     status: has
-    paths: [kit.json, web/src/main.tsx, web/src/App.tsx, web/src/strings.ts, web/src/canvas/BoardCanvas.tsx, web/tests/modes.mjs, web/tests/hand/diagram.mjs]
-    gap: "A menu command that needs more than the selection or the page shown (Rotate's angle, Align's edge, Order's placement, Move page's place) opens kit-editor's parameter dialog, which names the parameters as the engine does (ids, about, placement) and shows the selected elements' ids."
-    cases: [board.platform.display-modes/mode-smoke, regressions/issue-focus-escape-always-taken, regressions/issue-menus-zh, regressions/issue-menu-rows]
+    paths: [kit.json, web/src/main.tsx, web/src/App.tsx, web/src/menus.ts, web/src/commandIcons.ts, web/src/strings.ts, web/src/canvas/BoardCanvas.tsx, web/tests/modes.mjs, web/tests/hand/diagram.mjs]
+    gap: "A menu command that needs more than the selection or the page shown (Rotate's angle, Align's edge, Move page's place, Rename page's name) opens kit-editor's parameter dialog, which names the parameters as the engine does (ids, about, placement) and shows the selected elements' ids."
+    cases: [board.platform.display-modes/mode-smoke, board.platform.display-modes/menus, regressions/issue-focus-escape-always-taken, regressions/issue-menus-zh, regressions/issue-menu-rows]
     since: "2026-11-17"
   - id: board.platform.color-scheme
     title: "The board follows the host's color scheme: in dark, the canvas, the default ink, the colour tokens, the selection handles, the cards (their bodies, preview stand-ins and badge glyphs) and the minimap are drawn for a dark surface, live, nothing moving; a file's own colours, exports, previews and thumbnails stay as they are"
@@ -135,7 +135,7 @@ features:
     cases: [board.platform.document-identity/fork, board.platform.document-identity/no-replica]
     since: "2026-11-20"
   - id: board.file.content-only
-    title: "A .kboard holds the board's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) and the blobs the state references, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored replica"
+    title: "A .kboard holds the board's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) with pictures as asset references and no picture bytes, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored replica"
     dimension: [platform, data-safety]
     priority: P0
     status: has
@@ -269,16 +269,16 @@ features:
     cases: [board.editor.selection-bar/shape, board.editor.selection-bar/neighbour, board.editor.selection-bar/fill-undo, board.editor.selection-bar/hidden, regressions/issue-bar-align, regressions/issue-bar-connector, regressions/issue-bar-menu-escape]
     since: "2026-11-28"
   - id: board.editor.panel-order
-    title: "The side panel makes way: with something selected or a drawing tool in hand the style sections come first and the shape library folds to one row (its header opens it whole); with nothing to style the library is open on top"
+    title: "The style panel: its first line says what it styles (the selection's count and kind, or what the drawing tool makes next), its sections follow the context (shape, connector, sticky note, text, pen), every row 16px in from both edges; the shapes are chosen in a picker beside the rail's Shape button, not in the panel"
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/App.tsx, web/src/panels/ShapeLibrary.tsx, web/src/panels/StylePanel.tsx, web/src/app.css, web/tests/hand/diagram.mjs]
+    paths: [web/src/App.tsx, web/src/tools.ts, web/src/panels/ShapeLibrary.tsx, web/src/panels/StylePanel.tsx, web/src/app.css, web/tests/hand/diagram.mjs]
     target: "Miro"
     cases: [regressions/issue-panel-style-first, regressions/issue-panel-library-folds]
     since: "2026-11-28"
   - id: board.editor.library-drag
-    title: "A shape library cell dragged onto the canvas makes that shape where it is let go (previewed while dragged), one element.add"
+    title: "A shape picker cell dragged onto the canvas makes that shape where it is let go (previewed while dragged), one element.add"
     dimension: [function]
     priority: P1
     status: has
@@ -297,13 +297,13 @@ features:
     cases: [board.editor.empty-hint/three-sentences]
     since: "2026-11-28"
   - id: board.editor.shortcuts
-    title: "The keyboard shortcuts at a glance: the ? key or the header's Keyboard shortcuts button"
+    title: "The keyboard shortcuts at a glance: the ? key or Keyboard shortcuts in the top bar's ⋯ menu"
     dimension: [function]
     priority: P1
     status: has
     paths: [web/src/shortcuts.ts, web/src/App.tsx, web/src/canvas/BoardCanvas.tsx, web/tests/hand/diagram.mjs]
     target: "Miro"
-    gap: "With one shape, sticky note, text or mind-map node selected, ? is typed into it (typing into the selection), so the key shows the shortcuts only when no such element is the selection; the header's Keyboard shortcuts button always does."
+    gap: "With one shape, sticky note, text or mind-map node selected, ? is typed into it (typing into the selection), so the key shows the shortcuts only when no such element is the selection; Keyboard shortcuts in the top bar's ⋯ menu always does."
     cases: [board.editor.shortcuts/overview]
     since: "2026-11-28"
   - id: board.editor.tool-lock
@@ -431,7 +431,7 @@ features:
     priority: P1
     status: has
     paths: [web/src/App.tsx, web/src/panels/PageTabs.tsx, web/src/canvas/BoardCanvas.tsx, web/src/canvas/CanvasMenu.tsx, web/src/canvas/gestures/move.ts, web/tests/hand/viewer.mjs]
-    gap: "The canvas menu on the empty canvas does not open in a read-only board, so Select All is there only as Cmd/Ctrl+A. The View menu holds only page rows, so a viewer has no View menu. The View only badge, the read-only notice and the File menu are the shared editor's."
+    gap: "The canvas menu on the empty canvas does not open in a read-only board, so Select All is there only as Cmd/Ctrl+A. A viewer's menus are File and View (zoom and the minimap); the Page menu, whose rows all edit, is not there. The View only badge, the read-only notice and the File menu are the shared editor's."
     cases: [board.editor.viewer/page-bar, board.editor.viewer/panel, board.editor.viewer/menus, board.editor.viewer/gestures]
     since: "2026-12-02"
   - id: board.text
@@ -508,9 +508,9 @@ features:
     priority: P0
     status: has
     commands: [image.insert, image.setAlt]
-    paths: [crates/engine/model/src/elements.rs, crates/engine/check/src/lib.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/files.rs]
+    paths: [crates/kdm/kdm-model/src/asset.rs, crates/engine/model/src/cards.rs, crates/engine/check/src/lib.rs, bindings/wasm/src/lib.rs, web/src/board/pictures.ts]
     target: "Miro"
-    gap: "Inserting a picture from a lent file (image.insert with `file`) is covered by the command tests, not by the round trip in bindings/wasm/tests/round_trip.rs."
+    gap: "An agent cannot insert a picture headless: image.insert takes the reference the host's asset store answered, and kition-board has no asset store, so it also draws pictures (renders, exports) as placeholders."
     cases: [board.images/save-reopen, regressions/issue-picture-paste]
     since: "2026-11-17"
   - id: board.layout

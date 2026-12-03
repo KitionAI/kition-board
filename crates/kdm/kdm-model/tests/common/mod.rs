@@ -2,7 +2,7 @@
 //! one following the other's changes.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
-use kition_board_kdm::blobs::SharedBlobs;
+use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{BoardModel, ELEMENT, PAGE, create_replica, root_id, schema};
 use kition_kit::kdm::{ActorId, ObjectId, Origin, Replica, Tx};
 use kition_kit::session::KitSession;
@@ -17,13 +17,13 @@ pub fn person() -> Origin {
 /// A new board titled `Plan` with one page.
 pub fn board() -> Session {
     let replica = create_replica("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
-    KitSession::from_replica(replica, Box::new(SharedBlobs::default())).unwrap()
+    KitSession::from_replica(replica, Box::new(PictureCache::default())).unwrap()
 }
 
 /// Another replica of `session`'s document, from its snapshot, under a fresh actor.
 pub fn fork(session: &Session) -> Session {
     let replica = Replica::load(schema(), &session.snapshot().unwrap(), ActorId::random()).unwrap();
-    KitSession::from_replica(replica, Box::new(SharedBlobs::default())).unwrap()
+    KitSession::from_replica(replica, Box::new(PictureCache::default())).unwrap()
 }
 
 /// Takes `from`'s changes since `to`'s version into `to` (repairs included): `to` follows `from`

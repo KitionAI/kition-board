@@ -1,19 +1,19 @@
 /**
- * The editor's tools (the tool rail and their letters): select, hand, the 18 shapes in one slot,
- * sticky note, text, connector, pen, highlighter and eraser in one slot, frame, and picture. All 44
- * shapes are in the library panel (`panels/ShapeLibrary.tsx`), whose groups come from the engine.
+ * The editor's tools (the tool rail and their letters): select, hand, shape, sticky note, text,
+ * connector, pen, highlighter and eraser in one slot, frame, and picture. The shape tool is one rail
+ * button: a click on it opens the shape picker beside the rail (`panels/ShapeLibrary.tsx`, all 44
+ * shapes in the engine's groups), and the button shows the shape it draws next.
  *
  * Ported from Kition's `packages/board-editor/src/components/WhiteboardToolbar.tsx` (`TOOLS`, the
  * shape button and its palette, the picture button) and `WhiteboardShapePalette.tsx`
- * (`WHITEBOARD_PALETTE_SHAPE_TYPES`), on kit-editor's `ToolRail` instead of a floating bar: a slot's
- * flyout replaces the shape palette.
+ * (`WHITEBOARD_PALETTE_SHAPE_TYPES`), on kit-editor's `ToolRail` instead of a floating bar.
  */
 import { ArrowDownIcon as ArrowDown, ArrowLeftIcon as ArrowLeft, ArrowRightIcon as ArrowRight, ArrowUpIcon as ArrowUp, CheckIcon as Check, CircleIcon as Circle, CloudIcon as Cloud, DiamondIcon as Diamond, EraserIcon as Eraser, FileSymlinkIcon as FileSymlink, FrameIcon as Frame, HandIcon as Hand, HeartIcon as Heart, HexagonIcon as Hexagon, HighlighterIcon as Highlighter, ImageIcon, Link2Icon as Link2, MinusIcon as Minus, MousePointer2Icon as MousePointer2, MoveUpRightIcon as MoveUpRight, NetworkIcon as Network, ParallelogramIcon as Parallelogram, PencilIcon as Pencil, PillIcon as Pill, SquareIcon as Square, SquareCheckIcon as SquareCheck, SquareXIcon as SquareX, StarIcon as Star, StickyNoteIcon as StickyNote, TriangleIcon as Triangle, TypeIcon as Type, type IconComponent } from '@kition/tessera/icons/react'
 
 /** What a pointer gesture on the canvas does. */
 export type Tool = 'select' | 'hand' | 'shape' | 'note' | 'mindmap' | 'text' | 'connector' | 'pen' | 'highlight' | 'eraser' | 'frame'
 
-/** The 18 shapes of `shapeType`, in the palette's order (the engine's `SHAPE_TYPES`). */
+/** The rail button's icon for 18 shapes of `shapeType` (the engine's `SHAPE_TYPES`); any other shows the rectangle's. */
 export const SHAPES: ReadonlyArray<{ shape: string; icon: IconComponent }> = [
   { shape: 'rectangle', icon: Square },
   { shape: 'ellipse', icon: Circle },
@@ -42,7 +42,7 @@ export type BoardTool = { id: string; label: string; icon: IconComponent; shortc
 export const TOOLS: readonly BoardTool[] = [
   { id: 'select', label: 'toolSelect', icon: MousePointer2, shortcut: 'V', tool: 'select' },
   { id: 'hand', label: 'toolHand', icon: Hand, shortcut: 'H', tool: 'hand' },
-  ...SHAPES.map(({ shape, icon }) => ({ id: `shape:${shape}`, label: `shape.${shape}`, icon, shortcut: 'R', group: 1, tool: 'shape' as const })),
+  { id: 'shape', label: 'toolShape', icon: Square, shortcut: 'R', tool: 'shape' },
   { id: 'note', label: 'toolNote', icon: StickyNote, shortcut: 'N', tool: 'note' },
   { id: 'mindmap', label: 'toolMindMap', icon: Network, shortcut: 'M', tool: 'mindmap' },
   { id: 'text', label: 'toolText', icon: Type, shortcut: 'T', tool: 'text' },
@@ -59,14 +59,9 @@ export const TOOLS: readonly BoardTool[] = [
 /** The tool a letter picks (the shape letter picks the last shape used). */
 export const TOOL_KEYS: Readonly<Record<string, Tool>> = { v: 'select', h: 'hand', r: 'shape', n: 'note', m: 'mindmap', t: 'text', a: 'connector', p: 'pen', l: 'highlight', e: 'eraser', f: 'frame' }
 
-const RAIL_SHAPES = new Set(SHAPES.map(({ shape }) => shape))
-
-/**
- * The rail id of what the canvas does now. A shape from the library panel that is not one of the
- * rail's 18 lights the shape slot (as its rectangle).
- */
-export function railId(tool: Tool, shapeType: string) {
-  return tool === 'shape' ? `shape:${RAIL_SHAPES.has(shapeType) ? shapeType : 'rectangle'}` : tool
+/** The rail button's icon while the shape tool draws `shapeType`. */
+export function shapeIcon(shapeType: string): IconComponent {
+  return SHAPES.find(({ shape }) => shape === shapeType)?.icon ?? Square
 }
 
 /** A highlighter stroke's look (v1 `DEFAULT_WHITEBOARD_HIGHLIGHT_STYLE`). */

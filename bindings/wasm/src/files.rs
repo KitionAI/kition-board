@@ -6,15 +6,11 @@ use kition_kit::files::FileParam;
 
 /// Every file or folder parameter of the kit's commands.
 /// A card's target is any file; KHP A28 asks for the extensions, so these are the kinds a card
-/// knows (`cards::kind_for_path`). A picture is one `image.insert` reads (`cards::sniff_mime`).
+/// knows (`cards::kind_for_path`). A picture reads no file: `image.insert` takes a reference to an
+/// asset the host keeps.
 const CARD_TARGETS: &[&str] = &["md", "markdown", "ktable", "kboard"];
-const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg"];
 
-pub const FILES: &[FileParam] = &[
-    FileParam::read("card.add", "file", CARD_TARGETS),
-    FileParam::read("image.insert", "file", PICTURES),
-    FileParam::read("card.setTarget", "file", CARD_TARGETS),
-];
+pub const FILES: &[FileParam] = &[FileParam::read("card.add", "file", CARD_TARGETS), FileParam::read("card.setTarget", "file", CARD_TARGETS)];
 
 #[cfg(test)]
 mod tests {

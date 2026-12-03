@@ -77,6 +77,12 @@ try {
   await page.goto(`${origin}/dev.html?modes=classic`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   const kit = page.frameLocator('#kit')
+  /** The export dialog, from File ▸ Export ▸ More export options… (the top bar has no export button). */
+  const openExport = async () => {
+    await kit.getByTestId('ribbon-tab-File').click()
+    await kit.getByTestId('board-file-export-menu').hover()
+    await kit.getByTestId('board-file-export-more').click()
+  }
   const frame = await (await page.$('#kit')).contentFrame()
   await frame.waitForFunction(() => window.kitBoard != null, null, { timeout: 60000 })
   await frame.evaluate(() => document.fonts.ready)
@@ -97,10 +103,10 @@ try {
   const personPage = async () => (await inspect()).page
   const shown = () => board(() => window.kitBoard.shown())
   const selected = () => board(() => window.kitBoard.selection())
-  /** The person's New page, from the View tab, at a known view (100%, world origin at the canvas corner). */
+  /** The person's Add page, from the Page tab, at a known view (100%, world origin at the canvas corner). */
   const ownPage = async () => {
     const before = await personPage()
-    await kit.getByTestId('ribbon-tab-View').click()
+    await kit.getByTestId('ribbon-tab-Page').click()
     await kit.getByTestId('board-cmd-page.add').click()
     await kit.getByTestId('ribbon-tab-Edit').click()
     await until(async () => (await personPage()) !== before && (await shown()).length === 0)
@@ -137,7 +143,7 @@ try {
   const toasts = () => board(() => [...document.querySelectorAll('.kui-toast[data-level=error], [data-testid="board-export-dialog-error"]')].map((node) => node.textContent).join(' | '))
   for (const format of ['png', 'svg', 'pdf']) {
     const before = await fileVersions()
-    await kit.getByTestId('board-export').click()
+    await openExport()
     await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
     await kit.getByTestId('board-export-dialog-file-name').fill('Cylinder proof')
     await kit.getByTestId(`board-export-dialog-format-${format}`).click()
@@ -245,16 +251,18 @@ try {
     `before saving ${beforeSave}, reopened ${reopenedHistory}: ${JSON.stringify(afterReopen ?? null).slice(0, 200)} vs ${filledMoved}`,
   )
 
-  // 3. Templates (case board.templates/editor): each of the six from the template gallery, on a page
-  // of its own; one undo takes it away whole, one redo puts it back; the board saved after all six
-  // reopens with every element.
+  // 3. Templates (case board.templates/editor): each of the six from the template gallery (Insert ›
+  // From template…), on a page of its own; one undo takes it away whole, one redo puts it back; the
+  // board saved after all six reopens with every element.
   await ownPage()
   const placed = []
   for (const template of ['mindmap', 'flowchart', 'roadmap', 'kanban', 'retrospective', 'storyboard']) {
     const before = await elementCount()
-    await kit.getByTestId('board-templates-open').click()
+    await kit.getByTestId('ribbon-tab-Insert').click()
+    await kit.getByTestId('board-control-template.open').click()
     await until(async () => (await kit.getByTestId('board-templates').count()) === 1)
     await kit.getByTestId(`board-template-${template}`).click()
+    await kit.getByTestId('ribbon-tab-Edit').click()
     await until(async () => (await elementCount()) > before)
     // One command: the count does not move again.
     await page.waitForTimeout(300)

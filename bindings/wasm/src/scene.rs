@@ -1,7 +1,8 @@
 //! How the board looks to its editor and its previews (design note 4.2): the extras `elementSvg`
 //! (fragments by appearance revision), `textMetrics` (the engine's line layout, for the editor's
-//! text box and for checking it against the browser), `blob` (a picture's bytes for the page) and
-//! `addFont`, and the raster behind `render`/`renderArea`.
+//! text box and for checking it against the browser), `wantedPictures` and `addPicture` (the
+//! editor hands the engine the bytes of the pictures it draws, read from the host's asset store)
+//! and `addFont`, and the raster behind `render`/`renderArea`.
 
 use std::sync::Arc;
 
@@ -11,7 +12,6 @@ use kition_board_scene::style::{PALETTE, Scheme, field_default};
 use kition_board_scene::{Area, Raster, area};
 use kition_board_text::{Family, LABEL_SIZE, REGULAR, Style, layout};
 use kition_kit::kdm::ObjectId;
-use kition_kit::session::BlobSource;
 use serde_json::{Value, json};
 
 use crate::{BoardDocument, RasterKey};
@@ -439,7 +439,7 @@ impl BoardDocument {
         let parsed = kition_board_model::import::read(params)?;
         let origin = kition_kit::kdm::Origin::system("preview");
         let replica = kition_board_kdm::create_replica("Preview", None, kition_kit::kdm::ActorId::random(), &origin)?;
-        let scratch = kition_board_kdm::blobs::SharedBlobs::default();
+        let scratch = kition_board_kdm::pictures::PictureCache::default();
         let mut session: kition_kit::session::KitSession<kition_board_kdm::BoardModel> =
             kition_kit::session::KitSession::from_replica(replica, Box::new(scratch.clone()))?;
         let (answer, _) = session.execute(&origin, |model, tx| {
@@ -463,11 +463,6 @@ impl BoardDocument {
             "frames": count(Kind::Frame),
             "ignored": answer.get("ignored").and_then(Value::as_u64).unwrap_or(0),
         }))
-    }
-
-    /// A picture's bytes by blob hash (empty when the board does not hold them yet).
-    pub fn blob(&self, hash: &str) -> Vec<u8> {
-        self.blobs.get(hash).map(|bytes| bytes.to_vec()).unwrap_or_default()
     }
 }
 
@@ -501,8 +496,16 @@ mod web {
             self.0.text_metrics(request).map_err(|error| JsError::new(&error))
         }
 
-        pub fn blob(&self, hash: &str) -> Vec<u8> {
-            self.0.blob(hash)
+        /// The asset references of the shown pictures whose bytes the engine was not given, as JSON.
+        #[wasm_bindgen(js_name = wantedPictures)]
+        pub fn wanted_pictures(&self) -> String {
+            serde_json::Value::from(self.0.wanted_pictures()).to_string()
+        }
+
+        /// Gives the engine a picture's bytes from the host's asset store; not an edit.
+        #[wasm_bindgen(js_name = addPicture)]
+        pub fn add_picture(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, JsError> {
+            self.0.add_picture(reference, bytes).map_err(|error| JsError::new(&error))
         }
     }
 }

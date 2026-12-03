@@ -532,7 +532,7 @@ fn connectors_bind_label_and_bend() {
 /// One test touches the host's lent files (a process-wide setting): cards and pictures read
 /// through it.
 #[test]
-fn cards_and_pictures_read_workspace_files_through_the_host() {
+fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     let root = std::env::temp_dir().join(format!("kition-board-cards-{}", std::process::id()));
     std::fs::create_dir_all(root.join("plans")).unwrap();
     let mut doc = board();
@@ -541,11 +541,7 @@ fn cards_and_pictures_read_workspace_files_through_the_host() {
     let other = board();
     let other = other.save(None).unwrap();
     std::fs::write(root.join("plans/Map.kboard"), &other).unwrap();
-    let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
-    png.extend_from_slice(&1600u32.to_be_bytes());
-    png.extend_from_slice(&400u32.to_be_bytes());
-    png.extend_from_slice(b"rest of the picture");
-    std::fs::write(root.join("plans/chart.png"), &png).unwrap();
+    std::fs::write(root.join("plans/chart.png"), b"\x89PNG\r\n\x1a\n a picture in the workspace").unwrap();
     kition_kit::host::set_root(Some(root.clone()));
     kition_kit::host::set_folder("");
 
@@ -569,24 +565,34 @@ fn cards_and_pictures_read_workspace_files_through_the_host() {
     let again = run(&mut doc, "link.retarget", json!({ "from": "plans", "to": "archive/plans" }));
     assert!(again["retargeted"].as_array().unwrap().is_empty(), "idempotent");
 
-    let picture = run(&mut doc, "image.insert", json!({ "file": "plans/chart.png", "alt": "Sales" }));
+    // A picture names an asset the host keeps; the engine reads no picture file, lent or not.
+    let chart = json!({ "ref": format!("kition-asset:{}", "c4".repeat(32)), "mime": "image/png", "size": 1234, "name": "chart.png", "width": 1600, "height": 400 });
+    let picture = run(&mut doc, "image.insert", json!({ "image": chart, "alt": "Sales" }));
+    assert_eq!(picture["asset"], chart["ref"]);
     let picture_id = ids(&picture).remove(0);
     let image = element(&doc, &picture_id);
     assert_eq!(image.size.unwrap().w, 800.0, "scaled down to 800 wide");
     assert_eq!(image.size.unwrap().h, 200.0);
-    assert_eq!(image.image.as_ref().unwrap().mime, "image/png");
-    assert!(doc.has_blob(picture["blob"].as_str().unwrap()));
+    assert_eq!(image.image.as_ref().unwrap().to_json(), chart, "the reference and its properties, as given");
     run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Sales by month" }));
     assert_eq!(element(&doc, &picture_id).register("alt"), Some(&json!("Sales by month")));
-    let pasted =
-        run(&mut doc, "image.insert", json!({ "data": kition_board_kboard::base64_encode(b"GIF89a\x10\x00\x20\x00rest"), "position": [0, 0] }));
+    let gif = json!({ "ref": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "width": 16, "height": 32 });
+    let pasted = run(&mut doc, "image.insert", json!({ "image": gif, "position": [0, 0] }));
     assert_eq!(element(&doc, &ids(&pasted)[0]).size.unwrap().h, 32.0);
-    fails(&mut doc, "image.insert", json!({ "data": kition_board_kboard::base64_encode(b"plain text") }), "invalid-params: the file is not a PNG");
-    fails(&mut doc, "image.insert", json!({ "file": "plans/chart.png", "mime": "image/jpeg" }), "invalid-params");
-    fails(&mut doc, "image.insert", json!({ "file": "plans/missing.png" }), "invalid-params: cannot read");
-    fails(&mut doc, "image.insert", json!({ "file": "../outside.png" }), "invalid-params: cannot read");
+    let plain = run(&mut doc, "image.insert", json!({ "image": { "ref": gif["ref"], "mime": "image/gif", "size": 14 }, "position": [0, 0] }));
+    assert_eq!(element(&doc, &ids(&plain)[0]).size.map(|size| (size.w, size.h)), Some((320.0, 240.0)), "no pixel size: 320 × 240");
+    fails(&mut doc, "image.insert", json!({ "position": [0, 0] }), "invalid-params: `image` is required");
+    fails(&mut doc, "image.insert", json!({ "image": { "ref": "plans/chart.png", "mime": "image/png", "size": 1 } }), "invalid-params: `image.ref`");
+    fails(&mut doc, "image.insert", json!({ "image": { "ref": chart["ref"], "mime": "text/plain", "size": 1 } }), "invalid-params: `image.mime`");
+    fails(&mut doc, "image.insert", json!({ "image": { "ref": chart["ref"], "mime": "image/png", "size": 1u64 << 40 } }), "invalid-params");
+    fails(&mut doc, "image.insert", json!({ "file": "plans/chart.png" }), "invalid-params");
+    fails(&mut doc, "image.insert", json!({ "data": "iVBORw0KGgo=", "mime": "image/png" }), "invalid-params");
     let saved = doc.save(None).unwrap();
-    assert_eq!(kition_board_kboard::read(&saved).unwrap().blobs.len(), 2);
+    assert!(
+        kition_board_kboard::read(&saved).unwrap().extra.is_empty() && !saved.windows(6).any(|window| window == b"blobs/"),
+        "no picture bytes in the file"
+    );
+    assert_eq!(doc.assets().len(), 2);
 
     kition_kit::host::set_root(None);
     // A host that lends nothing still gets its card, without a docId.
@@ -762,7 +768,7 @@ fn mind_maps_grow_collapse_and_turn_in_one_command_each() {
         doc.model(),
         &page,
         &kition_board_scene::area(doc.model(), Some(&page)),
-        &kition_board_kdm::blobs::SharedBlobs::default(),
+        &kition_board_kdm::pictures::PictureCache::default(),
     );
     assert!(!svg.contains("Q4") && svg.contains("Goals"), "a hidden node is not drawn");
     run(&mut doc, "mindmap.collapse", json!({ "node": a }));

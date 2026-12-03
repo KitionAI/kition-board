@@ -2,10 +2,12 @@ format: 1
 id: regressions/issue-panel-style-first
 feature: board.editor.panel-order
 intent: >-
-  With a shape selected, the side panel shows the style sections first and its fill swatches are
-  on the first screen without scrolling; with a drawing tool in hand the style sections come
-  first too. Before, the 44-shape library filled the panel and the selection's style began below
-  its first screen, so every colour change needed a scroll.
+  With a shape selected, the style panel says "1 shape" and shows Fill, Line, Text and Opacity,
+  its fill swatches on the first screen without scrolling; a connector, a sticky note, two
+  elements, the pen and the shape tool each get their own first line and sections, and nothing in
+  the panel passes its content box (16px in from each side). Before, the 44-shape library filled
+  the panel and the selection's style began below its first screen, so every colour change needed
+  a scroll, and rows sat against the panel's left edge or ran past its right.
 layer: gate
 dimension: function
 source:

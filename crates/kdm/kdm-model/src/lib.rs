@@ -3,30 +3,33 @@
 //!
 //! A board is one `Board` object (fixed id [`root_id`]) with an ordered list of `Page`s, each with
 //! an ordered list of `Element`s (back to front). Coupled values live in one `json` register each
-//! (`position`, `size`, `start`, `end`, `points`, `waypoints`, `card`); pictures are `blob`s.
+//! (`position`, `size`, `start`, `end`, `points`, `waypoints`, `card`); a picture's `image` is a
+//! reference to an asset the host keeps (`kition-asset:<sha256>`, [`asset`]), never its bytes.
 //!
 //! - [`view`]: the materialised view ([`BoardModel`]), with bound connector ends derived from their
 //!   targets (design note 1.4).
 //! - [`validate`]: rules V1–V9, the deterministic repair after open, import, undo and redo (1.5).
-//! - [`blobs`]: the blob store and the blob bundle hosts exchange.
+//! - [`asset`]: a picture's reference to the host's asset and the properties stored with it.
+//! - [`pictures`]: the picture bytes the editor hands the engine to draw with, in this session only.
 //! - [`file`]: the `.kboard` file as the document's content (no history): open, save, and take a file into a replica that holds its history (2.3).
 //! - [`outline`]: the polygon shapes' outlines, as fractions of the element's box.
 //!
 //! Ported from Kition's `packages/board-editor/src/kdm` and `packages/board-kit/src/engine`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
 use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica, Schema, Tx};
 use kition_kit::session::{BlobSink, BlobSource, Damage, KitModel, Result};
 use serde_json::{Map, json};
 
-pub mod blobs;
+pub mod asset;
 pub mod element;
 pub mod file;
 pub mod geometry;
 pub mod mindmap;
 pub mod outline;
+pub mod pictures;
 pub mod validate;
 pub mod view;
 
@@ -89,11 +92,6 @@ pub fn create_replica(title: &str, size: Option<Size>, actor: ActorId, origin: &
     Ok(replica)
 }
 
-/// The bytes of the blobs the view's images reference that `source` holds.
-pub fn referenced_blobs(model: &BoardModel, source: &dyn BlobSource) -> BTreeMap<String, Vec<u8>> {
-    model.image_hashes().into_iter().filter_map(|hash| source.get(&hash).map(|bytes| (hash, bytes.to_vec()))).collect()
-}
-
 impl KitModel for BoardModel {
     fn schema() -> Arc<Schema> {
         schema()
@@ -112,19 +110,15 @@ impl KitModel for BoardModel {
         validate::repair(tx)
     }
 
-    /// Opens a `.kboard` file: the replica (repaired once) and its blobs into `blobs`.
-    fn import(_name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
-        let opened = file::open_file(bytes, actor)?;
-        for bytes in opened.blobs.values() {
-            blobs.put(bytes, "application/octet-stream");
-        }
-        Ok(opened.replica)
+    /// Opens a `.kboard` file: the replica, repaired once. The file holds no picture bytes.
+    fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+        Ok(file::open_file(bytes, actor)?.replica)
     }
 
-    /// The board as a `.kboard` file: its content (`content.json`, no history) and the blobs its
-    /// state references.
-    fn export(&self, replica: &Replica, _name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        file::save_file(replica, referenced_blobs(self, blobs), None).map(|saved| saved.bytes)
+    /// The board as a `.kboard` file: its content (`content.json`, no history), pictures as
+    /// references.
+    fn export(&self, replica: &Replica, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+        file::save_file(replica, None).map(|saved| saved.bytes)
     }
 }
 

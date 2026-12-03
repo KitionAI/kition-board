@@ -30,7 +30,6 @@ export class ElementLayer {
   private readonly faded = new Set<string>()
   /** What a gesture drags on top of everything else (a mind-map node and its branch), in page order. */
   private readonly raised = new Set<string>()
-  private readonly urls = new Map<string, Promise<string>>()
   private page: string | null = null
   private lod: Lod = 'full'
   private viewport: Viewport | null = null
@@ -271,24 +270,25 @@ export class ElementLayer {
     if (node.dataset.svg !== drawn) {
       node.innerHTML = svg
       node.dataset.svg = drawn
-      for (const image of node.querySelectorAll('image[data-blob]')) this.picture(image as SVGImageElement)
+      for (const image of node.querySelectorAll('image[data-asset]')) this.picture(image as SVGImageElement)
     }
     node.classList.toggle('board-editing', id === this.editing)
     node.classList.toggle('board-faded', this.faded.has(id))
     this.place(id, node)
   }
 
-  /** Points a picture at an object URL of its blob's bytes. */
+  /**
+   * Points a picture at the address of its asset in the host's store (the one resolver,
+   * `board/pictures.ts`) and hides the placeholder under it once it shows; a picture the host
+   * does not have keeps the placeholder.
+   */
   private picture(image: SVGImageElement) {
-    const hash = image.getAttribute('data-blob')
-    if (!hash) return
-    let url = this.urls.get(hash)
-    if (!url) {
-      url = this.sync.blob(hash).then((bytes) => (bytes.length ? URL.createObjectURL(new Blob([bytes.slice().buffer as ArrayBuffer])) : ''))
-      this.urls.set(hash, url)
-    }
-    void url.then((href) => {
-      if (href) image.setAttribute('href', href)
+    const ref = image.getAttribute('data-asset')
+    if (!ref) return
+    void this.sync.pictureUrl(ref).then((href) => {
+      if (!href) return
+      image.addEventListener('load', () => image.parentNode?.querySelector('[data-placeholder]')?.setAttribute('display', 'none'), { once: true })
+      image.setAttribute('href', href)
     })
   }
 

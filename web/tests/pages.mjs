@@ -192,6 +192,17 @@ try {
   // Duplicate the first page from its menu: the copy is shown with the source's elements.
   await tab(first).click()
   await until(async () => (await personPage()) === first)
+  // No tab carries a menu arrow; the right-click menu of a tab that is not shown offers every page action.
+  step('the shown tab has no menu arrow', (await kit.locator('[data-testid="board-page-menu-arrow"], [data-testid="board-page-tabs"] [role=tab] [aria-haspopup]').count()) === 0)
+  await tab(second).click({ button: 'right' })
+  const offered = await kit.locator('[data-testid^="board-page-menu-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')).filter((id) => id !== 'board-page-menu'))
+  step(
+    "a right-click on a tab that is not shown offers rename, duplicate, move and delete",
+    ['rename', 'duplicate', 'left', 'right', 'delete'].every((item) => offered.includes(`board-page-menu-${item}`)) && (await personPage()) === first,
+    JSON.stringify(offered),
+  )
+  await page.keyboard.press('Escape')
+  await until(async () => (await kit.getByTestId('board-page-menu-rename').count()) === 0)
   await menu(first, 'duplicate')
   await until(async () => (await pageIds()).length === 3 && (await personPage()) !== first)
   const copy = await personPage()

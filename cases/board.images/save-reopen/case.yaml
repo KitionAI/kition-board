@@ -2,7 +2,7 @@ format: 1
 id: board.images/save-reopen
 feature: board.images
 intent: >-
-  A picture inserted from data with image.insert, with alternative text set by image.setAlt, keeps its bytes (in the file) and its alt text through a .kboard save and reopen, and a second save.
+  A picture inserted with image.insert by its asset reference (kition-asset:<sha256>, with its type, size, name and pixel size), with alternative text set by image.setAlt, keeps its reference and its alt text through a .kboard save and reopen, and a second save; the file holds the reference, never the bytes.
 layer: gate
 source:
   kind: synthetic

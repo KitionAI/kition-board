@@ -8,7 +8,6 @@
 
 mod common;
 
-use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use common::*;
@@ -49,22 +48,22 @@ fn timed<R>(label: &str, f: impl FnOnce() -> R) -> (R, Duration) {
 #[test]
 fn open_and_save_at_5000_elements() {
     let replica = big_board();
-    let (saved, fresh) = timed("fresh save", || save_file(&replica, BTreeMap::new(), None).unwrap());
+    let (saved, fresh) = timed("fresh save", || save_file(&replica, None).unwrap());
     let bytes = saved.bytes;
     println!("file: {} bytes", bytes.len());
     let (opened, open) = timed("open", || open_file(&bytes, ActorId::random()).unwrap());
     let base = opened.base;
     let mut session: Session =
-        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::blobs::SharedBlobs::default())).unwrap();
+        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
     assert_eq!(session.model().element_count(), ELEMENTS);
     let page = first_page(&session);
     write(&mut session, |tx| {
         add(tx, &page, shape(0.0, 4000.0, 30.0, 30.0));
         Ok(())
     });
-    let (edited, edit) = timed("save after one edit", || save_file(session.replica(), BTreeMap::new(), Some(&base)).unwrap());
+    let (edited, edit) = timed("save after one edit", || save_file(session.replica(), Some(&base)).unwrap());
     assert_ne!(edited.bytes, bytes);
-    let (again, unchanged) = timed("save with no edit", || save_file(&replica, BTreeMap::new(), Some(&saved.base)).unwrap());
+    let (again, unchanged) = timed("save with no edit", || save_file(&replica, Some(&saved.base)).unwrap());
     assert_eq!(again.bytes, bytes, "the unchanged board saves to the same bytes");
     for (label, took) in [("fresh save", fresh), ("open", open), ("save after an edit", edit), ("save with no edit", unchanged)] {
         assert!(took < Duration::from_secs(10), "{label} took {took:?}");

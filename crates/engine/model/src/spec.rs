@@ -35,7 +35,7 @@ const EDIT: Option<&'static [&'static str]> = Some(&["Edit"]);
 const INSERT: Option<&'static [&'static str]> = Some(&["Insert"]);
 const ARRANGE: Option<&'static [&'static str]> = Some(&["Arrange"]);
 const ALIGN: Option<&'static [&'static str]> = Some(&["Arrange", "Align"]);
-const VIEW: Option<&'static [&'static str]> = Some(&["View"]);
+const PAGE: Option<&'static [&'static str]> = Some(&["Page"]);
 
 /// Every command, in menu order.
 pub const COMMANDS: &[Spec] = &[
@@ -60,7 +60,7 @@ pub const COMMANDS: &[Spec] = &[
     spec("connector.add", "Connector", INSERT),
     spec("template.insert", "Template", None),
     Spec { reads_files: true, ..spec("card.add", "Card", INSERT) },
-    Spec { reads_files: true, ..spec("image.insert", "Picture", INSERT) },
+    spec("image.insert", "Picture", INSERT),
     spec("connector.bind", "Attach connector end", None),
     spec("connector.setLabel", "Connector label", None),
     spec("connector.setWaypoints", "Connector bends", None),
@@ -85,11 +85,11 @@ pub const COMMANDS: &[Spec] = &[
     spec("mindmap.collapse", "Collapse branch", None),
     spec("mindmap.setDirection", "Mind map direction", None),
     spec("mindmap.move", "Move mind-map node", None),
-    spec("page.add", "New page", VIEW),
-    spec("page.rename", "Rename page", VIEW),
-    spec("page.duplicate", "Duplicate page", VIEW),
-    spec("page.delete", "Delete page", VIEW),
-    spec("page.move", "Move page", VIEW),
+    spec("page.add", "New page", PAGE),
+    spec("page.rename", "Rename page", PAGE),
+    spec("page.duplicate", "Duplicate page", PAGE),
+    spec("page.delete", "Delete page", PAGE),
+    spec("page.move", "Move page", PAGE),
     Spec { mutates: false, ..spec("page.activate", "Show page", None) },
     Spec { mutates: false, ..spec("file.export", "Export", None) },
     Spec { mutates: false, ..spec("file.print", "Print", None) },
@@ -409,9 +409,14 @@ pub fn schema(id: &str) -> Option<Value> {
         }
         "image.insert" => json!({
             "page": page(),
-            "file": text("A workspace picture (PNG, JPEG, GIF, WebP, SVG), read once into the board"),
-            "data": text("The picture's bytes as base64 (instead of file)"),
-            "mime": text("The picture's type, checked against its bytes"),
+            "image": required(json!({ "type": "object", "additionalProperties": false, "description": "The picture's asset reference, as the host's asset store answered it (Kit UI protocol section 7k, asset.put); the board stores the reference, never the bytes", "properties": {
+                "ref": required(text("kition-asset:<sha256>: the asset's reference")),
+                "mime": required(choice(&kition_board_kdm::asset::PICTURE_MIMES, "The picture's type")),
+                "size": required(json!({ "type": "integer", "minimum": 0, "maximum": crate::cards::MAX_IMAGE_BYTES, "description": "The picture's size in bytes" })),
+                "name": text("The picture's file name"),
+                "width": json!({ "type": "integer", "minimum": 1, "description": "The picture's width in pixels (with height)" }),
+                "height": json!({ "type": "integer", "minimum": 1, "description": "The picture's height in pixels (with width)" }),
+            } })),
             "position": pair("[x, y]; right of the content when absent"),
             "size": pair("[w, h]; from the picture, at most 800 wide, when absent"),
             "alt": text("Alternative text"),
@@ -598,7 +603,9 @@ pub fn description(id: &str) -> &'static str {
         "card.add" => {
             "Places a card that links to a workspace file (note, table, board or any file) or a web address; the card shows the target's title and opens it."
         }
-        "image.insert" => "Places a picture from a workspace file or base64 bytes (PNG, JPEG, GIF, WebP, SVG); the picture is stored in the board.",
+        "image.insert" => {
+            "Places a picture the host keeps (PNG, JPEG, GIF, WebP, SVG) by its asset reference (kition-asset:<sha256>); the board stores the reference, never the bytes."
+        }
         "connector.bind" => "Moves one end of an existing connector onto an element (at an anchor on its box) or to a free point.",
         "connector.setLabel" => "Sets or removes a connector's label and where along the route it sits (0 to 1).",
         "connector.setWaypoints" => "Replaces a connector's bend points; an empty list returns it to an automatic route.",
@@ -750,7 +757,7 @@ pub fn output(id: &str) -> Option<Value> {
                 "elements": { "type": "integer", "required": true },
                 "area": { "type": "json", "required": true, "description": "The page's document area" } } } },
             "elements": { "type": "integer", "required": true, "description": "Every element on every page" },
-            "missingBlobs": { "type": "array", "required": true, "items": { "type": "string" }, "description": "Pictures whose bytes the board does not hold" },
+            "assets": { "type": "array", "required": true, "items": { "type": "string" }, "description": "The asset references (kition-asset:<sha256>) the board's pictures name, sorted; the host keeps their bytes" },
         } }),
         "file.properties" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "facts": { "type": "array", "required": true, "items": { "type": "object", "additionalProperties": false, "properties": {

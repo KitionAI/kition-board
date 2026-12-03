@@ -7,7 +7,7 @@
 //! | Code | Severity | Fix |
 //! | --- | --- | --- |
 //! | `board.card-target-missing` | error | `card.setTarget` |
-//! | `board.image-missing-blob` | error | `image.insert` |
+//! | `board.image-no-asset` | error | `image.insert` |
 //! | `board.dangling-binding` | error | `connector.bind` |
 //! | `board.card-target-changed` | warning | `card.setTarget` |
 //! | `board.label-overflow` | warning | `element.resize` |
@@ -22,6 +22,9 @@
 //! A card's target is checked only when the host lends files (headless, or a host that answers
 //! `kitionHost.size`): a target the host says does not exist is missing; when the reader cannot
 //! tell (no lent files, no right to read), nothing is reported (design note 3.3).
+//! `board.image-no-asset` reports a picture whose `image` names no asset the host keeps (it is
+//! missing or not a `kition-asset:<sha256>` reference): the bytes are the host's, so the engine
+//! cannot tell whether the host has them, only whether the picture names them.
 //! `board.card-target-changed` compares the `docId` a board card stored with the one its target
 //! board's file names now; other targets' ids come only from the host (`links/resolve`), which
 //! gives them to no engine yet, so they are not checked. `board.dangling-binding` reports the
@@ -38,7 +41,6 @@ use kition_board_scene::fragment::{label_pad, shape_label};
 use kition_board_scene::shapes::label_box;
 use kition_kit::diagnostics::{Diagnostic, Fix, Severity, Target};
 use kition_kit::kdm::ObjectId;
-use kition_kit::session::BlobSource;
 use serde_json::{Value, json};
 
 /// A cell of the grid that finds overlapping boxes without comparing every pair.
@@ -77,16 +79,16 @@ fn label(element: &Element) -> String {
 }
 
 /// What is wrong with the board, errors first.
-pub fn check(model: &BoardModel, blobs: &dyn BlobSource) -> Vec<Diagnostic> {
+pub fn check(model: &BoardModel) -> Vec<Diagnostic> {
     let mut out = Vec::new();
     for (index, page) in model.pages().iter().enumerate() {
-        check_page(model, page, index, blobs, &mut out);
+        check_page(model, page, index, &mut out);
     }
     out.sort_by_key(|found| found.severity);
     out
 }
 
-fn check_page(model: &BoardModel, page: &PageView, index: usize, blobs: &dyn BlobSource, out: &mut Vec<Diagnostic>) {
+fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<Diagnostic>) {
     let elements: Vec<&Element> = model.elements_of(page).collect();
     let on_page: HashSet<&str> = elements.iter().map(|element| element.id.as_str()).collect();
     let mut connected: HashSet<String> = HashSet::new();
@@ -110,14 +112,11 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, blobs: &dyn Blo
         let id = element.id.as_str();
         match element.kind {
             Kind::Image => {
-                if let Some(blob) = element.image.as_ref().filter(|blob| blobs.get(&blob.hash).is_none()) {
+                if element.image.is_none() {
                     out.push(diagnostic(
-                        "board.image-missing-blob",
+                        "board.image-no-asset",
                         Severity::Error,
-                        format!(
-                            "The picture's bytes ({}) are not in the board, so it shows as a placeholder.",
-                            blob.hash.chars().take(12).collect::<String>()
-                        ),
+                        "The picture names no asset (its `image` is not a kition-asset: reference), so it shows as a placeholder.".to_owned(),
                         index,
                         id,
                         Some(("image.insert", json!({ "page": page.id.as_str() }))),
@@ -193,8 +192,8 @@ fn dangling(end: &DanglingEnd, index: usize, verb: &str, after: &str) -> Diagnos
 /// (`file::OpenedFile::detached`): opening repairs them (rule V6 detaches the end), so the state
 /// no longer shows them, but the connector lost its attachment and an agent should attach it
 /// again. Each is reported while its connector is on the board and that end is still free.
-pub fn check_opened(model: &BoardModel, blobs: &dyn BlobSource, detached: &[(ObjectId, DanglingEnd)]) -> Vec<Diagnostic> {
-    let mut out = check(model, blobs);
+pub fn check_opened(model: &BoardModel, detached: &[(ObjectId, DanglingEnd)]) -> Vec<Diagnostic> {
+    let mut out = check(model);
     for (_, end) in detached {
         let Some(connector) = model.element(&end.connector).filter(|element| element.kind == Kind::Connector) else { continue };
         let free = if end.terminal == "start" { &connector.start } else { &connector.end };

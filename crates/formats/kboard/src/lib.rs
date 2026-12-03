@@ -5,9 +5,10 @@
 //! | `mimetype` | STORE, first, no extra field | the ASCII bytes `application/vnd.kition.board+zip` |
 //! | `meta.json` | DEFLATE | [`Meta`] |
 //! | `content.json` | DEFLATE (level 6) | the document's content: the KDM content encoding (kition-sdk data model 7.4), its state and nothing else |
-//! | `blobs/<sha256>` | STORE | one blob's bytes, named by the lower-case hex SHA-256 its KDM value carries |
 //!
-//! The file holds no history (kition-sdk data model 7.3, rule M16b): no change log, no deleted
+//! The file holds no picture bytes: a picture is a reference to an asset the host keeps
+//! (`kition-asset:<sha256>`, the kit asset standard), and a copy sent to someone else is packed with
+//! its assets by the host. The file holds no history (kition-sdk data model 7.3, rule M16b): no change log, no deleted
 //! content, no person's or agent's origin. The history lives in the host's history store.
 //! Any other entry with a safe name is kept byte for byte and written back ([`Container::extra`]).
 //! This crate knows bytes only: what `content.json` holds is the KDM's business
@@ -18,18 +19,16 @@
 //! with `..`, `\`, a leading `/` or a drive letter, duplicate
 //! names, encrypted entries, ZIP64, more than [`MAX_ENTRIES`] entries, an entry over
 //! [`MAX_ENTRY_BYTES`] or a whole archive over [`MAX_TOTAL_BYTES`] uncompressed, a `meta.json`
-//! deflated more than [`MAX_META_RATIO`]:1, and a blob whose bytes do not hash to its name
-//! ([`ContainerError::Damaged`]). A newer `formatVersion` is [`ContainerError::TooNew`].
+//! deflated more than [`MAX_META_RATIO`]:1 ([`ContainerError::Damaged`]). A newer `formatVersion` is [`ContainerError::TooNew`].
 //!
 //! Copied from kition-layout's `.klayout` container (`crates/formats/format/src/container.rs`),
 //! which implements the same layout under its own MIME. The two are meant to become one
 //! parameterised container in kition-sdk.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::io::{Cursor, Read, Write};
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 /// The `.kboard` file's MIME (its stored `mimetype` entry).
 pub const MIME: &str = "application/vnd.kition.board+zip";
@@ -88,15 +87,8 @@ pub struct Container {
     pub meta: Meta,
     /// `content.json`: the KDM content (`Replica::content_snapshot`).
     pub content: Vec<u8>,
-    /// Blob bytes by their SHA-256 (lower-case hex).
-    pub blobs: BTreeMap<String, Vec<u8>>,
     /// Entries this build does not know, by name, kept byte for byte.
     pub extra: Vec<(String, Vec<u8>)>,
-}
-
-/// SHA-256 as lower-case hex.
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Whether `bytes` start like a `.kboard` container: a ZIP whose first local entry is a stored
@@ -202,7 +194,6 @@ pub fn read(bytes: &[u8]) -> Result<Container, ContainerError> {
     }
     let mut meta_bytes = None;
     let mut content = None;
-    let mut blobs = BTreeMap::new();
     let mut extra = Vec::new();
     for (name, data) in entries {
         if name == "mimetype" {
@@ -212,11 +203,6 @@ pub fn read(bytes: &[u8]) -> Result<Container, ContainerError> {
             meta_bytes = Some(data);
         } else if name == CONTENT {
             content = Some(data);
-        } else if let Some(hash) = name.strip_prefix("blobs/") {
-            if sha256_hex(&data) != hash {
-                return Err(damaged(format!("{name}: the bytes do not match their hash")));
-            }
-            blobs.insert(hash.to_owned(), data);
         } else {
             extra.push((name, data));
         }
@@ -233,7 +219,7 @@ pub fn read(bytes: &[u8]) -> Result<Container, ContainerError> {
     }
     let meta: Meta = serde_json::from_value(raw).map_err(|error| damaged(format!("meta.json: {error}")))?;
     let content = content.ok_or_else(|| damaged("no content.json"))?;
-    Ok(Container { meta, content, blobs, extra })
+    Ok(Container { meta, content, extra })
 }
 
 /// Writes a `.kboard` file: the entries in the order of the crate docs, unknown entries last.
@@ -257,11 +243,7 @@ pub fn write(container: &Container) -> Result<Vec<u8>, ContainerError> {
         zip.write_all(&json).map_err(io)?;
         zip.start_file(CONTENT, deflate.compression_level(Some(CONTENT_LEVEL))).map_err(zip_io)?;
         zip.write_all(&container.content).map_err(io)?;
-        for (hash, bytes) in &container.blobs {
-            zip.start_file(format!("blobs/{hash}"), stored).map_err(zip_io)?;
-            zip.write_all(bytes).map_err(io)?;
-        }
-        let known = |name: &str| name == "mimetype" || name == META || name == CONTENT || name.starts_with("blobs/");
+        let known = |name: &str| name == "mimetype" || name == META || name == CONTENT;
         for (name, bytes) in &container.extra {
             if !safe_name(name) || known(name) {
                 continue;

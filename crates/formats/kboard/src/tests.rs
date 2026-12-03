@@ -1,11 +1,9 @@
 use super::*;
 
 fn sample() -> Container {
-    let blob = b"\x89PNG fake".to_vec();
     Container {
         meta: Meta { kit: "kit.board".into(), kdm: 1, schema_version: 1, doc_id: "doc-1".into(), ..Default::default() },
         content: b"content bytes".to_vec(),
-        blobs: BTreeMap::from([(sha256_hex(&blob), blob)]),
         extra: vec![("later/thing.json".into(), b"{}".to_vec())],
     }
 }
@@ -20,20 +18,20 @@ fn round_trips_every_part_with_mimetype_first_and_stored() {
     assert_eq!(back.content, b"content bytes");
     assert_eq!(back.meta.format, FORMAT);
     assert_eq!(back.meta.format_version, FORMAT_VERSION);
-    assert_eq!(back.blobs, sample().blobs);
     assert_eq!(back.extra, sample().extra, "an unknown entry survives");
     assert_eq!(write(&back).unwrap(), bytes, "writing what was read gives the same bytes");
     assert_eq!(write(&sample()).unwrap(), bytes, "the same parts give the same bytes: no entry carries a time");
 }
 
-/// `content.json` is deflated, at a fixed level, between `meta.json` and the blobs; the old entry
+/// `content.json` is deflated, at a fixed level, after `meta.json`, and nothing else the kit writes
+/// follows (no picture bytes: pictures are references to the host's assets); the old entry
 /// `content.bin` is not read (no reader for the old format).
 #[test]
 fn the_content_is_content_json_deflated_and_content_bin_is_not_read() {
     let bytes = write(&sample()).unwrap();
     let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
     let names: Vec<String> = (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().to_owned()).collect();
-    assert_eq!(names[..3], ["mimetype", "meta.json", "content.json"]);
+    assert_eq!(names, ["mimetype", "meta.json", "content.json", "later/thing.json"]);
     assert_eq!(zip.by_name("content.json").unwrap().compression(), zip::CompressionMethod::Deflated);
     let meta = serde_json::to_vec(
         &serde_json::json!({ "format": FORMAT, "formatVersion": 1, "kit": "kit.board", "kdm": 1, "schemaVersion": 1, "docId": "d" }),
@@ -103,8 +101,6 @@ fn refuses_damaged_files() {
     for name in ["../evil", "/abs", "a\\b", "C:/x", "a/../b", "./x"] {
         assert!(bad(&zip_of(&[("mimetype", mime, false), ("meta.json", &meta, true), ("content.json", b"s", false), (name, b"x", false)])), "{name}");
     }
-    let wrong_hash = format!("blobs/{}", sha256_hex(b"other"));
-    assert!(bad(&zip_of(&[("mimetype", mime, false), ("meta.json", &meta, true), ("content.json", b"s", false), (&wrong_hash, b"x", false)])));
     let bomb = serde_json::to_vec(&serde_json::json!({
         "format": FORMAT, "formatVersion": 1, "kit": "kit.board", "kdm": 1, "schemaVersion": 2, "docId": "d", "pad": " ".repeat(200_000)
     }))

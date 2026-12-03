@@ -1,7 +1,7 @@
 //! The `.kboard` file as a replica (design note 2.3): the file holds the document's **content**, not
 //! its history (kition-sdk data model 7.3, rule M16b). [`save_file`] writes the replica's content
-//! (`content.json`, the state and nothing else, data model 7.4) and the blobs the state
-//! references; [`open_file`] loads it as the same document (same docId, same object ids) and
+//! (`content.json`, the state and nothing else, data model 7.4; pictures are references to the
+//! host's assets, never bytes); [`open_file`] loads it as the same document (same docId, same object ids) and
 //! repairs once; it never writes. The history lives in the host's history store (`snapshot()` of
 //! the live replica), never in the file.
 //!
@@ -9,8 +9,6 @@
 //! `kition_kit::session::take_file` (data model 7.3).
 //!
 //! Follows kition-layout's `crates/kdm/kdm-model/src/file.rs`, the same scheme for `.klayout`.
-
-use std::collections::BTreeMap;
 
 use kition_board_kboard::{self as kboard, Container, Meta};
 use kition_kit::kdm::{ActorId, KDM_VERSION, KdmError, ObjectId, Origin, Replica, Tx, Version};
@@ -41,8 +39,6 @@ pub struct OpenedFile {
     pub replica: Replica,
     /// What the file holds.
     pub base: FileBase,
-    /// The blobs the file carries, by hash.
-    pub blobs: BTreeMap<String, Vec<u8>>,
     /// The connector ends the file had bound to nothing they can be bound to, which the repair
     /// detached (rule V6), by page: `board_check` reports them while they stay detached.
     pub detached: Vec<(ObjectId, DanglingEnd)>,
@@ -91,7 +87,7 @@ pub fn open_file(bytes: &[u8], actor: ActorId) -> Result<OpenedFile> {
     repair_once(&mut replica)?;
     replica.take_changed();
     let base = FileBase { version, doc_id, extra: parts.extra };
-    Ok(OpenedFile { replica, base, blobs: parts.blobs, detached })
+    Ok(OpenedFile { replica, base, detached })
 }
 
 /// The replica a `.kboard` file embeds (`file.identity`, KitModel M7a): its content,
@@ -107,13 +103,11 @@ pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 }
 
 /// `bytes` (a `.kboard` file) holding the document `snapshot` instead of its own (`file.fork`,
-/// KitModel M7a): `content.json` is the snapshot's content, `meta.json`'s docId the snapshot's, and the blobs the ones its state
-/// references, so no earlier identity stays in the file. Entries this build does not know are kept.
+/// KitModel M7a): `content.json` is the snapshot's content and `meta.json`'s docId the snapshot's, so no
+/// earlier identity stays in the file. Entries this build does not know are kept.
 pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     let mut parts = kboard::read(bytes).map_err(|error| KitError::new(error.to_string()))?;
     let replica = load(snapshot, ActorId::random())?;
-    let referenced = BoardModel::read(&replica)?.image_hashes();
-    parts.blobs.retain(|hash, _| referenced.contains(hash));
     parts.meta.doc_id = replica.doc_id().to_string();
     parts.content = replica.content_snapshot()?;
     kboard::write(&parts).map_err(|error| KitError::new(error.to_string()))
@@ -151,11 +145,11 @@ pub fn repair_once(replica: &mut Replica) -> Result<bool> {
     transact(replica, &Origin::system("repair"), crate::validate::repair)
 }
 
-/// The file `replica` saves to, with `blobs` (what the state references), and `base` (what its file
-/// holds, when it is the same document, for the entries this build does not know): the bytes and
+/// The file `replica` saves to, with `base` (what its file holds, when it is the same document, for
+/// the entries this build does not know): the bytes and
 /// what the file then holds. The content depends on the state alone, so an unchanged document
 /// saves to the same bytes.
-pub fn save_file(replica: &Replica, blobs: BTreeMap<String, Vec<u8>>, base: Option<&FileBase>) -> Result<SavedFile> {
+pub fn save_file(replica: &Replica, base: Option<&FileBase>) -> Result<SavedFile> {
     let doc_id = replica.doc_id().to_string();
     let base = base.filter(|base| base.doc_id == doc_id);
     let version = replica.version();
@@ -170,7 +164,6 @@ pub fn save_file(replica: &Replica, blobs: BTreeMap<String, Vec<u8>>, base: Opti
             ..Default::default()
         },
         content,
-        blobs,
         extra: extra.clone(),
     };
     let bytes = kboard::write(&parts).map_err(|error| KitError::new(error.to_string()))?;

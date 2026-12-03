@@ -6,7 +6,7 @@
 //! text laid out by the engine with real font metrics (one `tspan` per line with explicit `x` and
 //! `y`), arrowheads drawn as paths (a fragment needs no page `<defs>`), line weights in board units
 //! (no `non-scaling-stroke`, so the editor, the raster and exports draw the same widths), new kinds
-//! (frame, card, group) and image blobs.
+//! (frame, card, group) and pictures (assets the host keeps).
 
 use kition_board_kdm::{BoardModel, Element, Kind, Point, Rect};
 use kition_board_text::{Family, LABEL_SIZE, Line, REGULAR, RichLine, SEMIBOLD, Style, TEXT_SIZE, layout, layout_rich, width};
@@ -28,9 +28,12 @@ pub enum Lod {
 /// How pictures are written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pictures {
-    /// `<image data-blob="<hash>">` without bytes: the editor sets `href` from its blob cache.
+    /// `<image data-asset="kition-asset:<hash>">` without bytes, over the missing-picture
+    /// placeholder (`<g data-placeholder>`): the editor sets `href` from the host's asset store and
+    /// hides the placeholder once the picture shows.
     Reference,
-    /// The bytes inline as a `data:` URL (the raster, exports).
+    /// The bytes inline as a `data:` URL (the raster, exports), from the bytes the engine was
+    /// given; without them, the placeholder.
     Inline,
 }
 
@@ -39,6 +42,7 @@ pub struct Options<'a> {
     pub colors: Colors,
     pub lod: Lod,
     pub pictures: Pictures,
+    /// The picture bytes the engine holds, by hash (`kition_board_kdm::pictures::PictureCache`).
     pub blobs: &'a dyn BlobSource,
 }
 
@@ -388,54 +392,64 @@ fn root_marker(out: &mut String, h: f64, color: &str) {
     }
 }
 
-/// A picture: its blob, or a placeholder when the bytes have not arrived (they may arrive late).
+/// A picture: the asset it names, or a placeholder where it cannot show. In [`Pictures::Reference`]
+/// the placeholder is drawn under a reference the editor resolves through the host; in
+/// [`Pictures::Inline`] the bytes the engine holds, else the placeholder (a picture whose `image`
+/// names no asset, or whose bytes the engine was not given: headless, nothing gives it them).
 fn image(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, options: &Options<'_>) {
     let surface = style::named(SURFACE, options.colors);
     let alt = text_of(element, "alt").unwrap_or_default();
-    let bytes = element.image.as_ref().and_then(|blob| options.blobs.get(&blob.hash).map(|bytes| (blob, bytes)));
-    match bytes {
-        Some((blob, bytes)) => {
+    let picture = |source: String| {
+        format!(
+            r#"<image {source} width="{}" height="{}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="{}"/>"#,
+            num(w),
+            num(h),
+            esc(alt)
+        )
+    };
+    let inline = element.image.as_ref().and_then(|image| options.blobs.get(&image.hash).map(|bytes| (image, bytes)));
+    match (options.pictures, element.image.as_ref(), inline) {
+        (Pictures::Reference, Some(image), _) => {
+            out.push_str(r#"<g data-placeholder="">"#);
+            placeholder(out, w, h, &surface, options);
+            out.push_str("</g>");
+            out.push_str(&picture(format!(r#"data-asset="{}""#, esc(&image.reference()))));
+        }
+        (Pictures::Inline, _, Some((image, bytes))) => {
             out.push_str(&format!(r#"<rect width="{}" height="{}" rx="8" fill="{surface}"/>"#, num(w), num(h)));
-            let source = match options.pictures {
-                Pictures::Reference => format!(r#"data-blob="{}""#, esc(&blob.hash)),
-                Pictures::Inline => format!(r#"href="data:{};base64,{}""#, esc(&blob.mime), base64(&bytes)),
-            };
-            out.push_str(&format!(
-                r#"<image {source} width="{}" height="{}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="{}"/>"#,
-                num(w),
-                num(h),
-                esc(alt)
-            ));
+            out.push_str(&picture(format!(r#"href="data:{};base64,{}""#, esc(&image.mime), base64(&bytes))));
         }
-        None => {
-            let muted = style::named(MUTED, options.colors);
-            out.push_str(&format!(
-                r#"<rect width="{}" height="{}" rx="8" fill="{surface}" stroke="{muted}" stroke-width="1.5" stroke-dasharray="6 4"/>"#,
-                num(w),
-                num(h)
-            ));
-            // A small mountain and sun in the middle.
-            let s = (w.min(h) * 0.3).clamp(8.0, 64.0);
-            let (x, y) = ((w - s) / 2.0, (h - s) / 2.0);
-            out.push_str(&format!(
-                r#"<path d="M {} {} L {} {} L {} {} L {} {} L {} {} Z" fill="{muted}" fill-opacity="0.5"/><circle cx="{}" cy="{}" r="{}" fill="{muted}" fill-opacity="0.5"/>"#,
-                num(x),
-                num(y + s),
-                num(x + s * 0.35),
-                num(y + s * 0.45),
-                num(x + s * 0.55),
-                num(y + s * 0.7),
-                num(x + s * 0.75),
-                num(y + s * 0.5),
-                num(x + s),
-                num(y + s),
-                num(x + s * 0.75),
-                num(y + s * 0.2),
-                num(s * 0.12),
-            ));
-        }
+        _ => placeholder(out, w, h, &surface, options),
     }
     let _ = look;
+}
+
+/// The missing-picture placeholder: a dashed box with a small mountain and sun in the middle.
+fn placeholder(out: &mut String, w: f64, h: f64, surface: &str, options: &Options<'_>) {
+    let muted = style::named(MUTED, options.colors);
+    out.push_str(&format!(
+        r#"<rect width="{}" height="{}" rx="8" fill="{surface}" stroke="{muted}" stroke-width="1.5" stroke-dasharray="6 4"/>"#,
+        num(w),
+        num(h)
+    ));
+    let s = (w.min(h) * 0.3).clamp(8.0, 64.0);
+    let (x, y) = ((w - s) / 2.0, (h - s) / 2.0);
+    out.push_str(&format!(
+        r#"<path d="M {} {} L {} {} L {} {} L {} {} L {} {} Z" fill="{muted}" fill-opacity="0.5"/><circle cx="{}" cy="{}" r="{}" fill="{muted}" fill-opacity="0.5"/>"#,
+        num(x),
+        num(y + s),
+        num(x + s * 0.35),
+        num(y + s * 0.45),
+        num(x + s * 0.55),
+        num(y + s * 0.7),
+        num(x + s * 0.75),
+        num(y + s * 0.5),
+        num(x + s),
+        num(y + s),
+        num(x + s * 0.75),
+        num(y + s * 0.2),
+        num(s * 0.12),
+    ));
 }
 
 /// A card: its kind's badge, the target's name and path (or the link's title and address), and

@@ -6,8 +6,6 @@
 
 mod common;
 
-use std::collections::BTreeMap;
-
 use common::*;
 use kition_board_kboard as kboard;
 use kition_board_kdm::file::{FileBase, SavedFile, open_file, save_file};
@@ -17,12 +15,12 @@ use serde_json::json;
 
 /// A save as a host makes it.
 fn save(session: &mut Session, base: Option<&FileBase>) -> SavedFile {
-    save_file(session.replica(), BTreeMap::new(), base).unwrap()
+    save_file(session.replica(), base).unwrap()
 }
 
 fn reopen(bytes: &[u8]) -> Session {
     let opened = open_file(bytes, ActorId::random()).unwrap();
-    kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::blobs::SharedBlobs::default())).unwrap()
+    kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap()
 }
 
 #[test]
@@ -75,7 +73,7 @@ fn an_unchanged_board_saves_to_the_same_bytes_and_keeps_its_ids() {
     // Opened again, and saved with nothing new: the same bytes.
     let opened = open_file(&first.bytes, ActorId::random()).unwrap();
     assert_eq!(opened.replica.version(), *opened.base.version(), "the file needed no repair");
-    let mut b = kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::blobs::SharedBlobs::default())).unwrap();
+    let mut b = kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
     assert_eq!(state(&b), state(&a), "reopened: the same objects under the same ids");
     let again = save(&mut b, Some(&opened.base));
     assert_eq!(again.bytes, first.bytes);
@@ -90,7 +88,7 @@ fn unknown_entries_survive_a_save() {
     let with_extra = kboard::write(&parts).unwrap();
     let opened = open_file(&with_extra, ActorId::random()).unwrap();
     let mut session =
-        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::blobs::SharedBlobs::default())).unwrap();
+        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
     let page = first_page(&session);
     write(&mut session, |tx| {
         add(tx, &page, shape(0.0, 0.0, 20.0, 20.0));
@@ -116,7 +114,7 @@ fn opening_repairs_and_the_next_save_holds_the_repair() {
     assert_eq!(end.binding.unwrap().anchor, [1.0, 0.5]);
     assert_ne!(opened.replica.version(), *opened.base.version(), "the repair is not in the file yet");
     let mut session =
-        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::blobs::SharedBlobs::default())).unwrap();
+        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
     let saved = save(&mut session, Some(&opened.base)).bytes;
     assert_ne!(saved, bytes);
     let end = kition_board_kdm::End::parse(&reopen(&saved).replica().get(&connector, "start").unwrap()).unwrap();
@@ -171,7 +169,7 @@ fn a_file_saved_elsewhere_is_taken_as_its_state_by_object_id() {
     assert!(!stored.can_undo(), "the import is no undo step");
     let back = kition_kit::session::KitSession::<kition_board_kdm::BoardModel>::from_replica(
         stored,
-        Box::new(kition_board_kdm::blobs::SharedBlobs::default()),
+        Box::new(kition_board_kdm::pictures::PictureCache::default()),
     )
     .unwrap();
     assert_eq!(back.replica().doc_id(), a.replica().doc_id());

@@ -88,6 +88,12 @@ try {
   await page.goto(`${origin}/dev.html?modes=classic`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   const kit = page.frameLocator('#kit')
+  /** The export dialog, from File ▸ Export ▸ More export options… (the top bar has no export button). */
+  const openExport = async () => {
+    await kit.getByTestId('ribbon-tab-File').click()
+    await kit.getByTestId('board-file-export-menu').hover()
+    await kit.getByTestId('board-file-export-more').click()
+  }
   const frame = await (await page.$('#kit')).contentFrame()
   await frame.waitForFunction(() => window.kitBoard != null, null, { timeout: 60000 })
   await frame.evaluate(() => document.fonts.ready)
@@ -296,10 +302,10 @@ try {
     `${await personPage()} vs ${pageBefore}, ${await board(() => window.kitBoard.shown().length)} shown, ${await agentPageElements()} on the agent's page`,
   )
   // The editor's own UI, on a page of its own at a known view (100%, world origin at the canvas corner):
-  // the person's New page (View) shows the page it makes.
-  /** The person's New page, from the View tab. */
+  // the person's Add page (Page) shows the page it makes.
+  /** The person's Add page, from the Page tab. */
   const newPage = async () => {
-    await kit.getByTestId('ribbon-tab-View').click()
+    await kit.getByTestId('ribbon-tab-Page').click()
     await kit.getByTestId('board-cmd-page.add').click()
     await kit.getByTestId('ribbon-tab-Edit').click()
   }
@@ -332,17 +338,21 @@ try {
     return made
   }
 
-  // 9. The tool rail: every tool, the 18 shapes in one slot's flyout, the highlighter, the eraser, a picture.
-  const rail = ['select', 'hand', 'shape:rectangle', 'note', 'text', 'connector', 'pen', 'frame', 'image']
+  // 9. The tool rail: every tool, the shape picker beside the Shape button (all 44 shapes), the
+  // highlighter, the eraser, a picture.
+  const rail = ['select', 'hand', 'shape', 'note', 'text', 'connector', 'pen', 'frame', 'image']
   const railShown = await Promise.all(rail.map((id) => kit.locator(`.kui-tool-rail [data-testid="board-tool-${id}"]`).count()))
   step('the rail shows every tool slot', railShown.every((n) => n === 1), JSON.stringify(Object.fromEntries(rail.map((id, at) => [id, railShown[at]]))))
-  await kit.locator('[data-testid="board-tool-shape:rectangle"]').first().click({ button: 'right' })
-  const flyout = kit.locator('.kui-tool-flyout')
-  await until(async () => (await flyout.count()) === 1)
-  const flyoutShapes = await flyout.locator('[role=menuitemradio]').count()
-  step('the shape slot holds the 18 shapes', flyoutShapes === 18, `${flyoutShapes}`)
-  await flyout.locator('[data-testid="board-tool-shape:star"]').click()
-  step('a shape from the flyout becomes the tool', await until(async () => (await kit.locator('[data-testid="board-tool-shape:star"][aria-pressed=true]').count()) === 1))
+  await kit.locator('.kui-tool-rail [data-testid="board-tool-shape"]').click()
+  const picker = kit.getByTestId('board-shape-picker')
+  await until(async () => (await picker.count()) === 1 && (await picker.locator('[data-testid^="board-library-"]').count()) === 44)
+  const pickerShapes = await picker.locator('[data-testid^="board-library-"]').count()
+  step('the Shape button opens the picker with the 44 shapes', pickerShapes === 44, `${pickerShapes}`)
+  await picker.locator('[data-testid="board-library-star"]').click()
+  step(
+    'a shape from the picker becomes the tool and the picker closes',
+    await until(async () => (await kit.locator('.kui-tool-rail [data-testid="board-tool-shape"][aria-pressed=true]').count()) === 1 && (await attr('board-canvas', 'data-tool')) === 'shape' && (await picker.count()) === 0),
+  )
   let count = await mark()
   const toolBefore = await kit.getByTestId('board-canvas').getAttribute('data-tool')
   await drag(await screen(80, 80), await screen(200, 180))
@@ -449,8 +459,8 @@ try {
     await page.keyboard.press('Escape')
     return made
   }
-  await kit.locator('.kui-tool-rail [data-testid^="board-tool-shape:"]').first().click({ button: 'right' })
-  await kit.locator('.kui-tool-flyout [data-testid="board-tool-shape:rectangle"]').click()
+  await kit.locator('.kui-tool-rail [data-testid="board-tool-shape"]').click()
+  await kit.locator('[data-testid="board-shape-picker"] [data-testid="board-library-rectangle"]').click()
   await kit.getByTestId('board-canvas').focus()
   await page.keyboard.press('v')
   const left = await rectangle(100, 450, 200, 520)
@@ -624,7 +634,12 @@ try {
   count = await mark()
   await kit.locator('[data-testid="board-tool-image"]').click()
   const picture = await newest(count + 1)
-  step('the picture tool inserts a workspace picture', (await storedOf([picture]))[0]?.kind === 'image', JSON.stringify((await storedOf([picture]))[0] ?? null).slice(0, 200))
+  const placedPicture = (await storedOf([picture]))[0]
+  step(
+    "the picture tool inserts a workspace picture, kept in the host's asset store and named by reference",
+    placedPicture?.kind === 'image' && /^kition-asset:[0-9a-f]{64}$/.test(placedPicture?.image?.ref ?? '') && placedPicture?.image?.name === 'Picture.png' && placedPicture?.image?.size === 74,
+    JSON.stringify(placedPicture ?? null).slice(0, 300),
+  )
 
   // 14. Cards: a workspace file the host lets the person pick, its new target and caption, and a link card.
   await page.evaluate(() => {
@@ -674,7 +689,7 @@ try {
   await page.mouse.click(inFrame.x, inFrame.y)
   await until(async () => (await selected())[0] === frameId)
   step("a click on a frame's empty inside selects the frame", (await selected()).length === 1 && (await selected())[0] === frameId)
-  await kit.getByTestId('board-export').click()
+  await openExport()
   await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
   step('a selected frame is offered as what to export', (await kit.getByTestId('board-export-dialog-scope-frame').getAttribute('aria-pressed')) === 'true')
   await kit.getByTestId('board-export-dialog-field-scale-1').click()
@@ -682,14 +697,14 @@ try {
   await until(async () => (await written('Sample - Frame.png')) != null)
   const framePng = await written('Sample - Frame.png')
   step('the frame exports as a PNG of its box', framePng?.head.startsWith('\x89PNG') && framePng.width === 340 && framePng.height === 220, JSON.stringify(framePng))
-  await kit.getByTestId('board-export').click()
+  await openExport()
   await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
   await kit.getByTestId('board-export-dialog-scope-page').click()
   await kit.getByTestId('board-export-dialog-format-svg').click()
   await kit.getByTestId('board-export-dialog-export').click()
   await until(async () => (await written('Sample.svg')) != null)
   step('the page exports as SVG', (await written('Sample.svg'))?.head === '<svg ', JSON.stringify(await written('Sample.svg')))
-  await kit.getByTestId('board-export').click()
+  await openExport()
   await until(async () => (await kit.getByTestId('board-export-dialog').count()) === 1)
   await kit.getByTestId('board-export-dialog-scope-page').click()
   await kit.getByTestId('board-export-dialog-format-pdf').click()
@@ -701,11 +716,14 @@ try {
   step('the page exports as PDF', (await written('Sample.pdf'))?.head === '%PDF-', `${JSON.stringify(await written('Sample.pdf'))} ${await failedExport()} after ${Date.now() - pdfStarted} ms; files ${await page.evaluate(() => [...window.devHost.files.keys()].join(','))}`)
   await page.keyboard.press('Escape')
 
-  // 16. Templates: the kanban board in the middle of the view, its outer frame selected, one undo step.
+  // 16. Templates (Insert › From template…): the kanban board in the middle of the view, its outer
+  // frame selected, one undo step.
   count = await elementCount()
-  await kit.getByTestId('board-templates-open').click()
+  await kit.getByTestId('ribbon-tab-Insert').click()
+  await kit.getByTestId('board-control-template.open').click()
   await until(async () => (await kit.getByTestId('board-templates').count()) === 1)
   await kit.getByTestId('board-template-kanban').click()
+  await kit.getByTestId('ribbon-tab-Edit').click()
   await until(async () => (await elementCount()) === count + 14)
   await until(async () => (await selected()).length === 1)
   const kanbanFrame = (await selected())[0]

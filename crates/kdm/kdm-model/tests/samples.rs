@@ -34,10 +34,10 @@ fn samples() -> Vec<String> {
     found
 }
 
-/// The file the kit saves for `content` (a `content.json`), with `blobs`.
-fn kit_save(content: &[u8], blobs: std::collections::BTreeMap<String, Vec<u8>>) -> Vec<u8> {
+/// The file the kit saves for `content` (a `content.json`).
+fn kit_save(content: &[u8]) -> Vec<u8> {
     let replica = Replica::load(schema(), content, ActorId::random()).unwrap();
-    save_file(&replica, blobs, None).unwrap().bytes
+    save_file(&replica, None).unwrap().bytes
 }
 
 #[test]
@@ -48,6 +48,6 @@ fn every_committed_sample_loads_and_saves_to_its_own_bytes() {
         let bytes = std::fs::read(repo().join(&sample)).unwrap();
         let parts = kboard::read(&bytes).unwrap_or_else(|error| panic!("{sample}: {error}"));
         assert!(parts.extra.is_empty(), "{sample}: a sample holds no entries the kit does not write");
-        assert_eq!(kit_save(&parts.content, parts.blobs), bytes, "{sample} saves to its own bytes");
+        assert_eq!(kit_save(&parts.content), bytes, "{sample} saves to its own bytes");
     }
 }
