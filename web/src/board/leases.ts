@@ -136,6 +136,17 @@ export function installBoardLeases(host: HostConnection, view: () => BoardView |
         const conflict = store.list().find(l => !l.holder.self && collides(part, l.scope, view()))
         const previous = users.get(part)
         if (previous && !conflict) {
+          // A grant held since a drag passed its threshold or a nudge run began may have expired
+          // while the connection was down, and someone else may hold it now: before the command
+          // that writes, confirm it is still this session's, else ask again (L2). The SDK's
+          // `reconfirm` would come back through this queue, so ask the host's store directly.
+          const mine = store.list().some(l => l.holder.self && l.scope === part)
+          const still = mine ? null : await acquire(part, options)
+          if (still && !still.granted) {
+            await Promise.all(granted.map(drop))
+            return still
+          }
+          if (still?.lease) previous.lease = still.lease
           previous.count++
           granted.push(part)
           continue

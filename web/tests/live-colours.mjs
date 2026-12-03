@@ -209,6 +209,98 @@ await h.run([
     assert(!(await h.selection()).includes(a))
     assert(await until(() => page.locator('#status').textContent().then(s => /removed|deleted/i.test(s))))
   }],
+  // A drag holds its lease from the threshold to the release, a nudge run until the last key-up. If
+  // the lease expired meanwhile (the connection was down for more than 20 s), the commit asks for it
+  // again; when someone else holds it now or the host cannot be reached, nothing is written and the
+  // preview goes (L2).
+  ['a held gesture confirms its lease before it commits', async () => {
+    await setPeers([], [])
+    await board(() => {
+      if (window.boardLeaseTap) return
+      window.boardLeaseTap = true
+      window.leaseNotices = []
+      const post = MessagePort.prototype.postMessage
+      MessagePort.prototype.postMessage = function (message, ...rest) {
+        if (message?.method === 'host/notify') window.leaseNotices.push(message.params)
+        // The host cannot be reached: every lease request fails as a lost connection does.
+        if (message?.method === 'host/leaseAcquire' && window.boardOffline) message = { ...message, method: 'host/leaseAcquireOffline' }
+        return post.call(this, message, ...rest)
+      }
+    })
+    const notices = () => board(() => window.leaseNotices.splice(0))
+    // What the kit hears as the document's leases (the host's own list is unchanged).
+    const heard = leases => page.evaluate(leases => window.devHost.connection().leasesChanged(leases), leases)
+    // The preview follows the pointer (or the keys) only once the lease is granted.
+    const rest = new Map()
+    const placed = async id => rest.set(id, (await h.drawnBox(id)).x0)
+    const previewed = async id => (await h.drawnBox(id)).x0 > rest.get(id) + 0.5
+    const unchanged = async (id, why) => {
+      assert.equal(await board(() => window.kitBoard.gesture()), null, why + ': the gesture is over')
+      assert.equal((await h.storedOne(id)).position.x, 200, why + ': nothing was written')
+      assert(await until(async () => !(await previewed(id))), why + ': the preview went back')
+    }
+    const refusedDrag = async (why, mid, notice) => {
+      await setPeers([], [])
+      const [id] = await h.fresh([shape(200)])
+      await placed(id)
+      const scope = scopes(await h.personPage(), id)
+      const at = await h.centre(id)
+      await notices()
+      const before = await version()
+      await h.drag(at, { x: at.x + 60, y: at.y + 20 }, { mid: async () => {
+        assert(await until(() => previewed(id)), why + ': the drag holds its lease')
+        await mid(scope)
+      } })
+      assert(await until(async () => (await notices()).some(n => notice.test(n.title))), why + ': the person is told')
+      assert.deepEqual(await version(), before, why + ': the version did not move')
+      await unchanged(id, why)
+      await board(() => { window.boardOffline = false })
+      await setPeers([], [])
+    }
+
+    // Still held at the release: the drag commits.
+    {
+      const [id] = await h.fresh([shape(200)])
+      await placed(id)
+      const at = await h.centre(id)
+      await h.drag(at, { x: at.x + 60, y: at.y + 20 }, { mid: async () => assert(await until(() => previewed(id)), 'the drag holds its lease') })
+      assert(await until(async () => (await h.storedOne(id)).position.x > 200), 'a drag still holding its lease commits')
+    }
+    // The kit hears that the lease is now Ada's.
+    await refusedDrag('Ada holds it now', scope => setPeers([ada], [held(scope)]).then(() => heard([held(scope)])), /^Ada is editing this object$/)
+    // The lease expired (the kit's list no longer has it) and the host gives it to Ada: asked again, refused.
+    await refusedDrag('expired and taken', scope => setPeers([ada], [held(scope)]).then(() => heard([])), /^Ada is editing this object$/)
+    // The lease expired and the host cannot be reached.
+    await refusedDrag('expired and offline', () => heard([]).then(() => board(() => { window.boardOffline = true })), /cannot be reached/)
+
+    // A nudge run: still held, it lands; taken by Ada before the key-up, nothing is written.
+    for (const taken of [false, true]) {
+      await setPeers([], [])
+      const [id] = await h.fresh([shape(200)])
+      await placed(id)
+      const scope = scopes(await h.personPage(), id)
+      const at = await h.centre(id)
+      await page.mouse.click(at.x, at.y)
+      assert(await until(async () => (await h.selection()).includes(id)))
+      await notices()
+      const before = await version()
+      await page.keyboard.down('ArrowRight')
+      assert(await until(() => previewed(id)), 'the nudge run holds its lease')
+      if (taken) {
+        await setPeers([ada], [held(scope)])
+        await heard([])
+      }
+      await page.keyboard.up('ArrowRight')
+      if (!taken) {
+        assert(await until(async () => (await h.storedOne(id)).position.x === 201), 'a nudge still holding its lease lands')
+        continue
+      }
+      assert(await until(async () => (await notices()).some(n => n.title === 'Ada is editing this object')), 'nudge: the person is told')
+      assert.deepEqual(await version(), before, 'nudge: the version did not move')
+      await unchanged(id, 'nudge')
+    }
+    await setPeers([], [])
+  }],
   ['matching checkpoint opens quietly', async () => {
     await page.addInitScript(() => {
       window.boardOpenId = crypto.randomUUID()
