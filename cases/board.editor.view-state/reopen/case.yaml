@@ -1,0 +1,27 @@
+format: 1
+id: board.editor.view-state/reopen
+feature: board.editor.view-state
+intent: >-
+  Through the development host with view states kept (`?view-state=1`): the person shows a second
+  page and pans and zooms; a second after the view rests the host keeps the page and the camera,
+  and the file stays saved. Opened again, the board shows that page with that camera; a camera far
+  from everything comes back with the middle of the view on the page's content; a file without the
+  remembered page opens on the first page, its content in view. A person who may only read keeps a
+  view too.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/view-state.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/view-state.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/view-state.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-03"
+timeout_s: 300
+requires: [chromium, webkit]

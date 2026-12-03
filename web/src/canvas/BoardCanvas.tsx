@@ -26,6 +26,7 @@ import { Button, ICON_STROKE, toast, useFrameShortcuts, useKitEditor, withObject
 import { LockIcon } from '@kition/tessera/icons/react'
 import { Collaboration } from './Collaboration'
 import { CommentPins } from './CommentPins'
+import { clampCamera, type Camera } from '../board/viewState'
 import { boardScope } from '../board/leases'
 import * as clipboard from '../board/clipboard'
 import { PicturesUnavailable } from '../board/pictures'
@@ -122,6 +123,10 @@ type Props = {
   keepPicture: clipboard.KeepPicture
   /** Whether the minimap is shown (View › Minimap); shown when not given. */
   minimap?: boolean
+  /** The view to open with (the person's kept view), kept to the page's content; the content fitted when absent. */
+  initialView?: Camera | null
+  /** Hears every change of the view (pan, zoom, resize). */
+  onView?: () => void
   t: Strings
   handle: Ref<KitCanvasHandle>
   api: Ref<BoardCanvasApi>
@@ -364,6 +369,7 @@ export function BoardCanvas(props: Props) {
     world.current?.setAttribute('transform', `scale(${v.zoom}) translate(${-v.x} ${-v.y})`)
     layerRef.current?.render(viewport.current)
     for (const listener of listeners.current) listener()
+    latest.current.onView?.()
     if (zoomChanged) {
       setZoom(v.zoom)
       latest.current.onZoom(v.zoom)
@@ -450,7 +456,9 @@ export function BoardCanvas(props: Props) {
     }
     size()
     const first = contentBox()
-    if (first) show(first)
+    const kept = latest.current.initialView
+    if (kept) applyView(clampCamera(kept, viewport.current, first, MIN_ZOOM, MAX_ZOOM))
+    else if (first) show(first)
     // The board just opened: its keys work at once, nothing clicked first.
     box?.focus({ preventScroll: true })
     const observer = new ResizeObserver(size)

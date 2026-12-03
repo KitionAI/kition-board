@@ -596,3 +596,11 @@ features:
     gap: "A thread is on elements or a point of a page, not on a range of an element's text; pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
     cases: [board.review.comments/threads, board.review.comments/editor]
     since: "2026-12-03"
+  - id: board.editor.view-state
+    title: "The page shown and the camera kept per person and device by the host (never in the file), put back when the board opens: a page that is gone leaves the first page, the camera kept to the page's content"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/board/viewState.ts, web/src/App.tsx, web/src/canvas/BoardCanvas.tsx, web/tests/view-state.mjs]
+    cases: [board.editor.view-state/reopen]
+    since: "2026-12-03"

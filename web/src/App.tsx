@@ -25,6 +25,7 @@ import {
   type KitCanvasHandle,
   type KitCommand,
   type KitEngineInfo,
+  type KitViewState,
   type MenuRow,
   type Phrases,
   type RailTool,
@@ -35,6 +36,7 @@ import { useColorScheme } from './colorScheme'
 import { BoardSync, type BoardEngine } from './board/sync'
 import { boardScope, installBoardLeases } from './board/leases'
 import { elementLabel, pinPage, pinSpot, type PinAnchor } from './board/comments'
+import { useBoardViewState } from './board/viewState'
 import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
 import { PictureResolver, PicturesUnavailable, keepPicture as keepInStore, type AssetStore } from './board/pictures'
 import { engineManifest } from './engine'
@@ -94,10 +96,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }
   const scope = useCallback((command: string, params: Record<string, unknown>) =>
     boardScope(board.current?.view, pageRef.current, command, params), [])
   useEffect(() => installBoardLeases(host, () => board.current?.view), [host])
-  const opened = useKitSession(host, engine, describe, { agentLeaseScope: async (command, params) => {
-    await board.current?.pull()
-    return scope(command, params)
-  } })
+  // The person's view (page and camera) as the host keeps it after each save (board/viewState.ts).
+  const keptView = useRef<(() => KitViewState | undefined) | null>(null)
+  const opened = useKitSession(host, engine, describe, {
+    agentLeaseScope: async (command, params) => {
+      await board.current?.pull()
+      return scope(command, params)
+    },
+    viewState: () => keptView.current?.(),
+  })
   const plainRun = opened.run
   const run: typeof plainRun = useCallback(async (command, params = {}, ...rest) => {
     const key = host.init.capabilities.includes('lease') && scope(command, params)
@@ -124,14 +131,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }
   const editor = useKitEditorState(session, host, t, 'board', phrase, defaults)
   return (
     <KitEditorProvider editor={editor}>
-      <BoardEditor board={board} session={session} selection={selection} onSelection={setSelection} selectionRef={selectionRef} phrase={phrase} />
+      <BoardEditor board={board} session={session} selection={selection} onSelection={setSelection} selectionRef={selectionRef} phrase={phrase} keptView={keptView} />
     </KitEditorProvider>
   )
 }
 
 type Session = ReturnType<typeof useKitSession<BoardState>>
 
-function BoardEditor({ board, session, selection, onSelection, selectionRef, phrase }: { board: { current: BoardSync | null }; session: Session; selection: string[]; onSelection: (ids: string[]) => void; selectionRef: { current: string[] }; phrase?: Phrases }) {
+function BoardEditor({ board, session, selection, onSelection, selectionRef, phrase, keptView }: { board: { current: BoardSync | null }; session: Session; selection: string[]; onSelection: (ids: string[]) => void; selectionRef: { current: string[] }; phrase?: Phrases; keptView: { current: (() => KitViewState | undefined) | null } }) {
   const editor = useKitEditor()
   const ui = useUi()
   const { host, t } = editor
@@ -228,7 +235,11 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     if (sync) void sync.pull().catch((error: unknown) => toast('error', t('syncFailed'), message(error)))
   }, [change.revision, sync, t])
 
+  // The person's view: the page and camera kept for them, read before the canvas draws.
   const activatePage = useCallback((page: string) => latest.current.run('page.activate', { page }), [])
+  const cameraNow = useCallback(() => canvas.current?.view() ?? null, [])
+  const view = useBoardViewState({ host, doc, pages: state?.pages ?? null, page: state?.page ?? null, activate: activatePage, camera: cameraNow })
+  keptView.current = view.current
 
   // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
   // thread goes on the selected elements, else at the middle of the view on the shown page; the
@@ -896,7 +907,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       }
     >
       <div className="board-body" data-testid="board-body">
-        {sync ? (
+        {sync && view.ready ? (
           <BoardCanvas
             sync={sync}
             page={state?.page ?? null}
@@ -918,6 +929,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
             render={render}
             keepPicture={keepPicture}
             minimap={minimapShown}
+            initialView={view.camera}
+            onView={view.moved}
             t={t}
             handle={canvas}
             api={canvasApi}
