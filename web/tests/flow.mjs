@@ -677,7 +677,7 @@ try {
   await page.keyboard.press('Escape')
 
   // 15. Export: the selected frame as PNG, the page as SVG and PDF, written next to the board through
-  // the host, from the SDK's export dialog (KitCommon CM-F: the top bar's button, `board-export`).
+  // the host, from the SDK's export dialog (KitCommon CM-F: File ▸ Export ▸).
   const written = (name) => page.evaluate((name) => {
     const file = window.devHost.files.get(name)
     if (!file) return null

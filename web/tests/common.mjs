@@ -23,9 +23,11 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(`${origin}/dev.html?modes=menus&locale=en-US`)
   const kit = await (await page.waitForSelector('#kit')).contentFrame()
-  // The board is open, and its commands are in: the canvas is drawn and File ▸ Export… exists.
+  // The board is open, and its commands are in: the canvas is drawn and File ▸ Export ▸ exists.
   await kit.getByTestId('board-canvas').waitFor({ state: 'visible', timeout: 30000 })
-  await kit.locator('.kui-frame-top [data-kit-ui-id="command:file.export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  await kit.locator('.kui-frame-top [data-kit-ui-id="menu:File"]').first().click()
+  await kit.locator('.kui-popover [data-kit-ui-id="menu:File/Export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  await kit.locator('.kui-app').first().press('Escape')
   const results = await checkCommonEditor(kit, { exports: manifest.exports.length, zoom: true })
   for (const result of results) {
     if (!result.ok) failures += 1
