@@ -96,6 +96,23 @@ this repository (or the ones `KITION_SDK` and `KITION_TESSERA` name), each one w
 there. Both packages' `exports` point at their built `dist/`, so run `pnpm build` in those two
 folders first. The linked install rewrites `web/pnpm-lock.yaml`; do not commit that lockfile.
 
+## Rewrite the committed boards
+
+Every committed `.kboard` is written by the kit's own commands and writer, with the ids the file
+has (the cases name some), so a change to what a board file holds is followed by writing them again
+(from the repository root):
+
+1. `cargo run -p kition-board-kit --example checks -- conformance`: the conformance fixtures
+   (`conformance/*.kboard`);
+2. `cargo run -p kition-board-kit --example inputs -- .`: the case inputs
+   (`cases/*/*/input/*.kboard`);
+3. `cargo run -p kition-board-kit --example sample -- web/public/sample/Sample.kboard`: the
+   editor's sample.
+
+`bindings/wasm/tests/committed_boards.rs` checks that each file is what its writer writes. A change
+to `basic.kboard`'s picture also needs `conformance/expected/basic.png` taken again
+(`cargo run -p kition-board --example expected_preview`, reviewed before it is committed).
+
 ## Take the README pictures
 
 The README's editor pictures (`assets/readme/hero.png`, `see-1.png` … `see-4.png`) are taken by
