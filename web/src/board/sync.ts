@@ -15,7 +15,33 @@ import { BoardView } from './model'
 import { readOutlines } from './outline'
 import { parseRoutes, RouteQuery, type Route, type RouteRequest } from './route'
 
-export const boardSchema = parseSchema(schemaJson)
+/** The keys of a field that describe its stored value (`KitModel` M31); they change no write. */
+const DESCRIPTION_KEYS = new Set(['type', 'entries', 'prefixes', 'entriesType', 'description', 'valueKind', 'const', 'format', 'items', 'tuple', 'oneOf', 'tag', 'variants'])
+const LIMIT_KEYS = new Set(['minimum', 'maximum', 'multipleOf', 'nullable'])
+
+type Json = Record<string, unknown>
+const only = (object: Json, keep: (key: string) => boolean): Json => Object.fromEntries(Object.entries(object).filter(([key]) => keep(key)))
+const each = (object: unknown, map: (value: Json) => Json): Json =>
+  Object.fromEntries(Object.entries((object ?? {}) as Json).map(([key, value]) => [key, map(value as Json)]))
+
+/**
+ * The schema without the descriptions of its stored values (`definitions`, a field's `type`,
+ * `items`, `description`, ..., a member's `unit`, a mark's value), which the `@kition/sdk` the
+ * lockfile names (0.1.1-stage.20) predates and refuses. The page never writes its replica, so it
+ * reads the same document either way; drop this once the lockfile names an sdk that reads them.
+ */
+function withoutDescriptions(schema: Json): Json {
+  const field = (def: Json): Json => {
+    const out = only(def, (key) => !DESCRIPTION_KEYS.has(key))
+    if (def.members !== undefined) out.members = each(def.members, (member) => only(member, (key) => LIMIT_KEYS.has(key)))
+    if (def.marks !== undefined) out.marks = each(def.marks, (mark) => only(mark, (key) => key === 'expand'))
+    return out
+  }
+  const types = each(schema.types, (type) => ({ ...type, fields: each(type.fields, field) }))
+  return { ...only(schema, (key) => key !== 'definitions'), types }
+}
+
+export const boardSchema = parseSchema(withoutDescriptions(schemaJson as Json))
 
 /** What the page needs from the engine worker. */
 export type BoardEngine = {

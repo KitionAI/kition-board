@@ -7,7 +7,8 @@
 //! Every word a field stores (M28 b) is lower camelCase: the model's word lists and the command
 //! schemas' `enum`s, and a board storing every word of every list (every shape, shape style,
 //! arrowhead and connector role among them). A shape, a connector and a mind-map branch are
-//! written out as they are in the file.
+//! written out as they are in the file. The schema describes every value the board stores, and a
+//! board using every feature and every committed `.kboard` conform to it (`KitModel` M31).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kboard as kboard;
@@ -15,6 +16,7 @@ use kition_board_kdm::Kind;
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
 use kition_kit::kdm::asset::is_asset_ref_value;
+use kition_kit::session::KitSessionDocument;
 use serde_json::{Value, json};
 
 fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
@@ -353,4 +355,147 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
             "strokeColor": "purple", "strokeSize": "s",
         })
     );
+}
+
+/// The values the schema leaves undescribed: a comment thread's `anchor`, which keeps the reserved
+/// definition `kition_kdm::comment::COMMENT_THREAD_TYPE_JSON` gives it (`{"kind": "json"}`), not
+/// yet `kdm.CommentAnchor`.
+const UNDESCRIBED: &[&str] = &["CommentThread.anchor"];
+
+/// What the conformance check reports of `replica` (`KitModel` M31), and whether it is clean: the
+/// schema describes every value but [`UNDESCRIBED`], every type it names resolves, and the content
+/// holds what it describes.
+fn conforms(replica: &kition_kit::kdm::Replica) -> (bool, kition_kit::kdm::conformance::Conformance) {
+    let report = kition_kit::kdm::testing::conformance(replica).unwrap_or_else(|error| panic!("conformance: {error}"));
+    let clean = report.undescribed == UNDESCRIBED && report.unresolved.is_empty() && report.violations.is_empty();
+    (clean, report)
+}
+
+/// The replica a `.kboard`'s bytes open as.
+fn opened(bytes: &[u8]) -> kition_kit::kdm::Replica {
+    kition_board_kdm::file::open_file(bytes, kition_kit::kdm::ActorId::random()).unwrap_or_else(|error| panic!("open: {error}")).replica
+}
+
+/// [`every_kind`] with the values it leaves out: an italic mark, a card that names a place in its
+/// target, a turned shape with an authoring key and sources, a reply and a resolved thread.
+fn every_feature() -> BoardDocument {
+    let mut doc = every_kind();
+    let made = created(&run(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{
+            "kind": "shape", "position": [0, 1400], "size": [160, 80], "text": "Turned", "rotation": 30, "key": "turned",
+            "sourceRefIds": ["source-1", "source-2"], "roundness": 12, "opacity": 0.5, "fontSize": 24, "fontFamily": "serif",
+        }] }),
+    ));
+    run(&mut doc, "text.mark", json!({ "id": made[0], "range": [0, 4], "mark": "italic" }));
+    run(&mut doc, "card.add", json!({ "file": "notes/Plan.md", "view": { "heading": ["Plan", "Risks"] }, "position": [900, 600] }));
+    let thread =
+        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [made[0]] }, "body": "Why turned?" }))["thread"].as_str().unwrap().to_owned();
+    run(&mut doc, "comment.reply", json!({ "id": thread, "body": "To show it.", "author": "person:bob" }));
+    run(&mut doc, "comment.resolve", json!({ "id": thread }));
+    doc
+}
+
+/// The schema describes every value a board stores (`KitModel` M31) but a comment thread's anchor,
+/// and a board using every feature conforms to it: each field holds its kind's value and each
+/// described value has the described shape (points, connector ends, cards, pictures as
+/// `kdm.AssetRef` with the pixel size beside it, the text's marks). The same board as a `.kboard`
+/// read back, and the board holding every word of every word field, conform too.
+#[test]
+fn a_board_using_every_feature_conforms_to_the_schema() {
+    let doc = every_feature();
+    let (clean, report) = conforms(doc.session().replica());
+    assert!(clean, "{report}");
+    let content: Value = serde_json::from_slice(&kboard::read(&doc.save(None).unwrap()).unwrap().content).unwrap();
+    let elements: Vec<&Value> = content["objects"].as_object().unwrap().values().filter(|object| object["$type"] == "Element").collect();
+    for field in ["position", "size", "points", "start", "end", "waypoints", "image", "card", "sourceRefIds", "rotation", "key"] {
+        assert!(elements.iter().any(|element| element.get(field).is_some()), "an element with `{field}`");
+    }
+    assert!(elements.iter().any(|element| element["start"].get("binding").is_some()), "a bound end");
+    assert!(elements.iter().any(|element| element["card"].get("view").is_some()), "a card with a view");
+    assert!(
+        content["objects"].as_object().unwrap().values().any(|object| object["$type"] == "Board" && object.get("size").is_some()),
+        "a board size"
+    );
+    let marks: Vec<&str> = elements
+        .iter()
+        .filter_map(|element| element["text"].as_array())
+        .flatten()
+        .filter_map(|run| run["attributes"].as_object())
+        .flat_map(|attributes| attributes.keys().map(String::as_str))
+        .collect();
+    for mark in ["bold", "italic", "link"] {
+        assert!(marks.contains(&mark), "a run marked `{mark}`: {marks:?}");
+    }
+
+    let (clean, report) = conforms(&opened(&doc.save(None).unwrap()));
+    assert!(clean, "read back from its .kboard:\n{report}");
+    let (clean, report) = conforms(every_word().session().replica());
+    assert!(clean, "the board of every word:\n{report}");
+}
+
+/// No bends is the automatic route, stored as no `waypoints` (M28 d): a connector added with an
+/// empty list, or pasted from a payload holding one, has none.
+#[test]
+fn an_automatic_route_stores_no_waypoints() {
+    let mut doc = BoardDocument::create("Route.kboard", 1920, 1080).unwrap();
+    let connector =
+        created(&run(&mut doc, "connector.add", json!({ "from": { "point": [0, 0] }, "to": { "point": [200, 0] }, "waypoints": [] }))).remove(0);
+    let payload = json!({ "type": "application/x-kition-board+json", "version": 1, "elements": [
+        { "ref": "a", "kind": "connector", "start": { "point": [0, 100] }, "end": { "point": [200, 100] }, "waypoints": [] },
+    ] });
+    let pasted = created(&run(&mut doc, "edit.paste", json!({ "payload": payload }))).remove(0);
+    let content: Value = serde_json::from_slice(&kboard::read(&doc.save(None).unwrap()).unwrap().content).unwrap();
+    for id in [connector, pasted] {
+        assert!(object(&content, &id).get("waypoints").is_none(), "{}", object(&content, &id));
+    }
+}
+
+/// Every committed `.kboard` (the conformance fixtures, the case inputs and the editor's sample)
+/// conforms to the schema, but for the one value `check-image-no-asset` holds on purpose: a picture
+/// named by a path, which `board.image-no-asset` reports.
+#[test]
+fn every_committed_board_conforms_to_the_schema() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut stack: Vec<std::path::PathBuf> = ["conformance", "cases", "web/public/sample"].iter().map(|dir| repo.join(dir)).collect();
+    let mut seen = 0;
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "kboard") {
+                continue;
+            }
+            seen += 1;
+            let (clean, report) = conforms(&opened(&std::fs::read(&path).unwrap()));
+            if path.ends_with("conformance/check-image-no-asset.kboard") {
+                let found: Vec<String> = report.violations.iter().map(|violation| format!("{} {}", violation.field, violation.path)).collect();
+                assert_eq!(found, ["image asset"], "{}: only the picture named by a path\n{report}", path.display());
+                continue;
+            }
+            assert!(clean, "{}:\n{report}", path.display());
+        }
+    }
+    assert!(seen >= 19, "the committed boards: {seen}");
+}
+
+/// The minimal file `docs/format.md` shows opens as a board and conforms to the schema.
+#[test]
+fn the_format_pages_minimal_file_conforms() {
+    let page = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/format.md")).unwrap();
+    let section = &page[page.find("## A minimal file").unwrap()..];
+    let start = section.find("```json\n").unwrap() + "```json\n".len();
+    let text = &section[start..start + section[start..].find("```").unwrap()];
+    let content: Value = serde_json::from_str(text).unwrap();
+    let meta = kboard::Meta { kdm: 1, schema_version: 1, doc_id: content["docId"].as_str().unwrap().to_owned(), ..kboard::Meta::default() };
+    let bytes = kboard::write(&kboard::Container { meta, content: text.as_bytes().to_vec(), extra: Vec::new() }).unwrap();
+    let replica = opened(&bytes);
+    let (clean, report) = conforms(&replica);
+    assert!(clean, "{report}");
+    let model = kition_board_kdm::BoardModel::read(&replica).unwrap();
+    assert_eq!((model.title(), model.pages().len(), model.element_count()), ("Plan", 1, 4));
 }

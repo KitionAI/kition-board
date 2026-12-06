@@ -102,7 +102,7 @@ The two comment types are the kition-sdk constants `COMMENT_THREAD_TYPE_JSON` an
 | `position` | json | `{ "x": number, "y": number }`, board units (1 unit = 1 CSS pixel at 100%), top-left of the unrotated box, world coordinates (not relative to `parent`) | M3/H4: one register, so concurrent moves never mix x of one writer with y of another. Absent on `stroke` and `connector` (their geometry is `points` / `start`+`end`) |
 | `size` | json | `{ "w": number, "h": number }`, both ≥ 0 | M3/H4. On `text`: absent = auto width (one line per paragraph, measured with the engine's text metrics); present = fixed width: the lines wrap at `w`, and the box is `h` or the wrapped lines' height, whichever is taller (`geometry::text_size`), so a text's box always holds its text. Absent on `stroke`, `connector` |
 | `start`, `end` | json | `{ "point": [x, y], "binding"?: { "target": "<element id>", "anchor": [ax, ay] } }`; `anchor` normalised to the target's unrotated box, each in [0, 1] | M3/H4: an end and its binding are one value (a concurrent rebind and drag cannot leave a binding pointing one way and a point another) |
-| `waypoints` | json | `[[x, y], ...]`, world coordinates, in path order; empty or absent = automatic route | multi-point connectors |
+| `waypoints` | json | `[[x, y], ...]`, world coordinates, in path order; absent = automatic route (no bends is never stored as an empty list, M28) | multi-point connectors |
 | `labelPosition` | number | 0..1 along the route, default 0.5 | the label itself is the element's `text` |
 | `card` | json | section 3.2 | cards |
 | `textFormat` | enum | `plain` (default) or `markdown` | Markdown text; when `markdown`, marks are not used (the syntax is in the text) |
@@ -206,7 +206,7 @@ Not repaired: a picture whose `image` names no asset (drawn as a placeholder, re
 
 ### 1.7 Stored values
 
-What a `.kboard`'s `content.json` holds follows kition-sdk's `KitModel` M28 to M30, and it is the same JSON that commands take and answer, `inspect` reports and the editor reads (one value, one JSON form). `bindings/wasm/tests/stored_values.rs` scans a board holding every element kind, every shape, arrowhead, shape style and connector role for them.
+What a `.kboard`'s `content.json` holds follows kition-sdk's `KitModel` M28 to M31 (`docs/format.md` is the format page, generated in part from the schema), and it is the same JSON that commands take and answer, `inspect` reports and the editor reads (one value, one JSON form). `bindings/wasm/tests/stored_values.rs` scans a board holding every element kind, every shape, arrowhead, shape style and connector role for them.
 
 - **Form.** Member names are lower camelCase (`shapeType`, `labelPosition`, `mindMapBranchAxis`). A value that is one of a fixed set of words is a lower camelCase string: `shapeType` (`rightTriangle`, `arrowLeftRight`, `summingJunction`, …), `shapeStyle` (`mindNode`, `flowNode`, `imagePlaceholder`), `startArrowhead` and `endArrowhead` (`triangleOpen`, `diamondOpen`, `circleOpen`), `connectorRole` (`mindMapBranch`), and the single words of `kind`, `fillStyle`, `dashStyle`, `strokeSize`, `connectorType`, `fontFamily`, `textAlign`, `textFormat`, the mind-map fields and `card.kind`. A member that is not set is left out, never `null`.
 - **Assets.** A picture's `image` is the shared asset reference (`{"asset":"kition-asset:<sha256>","mime","size","name"?}`, `KitModel` M30) with the pixel size (`width`, `height`) beside it.

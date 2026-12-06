@@ -16,7 +16,15 @@
       },
       "fields": {
         "title": { "kind": "string" },
-        "size": { "kind": "json", "optional": true },
+        "size": {
+          "kind": "json",
+          "optional": true,
+          "members": {
+            "w": { "kind": "number", "unit": "px", "description": "The width, from the origin." },
+            "h": { "kind": "number", "unit": "px", "description": "The height, from the origin." }
+          },
+          "description": "The size the board was made as, in board units from the origin: renders, thumbnails and the area show it while the content stays inside. Absent when the board is framed by its content."
+        },
         "pages": { "kind": "list", "of": "Page" }
       }
     },
@@ -42,9 +50,26 @@
       },
       "fields": {
         "kind": { "kind": "enum", "values": ["shape", "text", "stroke", "connector", "image", "card", "frame", "group"], "readOnly": true },
-        "position": { "kind": "json", "optional": true, "position": true, "members": {"x":{"minimum":-1000000,"maximum":1000000},"y":{"minimum":-1000000,"maximum":1000000}} },
-        "size": { "kind": "json", "optional": true, "members": {"w":{"minimum":0,"maximum":100000},"h":{"minimum":0,"maximum":100000}} },
-        "rotation": { "kind": "number", "optional": true, "minimum": -3600, "maximum": 3600 },
+        "position": {
+          "kind": "json",
+          "optional": true,
+          "position": true,
+          "members": {
+            "x": { "minimum": -1000000, "maximum": 1000000, "unit": "px" },
+            "y": { "minimum": -1000000, "maximum": 1000000, "unit": "px" }
+          },
+          "description": "The top-left corner of the unrotated box, in world coordinates (not relative to the parent). Absent on strokes, connectors and groups."
+        },
+        "size": {
+          "kind": "json",
+          "optional": true,
+          "members": {
+            "w": { "minimum": 0, "maximum": 100000, "unit": "px" },
+            "h": { "minimum": 0, "maximum": 100000, "unit": "px" }
+          },
+          "description": "The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups."
+        },
+        "rotation": { "kind": "number", "optional": true, "minimum": -3600, "maximum": 3600, "description": "Degrees, clockwise on the screen, about the box's centre." },
         "locked": { "kind": "boolean", "optional": true, "label": "locked" },
         "parent": { "kind": "ref", "of": "Element", "optional": true, "position": true },
         "key": { "kind": "string", "optional": true, "sample": false },
@@ -55,25 +80,34 @@
         "fillStyle": { "kind": "string", "optional": true },
         "dashStyle": { "kind": "string", "optional": true },
         "strokeSize": { "kind": "string", "optional": true },
-        "opacity": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1 },
-        "roundness": { "kind": "number", "optional": true, "minimum": 0, "maximum": 100000 },
+        "opacity": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1, "description": "A fraction, 1 being opaque." },
+        "roundness": { "kind": "number", "optional": true, "minimum": 0, "maximum": 100000, "description": "The corner radius in board units; absent means the shape's default." },
         "text": {
           "kind": "text",
           "marks": {
-            "bold": { "expand": "after" },
-            "italic": { "expand": "after" },
-            "link": { "expand": "none" }
+            "bold": { "expand": "after", "kind": "boolean" },
+            "italic": { "expand": "after", "kind": "boolean" },
+            "link": {
+              "expand": "none",
+              "members": { "href": { "kind": "string", "description": "An http, https or mailto address." } },
+              "description": "A web address the characters link to."
+            }
           }
         },
         "textFormat": { "kind": "enum", "values": ["plain", "markdown"], "optional": true },
-        "fontSize": { "kind": "number", "optional": true, "minimum": 1, "maximum": 1000 },
+        "fontSize": { "kind": "number", "optional": true, "minimum": 1, "maximum": 1000, "description": "The text size in board units." },
         "fontFamily": { "kind": "enum", "values": ["sans", "serif", "mono"], "optional": true },
         "textAlign": { "kind": "enum", "values": ["left", "center", "right"], "optional": true },
-        "points": { "kind": "json", "optional": true },
-        "start": { "kind": "json", "optional": true },
-        "end": { "kind": "json", "optional": true },
-        "waypoints": { "kind": "json", "optional": true },
-        "labelPosition": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1 },
+        "points": { "kind": "json", "optional": true, "items": { "type": "Point" }, "description": "A stroke's points in drawing order, at least two." },
+        "start": { "kind": "json", "optional": true, "type": "End", "description": "A connector's start." },
+        "end": { "kind": "json", "optional": true, "type": "End", "description": "A connector's end." },
+        "waypoints": {
+          "kind": "json",
+          "optional": true,
+          "items": { "type": "Point" },
+          "description": "A connector's bends in path order; absent for an automatic route."
+        },
+        "labelPosition": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1, "description": "Where a connector's label sits, a fraction of the route from its start; absent means 0.5, the middle." },
         "connectorType": { "kind": "string", "optional": true },
         "startArrowhead": { "kind": "string", "optional": true },
         "endArrowhead": { "kind": "string", "optional": true },
@@ -82,13 +116,122 @@
         "mindMapBranchSide": { "kind": "string", "optional": true },
         "mindMapDirection": { "kind": "string", "optional": true },
         "mindMapCollapsed": { "kind": "boolean", "optional": true, "label": "collapsed" },
-        "image": { "kind": "json", "optional": true },
+        "image": {
+          "kind": "json",
+          "optional": true,
+          "type": "kdm.AssetRef",
+          "members": {
+            "mime": { "kind": "string", "description": "image/png, image/jpeg, image/gif, image/webp or image/svg+xml." },
+            "size": { "kind": "integer", "description": "The picture's size in bytes; a board always stores it." },
+            "width": { "kind": "integer", "unit": "px", "optional": true, "description": "The picture's width in its own pixels, above 0; given with height." },
+            "height": { "kind": "integer", "unit": "px", "optional": true, "description": "The picture's height in its own pixels, above 0; given with width." }
+          },
+          "description": "A picture: the asset reference of its bytes, which the host keeps, with the picture's pixel size beside it."
+        },
         "alt": { "kind": "string", "optional": true },
-        "card": { "kind": "json", "optional": true },
-        "sourceRefIds": { "kind": "json", "optional": true }
+        "card": { "kind": "json", "optional": true, "type": "Card", "description": "What a card points at: a workspace file or a web address." },
+        "sourceRefIds": {
+          "kind": "json",
+          "optional": true,
+          "items": { "kind": "string" },
+          "description": "Ids of the sources the element was made from, at most 16; kept with the element and copied with it."
+        }
       }
     },
     "CommentThread": { "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
     "Comment": { "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string" } } }
+  },
+  "definitions": {
+    "Point": {
+      "description": "A point `[x, y]` in board units, world coordinates, y down.",
+      "tuple": [
+        { "kind": "number", "unit": "px", "description": "x" },
+        { "kind": "number", "unit": "px", "description": "y" }
+      ]
+    },
+    "End": {
+      "description": "A connector end: a point, and the element it is bound to when it is. A bound end's point is a cache: readers draw the end where the ray from the target's centre through the anchor leaves the target's outline.",
+      "members": {
+        "point": { "type": "Point", "description": "Where the end is (bound: where it was last drawn)." },
+        "binding": { "type": "Binding", "optional": true, "description": "The element the end is bound to; absent for a free end." }
+      }
+    },
+    "Binding": {
+      "description": "What a connector end is bound to: an element, at a point of its unrotated box.",
+      "members": {
+        "target": { "kind": "string", "description": "The id of the element the end is bound to." },
+        "anchor": {
+          "description": "The point on the target's unrotated box, `[ax, ay]`, `[0, 0]` its top-left corner and `[1, 1]` its bottom-right.",
+          "tuple": [
+            { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1 },
+            { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1 }
+          ]
+        }
+      }
+    },
+    "Card": {
+      "description": "A card's target, told apart by `kind`: a workspace file shown as a note, table, board or file card, or a web address (`link`).",
+      "tag": "kind",
+      "variants": {
+        "note": {
+          "description": "A Markdown note (`.md`, `.markdown`).",
+          "members": {
+            "target": { "type": "CardTarget" },
+            "view": {
+              "kind": "object",
+              "optional": true,
+              "description": "Where in the target: `heading` and `blockId` for a note; `page`, `object` or `range` for a table or a board."
+            }
+          }
+        },
+        "table": {
+          "description": "A table (`.ktable`).",
+          "members": {
+            "target": { "type": "CardTarget" },
+            "view": {
+              "kind": "object",
+              "optional": true,
+              "description": "Where in the target: `heading` and `blockId` for a note; `page`, `object` or `range` for a table or a board."
+            }
+          }
+        },
+        "board": {
+          "description": "Another board (`.kboard`), never the board the card is on.",
+          "members": {
+            "target": { "type": "CardTarget" },
+            "view": {
+              "kind": "object",
+              "optional": true,
+              "description": "Where in the target: `heading` and `blockId` for a note; `page`, `object` or `range` for a table or a board."
+            }
+          }
+        },
+        "file": {
+          "description": "Any other file.",
+          "members": {
+            "target": { "type": "CardTarget" },
+            "view": {
+              "kind": "object",
+              "optional": true,
+              "description": "Where in the target: `heading` and `blockId` for a note; `page`, `object` or `range` for a table or a board."
+            }
+          }
+        },
+        "link": {
+          "description": "A web address.",
+          "members": {
+            "url": { "kind": "string", "description": "An http, https or mailto address." },
+            "title": { "kind": "string", "optional": true, "description": "The title the person gave it." }
+          }
+        }
+      }
+    },
+    "CardTarget": {
+      "description": "The workspace file a card shows.",
+      "members": {
+        "path": { "kind": "string", "description": "The file's path, relative to the board's folder or rooted with `/`; never a host path or a URI." },
+        "docId": { "kind": "string", "optional": true, "description": "The target document's id, when known, so a host can follow a moved target." }
+      }
+    }
   }
 }

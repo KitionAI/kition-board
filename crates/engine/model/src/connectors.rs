@@ -112,7 +112,10 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
         }
     }
     if let Some(waypoints) = params.get("waypoints").filter(|value| !value.is_null()) {
-        fields.insert("waypoints".into(), fields::check(Kind::Connector, "waypoints", waypoints)?);
+        let waypoints = fields::check(Kind::Connector, "waypoints", waypoints)?;
+        if !waypoints.is_null() {
+            fields.insert("waypoints".into(), waypoints);
+        }
     }
     if let Some(style) = params::object(params, "style")? {
         for (field, value) in style {

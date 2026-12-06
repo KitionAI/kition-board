@@ -134,7 +134,9 @@ pub fn instantiate(
                 }
                 "points" | "waypoints" => {
                     let points = params::points(value, field, 100_000)?;
-                    fields.insert(field.clone(), Point::list_json(&points.iter().map(|p| p.offset(dx, dy)).collect::<Vec<_>>()));
+                    if !points.is_empty() {
+                        fields.insert(field.clone(), Point::list_json(&points.iter().map(|p| p.offset(dx, dy)).collect::<Vec<_>>()));
+                    }
                 }
                 "image" if fields::uses(kind, field) => {
                     let image = ImageRef::parse(value).map_err(|reason| invalid(format!("a payload picture: {reason}")))?;

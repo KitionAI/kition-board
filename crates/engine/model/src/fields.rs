@@ -313,7 +313,11 @@ pub fn check(kind: Kind, field: &str, value: &Value) -> Result<Value> {
         "mindMapBranchSide" => one_of(value, field, BRANCH_SIDES),
         "mindMapDirection" => one_of(value, field, MIND_MAP_DIRECTIONS),
         "alt" => value.as_str().map(|text| json!(text)).ok_or_else(|| invalid("`alt` must be text")),
-        "points" | "waypoints" => Ok(Point::list_json(&crate::params::points(value, field, 100_000)?)),
+        "points" | "waypoints" => {
+            let points = crate::params::points(value, field, 100_000)?;
+            // No bends is the automatic route, which is stored as no `waypoints` (M28 d).
+            if field == "waypoints" && points.is_empty() { Ok(Value::Null) } else { Ok(Point::list_json(&points)) }
+        }
         "sourceRefIds" => {
             let ids = value
                 .as_array()
