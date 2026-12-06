@@ -63,7 +63,7 @@ use serde_json::{Value, json};
 
 /// A 1 × 1 PNG's asset reference, as the host's asset store answers it.
 const PNG: &str =
-    r#"{"ref":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1}"#;
+    r#"{"asset":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1}"#;
 
 fn created(answer: &Value) -> Vec<String> {
     answer["created"].as_array().unwrap_or_else(|| panic!("no created in {answer}")).iter().map(|id| id.as_str().unwrap().to_owned()).collect()
@@ -602,13 +602,13 @@ const ROWS: &[Row] = &[
     r("card.add", r#"{"page":"$P","url":"https://example.org"}"#, "part", &[("$P", "~geometry", "-")]),
     r(
         "image.insert",
-        r#"{"page":"$P","image":{"ref":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1},"position":[0,0],"size":[10,10]}"#,
+        r#"{"page":"$P","image":{"asset":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1},"position":[0,0],"size":[10,10]}"#,
         "part",
         &[("$P", "-", "-")],
     ),
     r(
         "image.insert",
-        r#"{"page":"$P","image":{"ref":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1}}"#,
+        r#"{"page":"$P","image":{"asset":"kition-asset:0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f0d4f9a5e6c2b1a0f","mime":"image/png","size":70,"width":1,"height":1}}"#,
         "part",
         &[("$P", "~geometry", "-")],
     ),

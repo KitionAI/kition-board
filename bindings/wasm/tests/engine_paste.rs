@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 /// A picture's asset reference, as the host's asset store answers it.
 fn picture() -> Value {
-    json!({ "ref": format!("kition-asset:{}", "c0".repeat(32)), "mime": "image/png", "size": 70, "width": 1, "height": 1 })
+    json!({ "asset": format!("kition-asset:{}", "c0".repeat(32)), "mime": "image/png", "size": 70, "width": 1, "height": 1 })
 }
 
 fn board() -> BoardDocument {
@@ -159,5 +159,5 @@ fn a_refused_picture_inserts_nothing() {
     assert_eq!(doc.model().element_count(), 0, "a refused insert left a picture");
     assert!(doc.assets().is_empty());
     run(&mut doc, "image.insert", json!({"image":picture(),"position":[0,0],"alt":"A dot"}));
-    assert_eq!(doc.assets(), vec![picture()["ref"].as_str().unwrap().to_owned()]);
+    assert_eq!(doc.assets(), vec![picture()["asset"].as_str().unwrap().to_owned()]);
 }

@@ -374,7 +374,7 @@ try {
   const pastedImage = pictureStored?.image ?? null
   step(
     'a pasted PNG becomes one picture naming its asset (kition-asset:<sha256>), drawn from the host',
-    (await elementCount()) === count + 1 && pictureStored?.kind === 'image' && pastedImage?.ref === PNG_REF && pastedImage?.mime === 'image/png' && pastedImage?.size === 74 && pastedImage?.width === 2 && pastedImage?.height === 2 && !('hash' in (pastedImage ?? {})) && drawn,
+    (await elementCount()) === count + 1 && pictureStored?.kind === 'image' && pastedImage?.asset === PNG_REF && pastedImage?.mime === 'image/png' && pastedImage?.size === 74 && pastedImage?.width === 2 && pastedImage?.height === 2 && !('hash' in (pastedImage ?? {})) && drawn,
     `through ${pasteWay}; ${picture} ${JSON.stringify(pictureStored ?? null).slice(0, 300)} drawn ${drawn} ${warnings.slice(-3).join(' | ')}`,
   )
   // The bytes are in the host's asset store, read through the editor's one resolver.

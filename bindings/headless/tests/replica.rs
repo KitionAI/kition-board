@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 
 /// A 1x1 PNG's asset reference, as the host's asset store answers it.
 fn picture() -> Value {
-    json!({ "ref": format!("kition-asset:{}", "7a".repeat(32)), "mime": "image/png", "size": 70, "width": 1, "height": 1 })
+    json!({ "asset": format!("kition-asset:{}", "7a".repeat(32)), "mime": "image/png", "size": 70, "width": 1, "height": 1 })
 }
 
 fn params(value: Value) -> Map<String, Value> {
@@ -48,7 +48,7 @@ fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pi
     kit.execute(&file, "element.add", params(json!({ "elements": [{ "kind": "shape", "position": [300, 0], "text": "Idea" }] })), Origin::Agent)
         .unwrap();
     let before = state(&mut kit, &file);
-    assert_eq!(before["assets"], json!([picture()["ref"]]), "{before}");
+    assert_eq!(before["assets"], json!([picture()["asset"]]), "{before}");
 
     let exported = kit.model("model.export", json!({ "documentId": file })).unwrap();
     assert!(exported.get("blobs").is_none(), "the changes carry the picture's reference and no blobs: {exported}");

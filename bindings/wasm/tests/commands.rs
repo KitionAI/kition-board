@@ -566,9 +566,9 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     assert!(again["retargeted"].as_array().unwrap().is_empty(), "idempotent");
 
     // A picture names an asset the host keeps; the engine reads no picture file, lent or not.
-    let chart = json!({ "ref": format!("kition-asset:{}", "c4".repeat(32)), "mime": "image/png", "size": 1234, "name": "chart.png", "width": 1600, "height": 400 });
+    let chart = json!({ "asset": format!("kition-asset:{}", "c4".repeat(32)), "mime": "image/png", "size": 1234, "name": "chart.png", "width": 1600, "height": 400 });
     let picture = run(&mut doc, "image.insert", json!({ "image": chart, "alt": "Sales" }));
-    assert_eq!(picture["asset"], chart["ref"]);
+    assert_eq!(picture["asset"], chart["asset"]);
     let picture_id = ids(&picture).remove(0);
     let image = element(&doc, &picture_id);
     assert_eq!(image.size.unwrap().w, 800.0, "scaled down to 800 wide");
@@ -576,15 +576,20 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     assert_eq!(image.image.as_ref().unwrap().to_json(), chart, "the reference and its properties, as given");
     run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Sales by month" }));
     assert_eq!(element(&doc, &picture_id).register("alt"), Some(&json!("Sales by month")));
-    let gif = json!({ "ref": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "width": 16, "height": 32 });
+    let gif = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "width": 16, "height": 32 });
     let pasted = run(&mut doc, "image.insert", json!({ "image": gif, "position": [0, 0] }));
     assert_eq!(element(&doc, &ids(&pasted)[0]).size.unwrap().h, 32.0);
-    let plain = run(&mut doc, "image.insert", json!({ "image": { "ref": gif["ref"], "mime": "image/gif", "size": 14 }, "position": [0, 0] }));
+    let plain = run(&mut doc, "image.insert", json!({ "image": { "asset": gif["asset"], "mime": "image/gif", "size": 14 }, "position": [0, 0] }));
     assert_eq!(element(&doc, &ids(&plain)[0]).size.map(|size| (size.w, size.h)), Some((320.0, 240.0)), "no pixel size: 320 × 240");
     fails(&mut doc, "image.insert", json!({ "position": [0, 0] }), "invalid-params: `image` is required");
-    fails(&mut doc, "image.insert", json!({ "image": { "ref": "plans/chart.png", "mime": "image/png", "size": 1 } }), "invalid-params: `image.ref`");
-    fails(&mut doc, "image.insert", json!({ "image": { "ref": chart["ref"], "mime": "text/plain", "size": 1 } }), "invalid-params: `image.mime`");
-    fails(&mut doc, "image.insert", json!({ "image": { "ref": chart["ref"], "mime": "image/png", "size": 1u64 << 40 } }), "invalid-params");
+    fails(
+        &mut doc,
+        "image.insert",
+        json!({ "image": { "asset": "plans/chart.png", "mime": "image/png", "size": 1 } }),
+        "invalid-params: `image.asset`",
+    );
+    fails(&mut doc, "image.insert", json!({ "image": { "asset": chart["asset"], "mime": "text/plain", "size": 1 } }), "invalid-params: `image.mime`");
+    fails(&mut doc, "image.insert", json!({ "image": { "asset": chart["asset"], "mime": "image/png", "size": 1u64 << 40 } }), "invalid-params");
     fails(&mut doc, "image.insert", json!({ "file": "plans/chart.png" }), "invalid-params");
     fails(&mut doc, "image.insert", json!({ "data": "iVBORw0KGgo=", "mime": "image/png" }), "invalid-params");
     let saved = doc.save(None).unwrap();

@@ -262,14 +262,14 @@ impl BoardDocument {
 
     /// The asset references (`kition-asset:<sha256>`) the board's pictures name, sorted.
     pub fn assets(&self) -> Vec<String> {
-        self.session.model().image_hashes().iter().map(|hash| kition_board_kdm::asset::asset_ref(hash)).collect()
+        self.session.model().image_hashes().iter().map(|hash| kition_kit::kdm::asset::asset_ref(hash)).collect()
     }
 
     /// The asset references of the pictures the board shows whose bytes the engine was not given
     /// ([`Self::add_picture`]): what the editor reads from the host for the engine.
     pub fn wanted_pictures(&self) -> Vec<String> {
         let model = self.session.model();
-        model.image_hashes().into_iter().filter(|hash| !self.blobs.contains(hash)).map(|hash| kition_board_kdm::asset::asset_ref(&hash)).collect()
+        model.image_hashes().into_iter().filter(|hash| !self.blobs.contains(hash)).map(|hash| kition_kit::kdm::asset::asset_ref(&hash)).collect()
     }
 
     /// Gives the engine the bytes of the picture `reference` (`kition-asset:<sha256>`), read from
@@ -277,7 +277,7 @@ impl BoardDocument {
     /// edit: the board does not change, nothing is saved or sent to other replicas. Answers whether
     /// the bytes were new; refuses bytes that do not hash to the reference.
     pub fn add_picture(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, String> {
-        let hash = kition_board_kdm::asset::asset_hash_of(reference)
+        let hash = kition_kit::kdm::asset::asset_hash_of(reference)
             .ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?;
         self.blobs.insert(hash, bytes)
     }

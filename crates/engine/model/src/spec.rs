@@ -442,7 +442,7 @@ pub fn schema(id: &str) -> Option<Value> {
         "image.insert" => json!({
             "page": page(),
             "image": required(json!({ "type": "object", "additionalProperties": false, "description": "The picture's asset reference, as the host's asset store answered it (Kit UI protocol section 7k, asset.put); the board stores the reference, never the bytes", "properties": {
-                "ref": required(text("kition-asset:<sha256>: the asset's reference")),
+                "asset": required(text("kition-asset:<sha256>: the asset's address")),
                 "mime": required(choice(&kition_board_kdm::asset::PICTURE_MIMES, "The picture's type")),
                 "size": required(json!({ "type": "integer", "minimum": 0, "maximum": crate::cards::MAX_IMAGE_BYTES, "description": "The picture's size in bytes" })),
                 "name": text("The picture's file name"),

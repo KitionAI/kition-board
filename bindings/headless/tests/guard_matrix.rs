@@ -162,7 +162,7 @@ fn params(b: &Board, row: &Row) -> Value {
         "map-direction" => json!({"node":i["n"],"direction":"left"}),
         "group-delta" => json!({"ids":[i["g"]],"delta":[10,0]}),
         "image-auto" | "image-fixed" => {
-            let image = json!({"ref":format!("kition-asset:{}", "3b".repeat(32)),"mime":"image/png","size":70,"width":1,"height":1});
+            let image = json!({"asset":format!("kition-asset:{}", "3b".repeat(32)),"mime":"image/png","size":70,"width":1,"height":1});
             let mut p = json!({"page":i["p"],"image":image});
             if row.name == "image-fixed" {
                 p["position"] = json!([1200, 50]);

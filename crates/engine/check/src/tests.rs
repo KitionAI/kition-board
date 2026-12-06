@@ -137,7 +137,7 @@ fn connectors_through_nodes_and_dangling_bindings() {
 fn pictures_without_an_asset_and_cards_without_targets() {
     let mut board = Board::new();
     let hash = "ab".repeat(32);
-    let image = json!({ "ref": format!("kition-asset:{hash}"), "mime": "image/png", "size": 67 });
+    let image = json!({ "asset": format!("kition-asset:{hash}"), "mime": "image/png", "size": 67 });
     let picture =
         board.run("image.insert", json!({ "image": image, "position": [0, 0], "size": [40, 40] }))["created"][0].as_str().unwrap().to_owned();
     assert_eq!(count(&board.codes(), "board.image-no-asset"), 0, "the picture names its asset; its bytes are the host's");

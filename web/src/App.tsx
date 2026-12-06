@@ -188,7 +188,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const keepPicture = useCallback<KeepPicture>(
     async (picture) => {
       const image = await keepInStore(assets, picture, t('picturesUnavailable'))
-      if (await pictures?.give(image.ref, picture.bytes)) setPicturesGiven((count) => count + 1)
+      if (await pictures?.give(image.asset, picture.bytes)) setPicturesGiven((count) => count + 1)
       return image
     },
     [assets, pictures, t],

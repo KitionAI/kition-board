@@ -20,7 +20,7 @@ fn reference(bytes: &[u8]) -> String {
 
 /// Inserts a picture of `bytes` as the editor does once the host kept them: by reference.
 fn add_picture(doc: &mut BoardDocument, bytes: &[u8]) -> String {
-    let image = json!({ "ref": reference(bytes), "mime": "image/png", "size": bytes.len(), "name": "chart.png" });
+    let image = json!({ "asset": reference(bytes), "mime": "image/png", "size": bytes.len(), "name": "chart.png" });
     let answer = doc.execute("image.insert", json!({ "image": image, "position": [10, 10], "size": [100, 80], "alt": "A chart" })).unwrap();
     assert_eq!(answer["asset"], json!(reference(bytes)));
     answer["created"][0].as_str().unwrap().to_owned()

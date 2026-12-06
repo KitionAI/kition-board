@@ -87,7 +87,7 @@ fn a_damaged_picture_is_drawn_as_missing_in_a_pdf() {
     let damaged = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8DwnwEIGBkZGBgAGEoCAWFhc/YAAAAASUVORK5CYII=";
     let damaged = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, damaged).unwrap();
     let reference = format!("kition-asset:{}", kition_kit::session::sha256_hex(&damaged));
-    let image = json!({ "ref": reference, "mime": "image/png", "size": damaged.len(), "width": 2, "height": 2 });
+    let image = json!({ "asset": reference, "mime": "image/png", "size": damaged.len(), "width": 2, "height": 2 });
     doc.execute("image.insert", json!({ "image": image, "position": [0, 400] })).unwrap();
     // The editor hands the engine the bytes it read from the host's store.
     assert!(doc.add_picture(&reference, &damaged).unwrap());

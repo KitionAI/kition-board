@@ -133,7 +133,7 @@ fn text_frames_cards_and_pictures() {
     // placeholder, never bytes; what the engine draws itself inlines the bytes it was given, and
     // draws the placeholder without them.
     let hash = kition_kit::session::sha256_hex(RED_PNG);
-    let image = json!({ "ref": format!("kition-asset:{hash}"), "mime": "image/png", "size": RED_PNG.len() });
+    let image = json!({ "asset": format!("kition-asset:{hash}"), "mime": "image/png", "size": RED_PNG.len() });
     let picture = board.run("image.insert", json!({ "image": image, "position": [0, 0], "size": [40, 40], "alt": "red" }));
     let picture = picture["created"][0].as_str().unwrap().to_owned();
     let reference = board.svg(&picture);

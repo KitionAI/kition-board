@@ -153,8 +153,7 @@ fn pages_survive_save_and_reopen() {
 #[test]
 fn pictures_and_link_cards_survive_save_and_reopen() {
     let mut doc = board();
-    let image =
-        json!({ "ref": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "name": "logo.gif", "width": 16, "height": 32 });
+    let image = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "name": "logo.gif", "width": 16, "height": 32 });
     let picture = run(&mut doc, "image.insert", json!({ "image": image, "position": [0, 0], "alt": "Logo" }));
     let picture_id = ids(&picture).remove(0);
     run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Kition logo" }));

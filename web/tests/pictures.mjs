@@ -72,11 +72,11 @@ function fakeEngine(shown) {
   step('a picture is kept in the host\'s asset store', kept.has(HASH) && kept.get(HASH).bytes.length === PNG.length, [...kept.keys()].join())
   step(
     'and the board gets its reference with its type, size, name and pixel size, no bytes',
-    JSON.stringify(image) === JSON.stringify({ ref: REF, mime: 'image/png', size: PNG.length, name: 'dot.png', width: 2, height: 2 }),
+    JSON.stringify(image) === JSON.stringify({ asset: REF, mime: 'image/png', size: PNG.length, name: 'dot.png', width: 2, height: 2 }),
     JSON.stringify(image),
   )
   const unnamed = await keepPicture(store, { bytes: PNG, mime: 'image/png', pixels: null }, 'no store')
-  step('the same bytes are kept once; a picture without name or pixel size has neither', kept.size === 1 && JSON.stringify(unnamed) === JSON.stringify({ ref: REF, mime: 'image/png', size: PNG.length }), JSON.stringify(unnamed))
+  step('the same bytes are kept once; a picture without name or pixel size has neither', kept.size === 1 && JSON.stringify(unnamed) === JSON.stringify({ asset: REF, mime: 'image/png', size: PNG.length }), JSON.stringify(unnamed))
   const empty = await keepPicture(store, { bytes: new Uint8Array(), mime: 'image/png', pixels: null }, 'no store').catch((error) => error)
   step('an empty picture is refused', empty instanceof Error && !(empty instanceof PicturesUnavailable))
   const huge = { byteLength: MAX_PICTURE_BYTES + 1 }

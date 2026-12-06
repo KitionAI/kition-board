@@ -637,7 +637,7 @@ try {
   const placedPicture = (await storedOf([picture]))[0]
   step(
     "the picture tool inserts a workspace picture, kept in the host's asset store and named by reference",
-    placedPicture?.kind === 'image' && /^kition-asset:[0-9a-f]{64}$/.test(placedPicture?.image?.ref ?? '') && placedPicture?.image?.name === 'Picture.png' && placedPicture?.image?.size === 74,
+    placedPicture?.kind === 'image' && /^kition-asset:[0-9a-f]{64}$/.test(placedPicture?.image?.asset ?? '') && placedPicture?.image?.name === 'Picture.png' && placedPicture?.image?.size === 74,
     JSON.stringify(placedPicture ?? null).slice(0, 300),
   )
 

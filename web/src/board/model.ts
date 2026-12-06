@@ -35,7 +35,8 @@ export type BoardElement = {
   fontFamily: string | null
   textAlign: string | null
   connectorType: string | null
-  image: { hash: string; mime: string } | null
+  /** A picture's asset reference (KitModel M30): its address `kition-asset:<sha256>` and type. */
+  image: { asset: string; mime: string } | null
   /** A card's target: a workspace file (`path`) or a web address (`url`). */
   card: { kind: string; path: string | null; url: string | null; title: string | null } | null
   mindMapDirection: string | null
@@ -116,7 +117,7 @@ export function readElement(replica: Replica, id: string): BoardElement | null {
     fontFamily: string(get('fontFamily')),
     textAlign: string(get('textAlign')),
     connectorType: string(get('connectorType')),
-    image: image && typeof image.hash === 'string' ? { hash: image.hash, mime: string(image.mime) ?? 'application/octet-stream' } : null,
+    image: image && typeof image.asset === 'string' ? { asset: image.asset, mime: string(image.mime) ?? 'application/octet-stream' } : null,
     card: kind === 'card' ? cardOf(get('card')) : null,
     mindMapDirection: mind ? string(get('mindMapDirection')) : null,
     mindMapBranchSide: mind ? string(get('mindMapBranchSide')) : null,

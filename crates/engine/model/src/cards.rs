@@ -167,13 +167,13 @@ pub fn set_target(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &V
 }
 
 /// `image.insert { page?, image, position?, size?, alt? }`: `image` is the picture's asset reference
-/// with its properties, `{ ref: "kition-asset:<sha256>", mime, size, name?, width?, height? }`, as
+/// with its properties, `{ asset: "kition-asset:<sha256>", mime, size, name?, width?, height? }`, as
 /// the host's asset store answered it. The board stores the reference, never the bytes; without
 /// `size` the picture takes its pixel size (at most 800 wide), else 320 × 240.
 pub fn image_insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
     let image = params.get("image").filter(|value| !value.is_null()).ok_or_else(|| {
-        invalid("`image` is required: the picture's asset reference { ref: \"kition-asset:<sha256>\", mime, size, name?, width?, height? } from the host's asset store")
+        invalid("`image` is required: the picture's asset reference { asset: \"kition-asset:<sha256>\", mime, size, name?, width?, height? } from the host's asset store")
     })?;
     let image = ImageRef::parse(image).map_err(invalid)?;
     if image.size > MAX_IMAGE_BYTES as u64 {

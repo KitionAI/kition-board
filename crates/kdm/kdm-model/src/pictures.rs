@@ -10,7 +10,8 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use kition_kit::session::{BlobRef, BlobSink, BlobSource, sha256_hex};
+use kition_kit::kdm::asset::AssetRef;
+use kition_kit::session::{BlobSink, BlobSource, sha256_hex};
 
 /// Picture bytes by their SHA-256 (lower-case hex), shared by clones.
 #[derive(Clone, Debug, Default)]
@@ -57,10 +58,11 @@ impl BlobSource for PictureCache {
 /// The session's blob sink: the board's commands put nothing (pictures are the host's), so this
 /// only keeps what a caller puts, like [`PictureCache::insert`].
 impl BlobSink for PictureCache {
-    fn put(&mut self, bytes: &[u8], mime: &str) -> BlobRef {
+    fn put(&mut self, bytes: &[u8], mime: &str) -> AssetRef {
+        let reference = AssetRef::of_bytes(bytes, mime);
         let hash = sha256_hex(bytes);
-        self.lock().entry(hash.clone()).or_insert_with(|| Arc::from(bytes));
-        BlobRef { hash, mime: mime.to_owned(), size: bytes.len() as u64 }
+        self.lock().entry(hash).or_insert_with(|| Arc::from(bytes));
+        reference
     }
 }
 

@@ -66,7 +66,7 @@ fn text_metrics_and_picture_bytes_for_the_editor() {
     let inserted = doc
         .execute(
             "image.insert",
-            json!({ "image": { "ref": reference, "mime": "image/png", "size": png.len() }, "position": [0, 0], "size": [40, 40] }),
+            json!({ "image": { "asset": reference, "mime": "image/png", "size": png.len() }, "position": [0, 0], "size": [40, 40] }),
         )
         .unwrap();
     let id = inserted["created"][0].as_str().unwrap();

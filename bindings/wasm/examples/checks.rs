@@ -71,9 +71,9 @@ fn main() -> Result<(), String> {
         (
             "check-image-no-asset.kboard",
             board("Pictures.kboard", |doc| {
-                let image = json!({ "ref": format!("kition-asset:{}", "0".repeat(64)), "mime": "image/png", "size": 67 });
+                let image = json!({ "asset": format!("kition-asset:{}", "0".repeat(64)), "mime": "image/png", "size": 67 });
                 let made = doc.execute("image.insert", json!({ "image": image, "position": [0, 0], "size": [200, 120] }))?;
-                write_raw(doc, &created(&made), "image", json!({ "ref": "pictures/chart.png", "mime": "image/png", "size": 67 }))
+                write_raw(doc, &created(&made), "image", json!({ "asset": "pictures/chart.png", "mime": "image/png", "size": 67 }))
             })?,
         ),
         (
