@@ -13,7 +13,7 @@ Board in your own app, start with the [README](../README.md).
 | `crates/engine/check` | `kition-board-check`: `board_check`, twelve codes (catalogue: `agent/checks.json`, fixtures: `conformance/`) |
 | `crates/render/scene` | `kition-board-scene`: every element as an SVG fragment (the editor draws these) and the same scene rasterised for `render` |
 | `crates/render/text` | `kition-board-text`: the fonts given to `addFont`, line measurement and wrapping that match the browser |
-| `crates/formats/kboard` | `kition-board-kboard`: the `.kboard` ZIP container, as bytes |
+| `crates/formats/kboard` | `kition-board-kboard`: the `.kboard` format's parameters for kition-sdk's `kition-container` (the ZIP container, as bytes) |
 | `bindings/wasm` | `kition-board-kit`: `BoardDocument` (`KitDocument`, contract 2 session members, extras), the editor's engine |
 | `bindings/headless` | `kition-board`: the same document over the Kit Protocol, the headless executable |
 | `web/` | The kit's editor on `@kition/sdk/editor`: the canvas draws the engine's fragments over a page replica and sends each gesture as one engine command (R2c) |

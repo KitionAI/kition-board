@@ -1,3 +1,5 @@
+use std::io::{Cursor, Write};
+
 use super::*;
 
 fn sample() -> Container {
@@ -75,7 +77,7 @@ fn meta_json() -> Vec<u8> {
 fn refuses_foreign_files_as_not_a_board() {
     let meta = meta_json();
     let mime = MIME.as_bytes();
-    let not = |bytes: &[u8]| matches!(read(bytes), Err(ContainerError::NotABoard(_)));
+    let not = |bytes: &[u8]| matches!(read(bytes), Err(ContainerError::NotOurs { code: "not-a-board", .. }));
     assert!(not(b""));
     assert!(not(b"not a zip"));
     assert!(not(b"{\"format\":\"kition-board\",\"version\":2}"), "a JSON envelope is not a board");
@@ -122,7 +124,7 @@ fn refuses_a_newer_format_with_its_version() {
     let newer = serde_json::to_vec(&serde_json::json!({ "format": FORMAT, "formatVersion": 9 })).unwrap();
     assert_eq!(
         read(&zip_of(&[("mimetype", mime, false), ("meta.json", &newer, true), ("content.json", b"s", false)])),
-        Err(ContainerError::TooNew(9))
+        Err(ContainerError::TooNew { code: "newer-version", product: "Kition Board", version: 9 })
     );
 }
 
@@ -132,4 +134,24 @@ fn base64_round_trips() {
         assert_eq!(base64_decode(&base64_encode(bytes)), bytes);
     }
     assert_eq!(base64_encode(b"abcd"), "YWJjZA==");
+}
+
+/// The shared container writes the bytes this kit's own writer wrote: every committed sample
+/// (`conformance/`, written before the board read and wrote its file with `kition-container`)
+/// reads and writes back to its own bytes, so no board file changes with the move.
+#[test]
+fn files_written_before_the_shared_container_write_back_to_the_same_bytes() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../conformance");
+    let mut seen = 0;
+    for entry in std::fs::read_dir(&root).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|extension| extension != "kboard") {
+            continue;
+        }
+        let bytes = std::fs::read(&path).unwrap();
+        let parts = read(&bytes).unwrap();
+        assert_eq!(write(&parts).unwrap(), bytes, "{}", path.display());
+        seen += 1;
+    }
+    assert!(seen >= 10, "the conformance samples: {seen}");
 }

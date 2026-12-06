@@ -208,7 +208,7 @@ Not repaired: a picture whose `image` names no asset (drawn as a placeholder, re
 
 ### 2.1 Layout
 
-A ZIP archive (PKZIP, no ZIP64). Entries, in this order:
+The Kition document file of KitModel M25 to M27, read and written by kition-sdk's `kition-container` with the board's format (`kition_board_kboard::BOARD`). A ZIP archive (PKZIP, no ZIP64). Entries, in this order:
 
 | Entry | Compression | Content | Required |
 | --- | --- | --- | --- |
