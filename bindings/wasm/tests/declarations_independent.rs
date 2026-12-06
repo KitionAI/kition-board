@@ -95,7 +95,7 @@ pub fn fixture() -> (BoardDocument, Vec<(String, String)>) {
                 {"kind":"shape","position":[700,300],"text":"G1"},
                 {"kind":"shape","position":[900,300],"text":"G2"},
                 {"kind":"shape","position":[1500,0],"text":"Locked"},
-                {"kind":"shape","shapeStyle":"mind-node","position":[0,1200],"size":[142,56],"text":"Root"}
+                {"kind":"shape","shapeStyle":"mindNode","position":[0,1200],"size":[142,56],"text":"Root"}
             ]}),
         )
         .unwrap(),
@@ -890,7 +890,7 @@ const ROWS: &[Row] = &[
         "",
         &[("$G", "*", "parent,position"), ("$G1", "locked", "parent"), ("$G2", "locked", "parent"), ("$P", "~hierarchy", "-")],
     ),
-    // ---- Mind maps (mindmap.rs): the map from the topology (mind-node shapes, connectors from one
+    // ---- Mind maps (mindmap.rs): the map from the topology (mindNode shapes, connectors from one
     // to another, page order), the root by walking up; every node's lock, box, rotation,
     // collapsed, branch side, stroke colour, direction; each edge rewritten.
     // pinned from the declaration after review: each node's `shapeStyle` (what makes it a node,

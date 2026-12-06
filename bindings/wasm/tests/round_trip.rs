@@ -116,7 +116,7 @@ fn mind_maps_survive_save_and_reopen() {
     let root = ids(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mind-node", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
     ))
     .remove(0);
     let goals = run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }))["node"].as_str().unwrap().to_owned();

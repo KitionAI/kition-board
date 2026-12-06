@@ -58,7 +58,7 @@ fn every_shape_is_drawn_as_itself() {
 
 #[test]
 fn open_shapes_are_not_filled() {
-    for name in ["brace-left", "brace-right", "actor"] {
+    for name in ["braceLeft", "braceRight", "actor"] {
         let mut doc = BoardDocument::create("Shapes.kboard", 800, 600).unwrap();
         let made = doc
             .execute(
@@ -211,7 +211,7 @@ fn previews_carry_the_outline_a_bound_end_meets() {
     let outline = |name: &str| shapes.iter().find(|s| s["shape"] == name).unwrap().get("outline").cloned();
     assert_eq!(outline("diamond").unwrap().as_array().unwrap().len(), 4);
     assert_eq!(outline("ellipse"), Some(json!("ellipse")));
-    assert_eq!(outline("or-junction"), Some(json!("ellipse")));
+    assert_eq!(outline("orJunction"), Some(json!("ellipse")));
     assert_eq!(outline("rectangle"), None);
     assert_eq!(outline("star"), None, "the box");
     assert_eq!(outline("parallelogram"), Some(json!({ "slant": [SLANT.0, SLANT.1] })));

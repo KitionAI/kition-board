@@ -67,20 +67,20 @@ const EDGE_KEYS: &[&str] = &["from", "to", "text"];
 /// Shapes whose label uses only part of the box (scene `shapes::label_box`): sized with more room.
 const PART_LABEL: &[&str] = &[
     "triangle",
-    "right-triangle",
+    "rightTriangle",
     "callout",
     "cross",
     "chevron",
     "document",
-    "multi-document",
-    "predefined-process",
+    "multiDocument",
+    "predefinedProcess",
     "cylinder",
-    "manual-input",
-    "off-page",
-    "stored-data",
-    "internal-storage",
-    "brace-left",
-    "brace-right",
+    "manualInput",
+    "offPage",
+    "storedData",
+    "internalStorage",
+    "braceLeft",
+    "braceRight",
     "actor",
 ];
 
@@ -239,7 +239,7 @@ impl Spec {
     }
 }
 
-/// The size a node with `text` and `shape` needs: its label wrapped at 200 units (the flow-node
+/// The size a node with `text` and `shape` needs: its label wrapped at 200 units (the flowNode
 /// label: 16 units, semibold) with room around it, more for a diamond, an ellipse and the shapes
 /// whose label takes part of the box, and at least 120 × 56.
 pub fn node_size(text: &str, shape: &str) -> Size {
@@ -251,8 +251,8 @@ pub fn node_size(text: &str, shape: &str) -> Size {
     let (w, h) = match shape {
         // A diamond holds its label where its width and height fractions add to at most 1.
         "diamond" => ((1.6 * wide + 40.0).max(150.0), (2.4 * tall + 24.0).max(84.0)),
-        "ellipse" | "summing-junction" | "or-junction" => ((1.42 * wide + 2.0 * PAD).max(MIN_W), (1.42 * tall + 2.0 * PAD).max(64.0)),
-        "hexagon" | "octagon" | "parallelogram" | "trapezoid" | "pill" | "manual-operation" | "delay" | "display" => {
+        "ellipse" | "summingJunction" | "orJunction" => ((1.42 * wide + 2.0 * PAD).max(MIN_W), (1.42 * tall + 2.0 * PAD).max(64.0)),
+        "hexagon" | "octagon" | "parallelogram" | "trapezoid" | "pill" | "manualOperation" | "delay" | "display" => {
             ((wide + 2.0 * PAD + 48.0).max(MIN_W + 20.0), (tall + 2.0 * PAD).max(MIN_H))
         }
         _ if PART_LABEL.contains(&shape) => (((wide + 2.0 * PAD + 4.0) / 0.7).max(140.0), ((tall + 2.0 * PAD) / 0.55).max(72.0)),
@@ -304,7 +304,7 @@ pub(crate) fn node_fields(node: &NodeSpec, rect: Rect) -> Map<String, Value> {
     let mut fields = Map::new();
     fields.insert("kind".into(), json!("shape"));
     fields.insert("shapeType".into(), json!(node.shape));
-    fields.insert("shapeStyle".into(), json!("flow-node"));
+    fields.insert("shapeStyle".into(), json!("flowNode"));
     fields.insert("position".into(), Point::new(rect.x0, rect.y0).to_object());
     fields.insert("size".into(), Size::new(rect.width(), rect.height()).to_json());
     fields.insert("fillColor".into(), json!(fill));
@@ -535,7 +535,7 @@ pub fn tidy(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) 
     let connectors: Vec<&Element> = model
         .elements_of(page)
         .filter(|element| {
-            element.kind == Kind::Connector && !element.locked && element.register("connectorRole").and_then(Value::as_str) != Some("mind-map-branch")
+            element.kind == Kind::Connector && !element.locked && element.register("connectorRole").and_then(Value::as_str) != Some("mindMapBranch")
         })
         .collect();
     let mut moved: BTreeSet<ObjectId> = BTreeSet::new();

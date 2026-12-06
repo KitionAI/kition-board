@@ -9,7 +9,7 @@ async fn mindmap_holds_node_fields_it_reads_but_allows_unrelated_labels() {
     for change in 0..4 {
         let f = Fixture::new();
         f.outside(&[
-            ("element.set", json!({"id":f.a,"set":{"shapeStyle":"mind-node"}})),
+            ("element.set", json!({"id":f.a,"set":{"shapeStyle":"mindNode"}})),
             ("mindmap.addChild", json!({"node":f.a,"text":"Map child"})),
         ]);
         let doc = f.doc();

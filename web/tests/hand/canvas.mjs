@@ -399,8 +399,8 @@ await h.run([
     const [a, b, n1, n2] = await fresh([
       RECT,
       { kind: 'shape', shapeType: 'ellipse', position: { x: 500, y: 200 }, size: { w: 160, h: 100 } },
-      { kind: 'shape', shapeStyle: 'mind-node', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { w: 160, h: 60 } },
-      { kind: 'shape', shapeStyle: 'mind-node', position: { x: 460, y: 450 }, size: { w: 160, h: 60 } },
+      { kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { w: 160, h: 60 } },
+      { kind: 'shape', shapeStyle: 'mindNode', position: { x: 460, y: 450 }, size: { w: 160, h: 60 } },
     ])
     const made = await ai([
       { command: 'connector.add', params: { page: await pageNow(), from: { element: a }, to: { element: b } } },

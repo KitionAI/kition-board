@@ -60,7 +60,7 @@ fn map(doc: &mut BoardDocument, direction: &str) -> (String, String, String, Str
     let made = run(
         doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mind-node", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": direction }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": direction }] }),
     );
     let root = made["created"][0].as_str().unwrap().to_owned();
     let a = add(doc, &root, "A");
@@ -136,7 +136,7 @@ fn never_a_cycle_never_across_maps_and_typed_errors() {
     let other = run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mind-node", "position": [0, 2000], "size": [160, 60], "text": "Other" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 2000], "size": [160, 60], "text": "Other" }] }),
     )["created"][0]
         .as_str()
         .unwrap()
@@ -185,7 +185,7 @@ fn agents_map(doc: &mut BoardDocument, siblings: usize) -> (String, Vec<String>)
     let made = doc
         .execute_as(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeStyle": "mind-node", "mindMapDirection": "right", "position": [120, 300], "size": [160, 60], "text": "Plan" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "mindMapDirection": "right", "position": [120, 300], "size": [160, 60], "text": "Plan" }] }),
             &agent,
         )
         .unwrap();

@@ -282,7 +282,7 @@ impl Cursor<'_> {
         const SHAPES: &[(&str, &str, &str, bool)] = &[
             ("((", "))", "ellipse", false),
             ("([", "])", "pill", false),
-            ("[[", "]]", "predefined-process", false),
+            ("[[", "]]", "predefinedProcess", false),
             ("[(", ")]", "cylinder", false),
             ("{{", "}}", "hexagon", false),
             ("(", ")", "rectangle", true),
@@ -751,7 +751,7 @@ mod tests {
                 ("C", "diamond"),
                 ("D", "ellipse"),
                 ("E", "pill"),
-                ("F", "predefined-process"),
+                ("F", "predefinedProcess"),
                 ("G", "cylinder"),
                 ("H", "hexagon"),
                 ("I", "parallelogram"),

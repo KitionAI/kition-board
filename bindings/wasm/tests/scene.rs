@@ -105,7 +105,7 @@ fn big_payload() -> Value {
             (7..=9, _) => elements.push(json!({ "ref": format!("e{i}"), "kind": "stroke", "points": (0..12).map(|j| json!([x + 10.0 + f64::from(j) * 13.0, y + 30.0 + f64::from(j % 2) * 40.0])).collect::<Vec<_>>() })),
             _ => {
                 let text = if i % 3 == 0 { format!("Review step {i}") } else { format!("Node {i}") };
-                elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flow-node", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "w": 160, "h": 80 }, "text": text }));
+                elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "w": 160, "h": 80 }, "text": text }));
                 last = Some(format!("e{i}"));
             }
         }

@@ -6,7 +6,7 @@ import type { Point } from '../../board/geometry'
 import { createdOf, type Gesture, type GestureContext, type PointerInput } from './types'
 
 export function placeMindMap(ctx: GestureContext, p: Point) {
-  const root: Record<string, unknown> = { kind: 'shape', shapeStyle: 'mind-node', mindMapDirection: 'right', position: [p.x - 80, p.y - 30], size: [160, 60] }
+  const root: Record<string, unknown> = { kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: [p.x - 80, p.y - 30], size: [160, 60] }
   const parent = ctx.frameUnder(p)
   if (parent) root.parent = parent
   void ctx.commit('element.add', { elements: [root] }).then((answer) => {

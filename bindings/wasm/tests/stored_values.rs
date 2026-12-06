@@ -4,9 +4,14 @@
 //! value at any depth is `null` (a member that is not set is left out), no member name is
 //! snake_case, and a picture names its bytes by the shared asset reference
 //! `{"asset":"kition-asset:<sha256>","mime",…}` with only the board's pixel size beside it.
+//! Every word a field stores (M28 b) is lower camelCase: the model's word lists and the command
+//! schemas' `enum`s, and a board storing every word of every list (every shape, shape style,
+//! arrowhead and connector role among them). A shape, a connector and a mind-map branch are
+//! written out as they are in the file.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kboard as kboard;
+use kition_board_kdm::Kind;
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
 use kition_kit::kdm::asset::is_asset_ref_value;
@@ -60,7 +65,7 @@ fn every_kind() -> BoardDocument {
     let root = created(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mind-node", "position": [0, 1000], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 1000], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
     ))
     .remove(0);
     let goals = run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }))["node"].as_str().unwrap().to_owned();
@@ -118,5 +123,234 @@ fn a_board_of_every_kind_stores_no_null_no_snake_case_and_shared_asset_reference
     assert_eq!(
         named["image"],
         json!({ "asset": format!("kition-asset:{}", "ab".repeat(32)), "mime": "image/png", "name": "chart.png", "size": 70, "width": 4, "height": 2 })
+    );
+}
+
+/// Each field whose value is one of a fixed set of words, with the words the model accepts for it
+/// (the lists `fields::check` and the command schemas take them from).
+fn word_fields() -> Vec<(&'static str, Vec<&'static str>)> {
+    use kition_board_model::fields::{
+        ARROWHEADS, BRANCH_AXES, BRANCH_SIDES, CONNECTOR_ROLES, CONNECTOR_TYPES, DASH_STYLES, FILL_STYLES, FONT_FAMILIES, MIND_MAP_DIRECTIONS,
+        SHAPE_STYLES, SHAPE_TYPES, STROKE_SIZES, TEXT_ALIGNS, TEXT_FORMATS,
+    };
+    vec![
+        ("kind", Kind::ALL.iter().map(|kind| kind.as_str()).collect()),
+        ("shapeType", SHAPE_TYPES.to_vec()),
+        ("shapeStyle", SHAPE_STYLES.to_vec()),
+        ("fillStyle", FILL_STYLES.to_vec()),
+        ("dashStyle", DASH_STYLES.to_vec()),
+        ("strokeSize", STROKE_SIZES.to_vec()),
+        ("fontFamily", FONT_FAMILIES.to_vec()),
+        ("textAlign", TEXT_ALIGNS.to_vec()),
+        ("textFormat", TEXT_FORMATS.to_vec()),
+        ("connectorType", CONNECTOR_TYPES.to_vec()),
+        ("startArrowhead", ARROWHEADS.to_vec()),
+        ("endArrowhead", ARROWHEADS.to_vec()),
+        ("connectorRole", CONNECTOR_ROLES.to_vec()),
+        ("mindMapBranchAxis", BRANCH_AXES.to_vec()),
+        ("mindMapBranchSide", BRANCH_SIDES.to_vec()),
+        ("mindMapDirection", MIND_MAP_DIRECTIONS.to_vec()),
+    ]
+}
+
+/// A lower camelCase word (M28 b): no `-`, no `_`, no capital first letter.
+fn lower_camel(word: &str) -> bool {
+    let mut chars = word.chars();
+    chars.next().is_some_and(|first| first.is_ascii_lowercase()) && chars.all(|c| c.is_ascii_alphanumeric())
+}
+
+/// A board holding every word of every word field: a shape for each word a shape takes, a free
+/// connector for each word a connector takes, a mind map (its branch is `mindMapBranch`) and a card
+/// of each kind.
+fn every_word() -> BoardDocument {
+    let mut doc = BoardDocument::create("Every word.kboard", 1920, 1080).unwrap();
+    let mut y = 0;
+    for (field, words) in word_fields() {
+        if field == "kind" {
+            continue;
+        }
+        for (index, word) in words.into_iter().enumerate() {
+            let x = i64::try_from(index).unwrap() * 200;
+            if kition_board_model::fields::uses(Kind::Shape, field) {
+                run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [x, y], "size": [160, 80], field: word }] }));
+            } else {
+                let connector =
+                    created(&run(&mut doc, "connector.add", json!({ "from": { "point": [x, y] }, "to": { "point": [x + 160, y + 80] } }))).remove(0);
+                run(&mut doc, "element.set", json!({ "id": connector, "set": { field: word } }));
+            }
+        }
+        y += 200;
+    }
+    let root = created(&run(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, y], "size": [160, 60], "text": "Plan", "mindMapDirection": "both" }] }),
+    ))
+    .remove(0);
+    run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }));
+    run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Risks" }));
+    for (index, file) in ["notes/Plan.md", "Budget.ktable", "Flow.kboard", "Report.pdf"].into_iter().enumerate() {
+        let x = i64::try_from(index).unwrap() * 400;
+        run(&mut doc, "card.add", json!({ "file": file, "position": [x, y + 400] }));
+    }
+    run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition", "position": [1600, y + 400] }));
+    doc
+}
+
+#[test]
+fn every_word_the_model_takes_is_lower_camel_case() {
+    for (field, words) in word_fields() {
+        for word in words {
+            assert!(lower_camel(word), "`{field}` takes `{word}`, which is not lower camelCase");
+        }
+    }
+    // The command schemas (parameters and answers) name the same words; a picture's `mime` is a
+    // media type, not a word.
+    fn enums(value: &Value, path: &str, out: &mut Vec<String>) {
+        match value {
+            Value::Object(members) => {
+                for (key, member) in members {
+                    if key == "enum" && !path.ends_with(".mime") {
+                        for word in member.as_array().unwrap() {
+                            let word = word.as_str().unwrap();
+                            if !lower_camel(word) {
+                                out.push(format!("{path}: `{word}`"));
+                            }
+                        }
+                    } else {
+                        enums(member, &format!("{path}.{key}"), out);
+                    }
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|item| enums(item, path, out)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for spec in kition_board_model::spec::COMMANDS {
+        for (side, schema) in [("params", kition_board_model::spec::schema(spec.id)), ("answer", kition_board_model::spec::output(spec.id))] {
+            if let Some(schema) = schema {
+                enums(&schema, &format!("{} {side}", spec.id), &mut found);
+            }
+        }
+    }
+    assert!(found.is_empty(), "words in command schemas that are not lower camelCase: {found:#?}");
+}
+
+/// The words of `content`'s elements, by field, and every place a word field holds anything but a
+/// lower camelCase word its list has (`card.kind` included).
+fn stored_words(content: &Value) -> (Vec<(&'static str, Vec<String>)>, Vec<String>) {
+    let elements: Vec<&Value> = content["objects"].as_object().unwrap().values().filter(|object| object["$type"] == "Element").collect();
+    let mut found = Vec::new();
+    let mut stored = Vec::new();
+    for (field, words) in word_fields() {
+        let mut held = Vec::new();
+        for element in &elements {
+            let Some(value) = element.get(field) else { continue };
+            match value.as_str() {
+                Some(word) if lower_camel(word) && words.contains(&word) => held.push(word.to_owned()),
+                _ => found.push(format!("`{field}` stores {value}")),
+            }
+        }
+        stored.push((field, held));
+    }
+    let mut card_kinds = Vec::new();
+    for element in &elements {
+        let Some(kind) = element.get("card").map(|card| &card["kind"]) else { continue };
+        match kind.as_str() {
+            Some(word) if lower_camel(word) => card_kinds.push(word.to_owned()),
+            _ => found.push(format!("`card.kind` stores {kind}")),
+        }
+    }
+    stored.push(("card.kind", card_kinds));
+    (stored, found)
+}
+
+#[test]
+fn a_board_of_every_word_stores_each_as_lower_camel_case() {
+    let content = kboard::read(&every_word().save(None).unwrap()).unwrap().content;
+    let content: Value = serde_json::from_slice(&content).unwrap();
+    let (stored, found) = stored_words(&content);
+    assert!(found.is_empty(), "{found:#?}");
+    // Every word of every list but `kind`'s, whose every value the board of every kind holds.
+    for (field, words) in word_fields().into_iter().filter(|(field, _)| *field != "kind") {
+        let held = &stored.iter().find(|(name, _)| *name == field).unwrap().1;
+        for word in words {
+            assert!(held.iter().any(|held| held == word), "the board stores `{field}: {word}`");
+        }
+    }
+    let mut card_kinds = stored.iter().find(|(name, _)| *name == "card.kind").unwrap().1.clone();
+    card_kinds.sort_unstable();
+    assert_eq!(card_kinds, ["board", "file", "link", "note", "table"], "a card of each kind");
+
+    let content = kboard::read(&every_kind().save(None).unwrap()).unwrap().content;
+    let (_, found) = stored_words(&serde_json::from_slice(&content).unwrap());
+    assert!(found.is_empty(), "the board of every kind: {found:#?}");
+}
+
+/// The stored object of `id` in `content`.
+fn object<'a>(content: &'a Value, id: &str) -> &'a Value {
+    &content["objects"][id]
+}
+
+#[test]
+fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
+    let mut doc = BoardDocument::create("Three.kboard", 1920, 1080).unwrap();
+    let shape = created(&run(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "position": [0, 200], "size": [160, 80], "text": "Store", "shapeType": "storedData", "shapeStyle": "flowNode" }] }),
+    ))
+    .remove(0);
+    let connector = created(&run(
+        &mut doc,
+        "connector.add",
+        json!({ "from": { "point": [0, 400] }, "to": { "point": [200, 400] }, "type": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen" }),
+    ))
+    .remove(0);
+    let root = created(&run(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
+    ))
+    .remove(0);
+    let added = run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }));
+    // `created` is the branch, then the node.
+    let (branch, node) = (added["created"][0].as_str().unwrap().to_owned(), added["created"][1].as_str().unwrap().to_owned());
+
+    let content = kboard::read(&doc.save(None).unwrap()).unwrap().content;
+    let content: Value = serde_json::from_slice(&content).unwrap();
+    assert_eq!(
+        *object(&content, &shape),
+        json!({
+            "$type": "Element", "kind": "shape", "position": { "x": 0, "y": 200 }, "size": { "w": 160, "h": 80 },
+            "shapeStyle": "flowNode", "shapeType": "storedData", "text": "Store",
+        })
+    );
+    assert_eq!(
+        *object(&content, &connector),
+        json!({
+            "$type": "Element", "kind": "connector", "start": { "point": [0, 400] }, "end": { "point": [200, 400] },
+            "connectorType": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen",
+        })
+    );
+    // The map grows right: the child's centre is 250 units right of the root's, at its height.
+    assert_eq!(
+        *object(&content, &node),
+        json!({
+            "$type": "Element", "kind": "shape", "shapeStyle": "mindNode", "shapeType": "rectangle",
+            "position": { "x": 259, "y": 2 }, "size": { "w": 142, "h": 56 }, "text": "Goals",
+            "dashStyle": "solid", "fillColor": "white", "fillStyle": "solid", "strokeColor": "purple", "strokeSize": "s",
+        })
+    );
+    assert_eq!(
+        *object(&content, &branch),
+        json!({
+            "$type": "Element", "kind": "connector",
+            "start": { "point": [160, 30], "binding": { "target": root, "anchor": [1, 0.5] } },
+            "end": { "point": [259, 30], "binding": { "target": node, "anchor": [0, 0.5] } },
+            "connectorRole": "mindMapBranch", "connectorType": "curved", "mindMapBranchAxis": "horizontal", "endArrowhead": "none",
+            "strokeColor": "purple", "strokeSize": "s",
+        })
     );
 }

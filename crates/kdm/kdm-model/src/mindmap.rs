@@ -1,7 +1,7 @@
 //! Mind maps as the view reads them: which shapes are nodes, which connectors are their branches,
 //! and what a collapsed node hides.
 //!
-//! A node is a `shape` with `shapeStyle: mind-node`. A connector whose start is bound to one node
+//! A node is a `shape` with `shapeStyle: mindNode`. A connector whose start is bound to one node
 //! and whose end is bound to another makes the second the first's child; a node keeps the first
 //! such parent in page order. A collapsed node (`mindMapCollapsed`) that is not a root hides its
 //! descendants and the branches to them.
@@ -19,7 +19,7 @@ use crate::view::{BoardModel, PageView};
 
 /// Whether `element` is a mind-map node.
 pub fn is_node(element: &Element) -> bool {
-    element.kind == Kind::Shape && element.register("shapeStyle").and_then(Value::as_str) == Some("mind-node")
+    element.kind == Kind::Shape && element.register("shapeStyle").and_then(Value::as_str) == Some("mindNode")
 }
 
 /// Whether a node is collapsed.

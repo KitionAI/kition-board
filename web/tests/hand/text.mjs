@@ -408,7 +408,7 @@ await h.run([
     step('Escape in a sticky note opened by typing keeps the text', await until(async () => (await storedOne(note))?.text === 'Idea'), JSON.stringify((await storedOne(note))?.text))
     // A mind-map node made by Tab, its text box open: Escape keeps its name.
     const pageId = await h.personPage()
-    const root = (await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mind-node', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { w: 160, h: 60 }, text: 'Root' }] } }])).completed[0].result.created[0]
+    const root = (await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { w: 160, h: 60 }, text: 'Root' }] } }])).completed[0].result.created[0]
     await until(async () => (await h.shown()).includes(root))
     const rootAt = await centre(root)
     await page.mouse.click(rootAt.x, rootAt.y)

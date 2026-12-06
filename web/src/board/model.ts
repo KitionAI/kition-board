@@ -97,7 +97,7 @@ export function readElement(replica: Replica, id: string): BoardElement | null {
   const image = get('image') as Record<string, unknown> | null
   const shapeStyle = string(get('shapeStyle'))
   // Only a mind-map node has the mind-map fields worth reading (a commit re-reads its elements).
-  const mind = kind === 'shape' && shapeStyle === 'mind-node'
+  const mind = kind === 'shape' && shapeStyle === 'mindNode'
   return {
     id,
     kind,

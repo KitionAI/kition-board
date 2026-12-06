@@ -126,7 +126,7 @@ pub fn font(element: &Element, size: f64, weight: u16) -> Style {
 /// The weight of a shape's label: semibold for mind-map and flow nodes, as v1.
 pub fn label_weight(element: &Element) -> u16 {
     match text_of(element, "shapeStyle") {
-        Some("mind-node" | "flow-node") => SEMIBOLD,
+        Some("mindNode" | "flowNode") => SEMIBOLD,
         _ => 500,
     }
 }
@@ -250,7 +250,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
             let inner = format!(r#"fill="none"{}"#, stroke_attrs(&look));
             let sticky = text_of(element, "shapeStyle") == Some("sticky");
             shapes::outline(&mut out, shape, w, h, &shapes::Paint { body: &paint, inner: &inner, corner: number_of(element, "roundness"), sticky });
-            if text_of(element, "shapeStyle") == Some("mind-node") && text_of(element, "mindMapDirection").is_some() {
+            if text_of(element, "shapeStyle") == Some("mindNode") && text_of(element, "mindMapDirection").is_some() {
                 root_marker(&mut out, h, &look.stroke);
             }
             // The label is laid out in the part of the box its outline leaves free, centred there.
@@ -572,7 +572,7 @@ fn arrow_size(width: f64) -> (f64, f64) {
     (length, length * 0.45)
 }
 
-/// The radius of a `dot` or `circle-open` head on a line `width` wide.
+/// The radius of a `dot` or `circleOpen` head on a line `width` wide.
 fn circle_radius(width: f64) -> f64 {
     2.5 + width
 }
@@ -583,9 +583,9 @@ fn head_inset(head: &str, width: f64) -> f64 {
     let (length, _) = arrow_size(width);
     match head {
         "arrow" => length * 0.8,
-        "triangle" | "triangle-open" => length,
-        "diamond" | "diamond-open" => 2.0 * length,
-        "circle-open" => 2.0 * circle_radius(width),
+        "triangle" | "triangleOpen" => length,
+        "diamond" | "diamondOpen" => 2.0 * length,
+        "circleOpen" => 2.0 * circle_radius(width),
         _ => 0.0,
     }
 }
@@ -644,7 +644,7 @@ fn arrowhead(out: &mut String, kind: &str, tip: Point, direction: Point, look: &
             num(circle_radius(look.width)),
             look.stroke
         )),
-        "triangle" | "triangle-open" => {
+        "triangle" | "triangleOpen" => {
             // Wider than `arrow` (near equilateral), so the two read apart.
             let wide = length * 0.6;
             let points = [tip, at(length, wide), at(length, -wide)];
@@ -653,14 +653,14 @@ fn arrowhead(out: &mut String, kind: &str, tip: Point, direction: Point, look: &
                 _ => head_polygon(out, &points, paper, look, open),
             }
         }
-        "diamond" | "diamond-open" => {
+        "diamond" | "diamondOpen" => {
             let points = [tip, at(length, half), at(2.0 * length, 0.0), at(length, -half)];
             match kind {
                 "diamond" => head_polygon(out, &points, &look.stroke, look, closed),
                 _ => head_polygon(out, &points, paper, look, open),
             }
         }
-        "circle-open" => {
+        "circleOpen" => {
             let r = circle_radius(look.width);
             let centre = at(r, 0.0);
             out.push_str(&format!(

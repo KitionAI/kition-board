@@ -71,10 +71,10 @@ fn open_heads_are_hollow_and_closed_heads_are_filled() {
     // circle's radius is 5. Each probe is inside the head, off the trimmed line.
     for (head, probe_x, filled) in [
         ("triangle", 391.0, true),
-        ("triangle-open", 391.0, false),
+        ("triangleOpen", 391.0, false),
         ("diamond", 387.0, true),
-        ("diamond-open", 387.0, false),
-        ("circle-open", 395.0, false),
+        ("diamondOpen", 387.0, false),
+        ("circleOpen", 395.0, false),
     ] {
         let mut doc = BoardDocument::create("Heads.kboard", 800, 600).unwrap();
         doc.execute(
@@ -94,7 +94,7 @@ fn an_open_head_is_the_paper_of_either_scheme() {
     // restyles; the dark raster fills it with the dark paper, under the light default ink.
     let mut doc = BoardDocument::create("Heads.kboard", 800, 600).unwrap();
     let made = doc
-        .execute("connector.add", json!({ "from": { "point": [100, 300] }, "to": { "point": [400, 300] }, "endArrowhead": "triangle-open" }))
+        .execute("connector.add", json!({ "from": { "point": [100, 300] }, "to": { "point": [400, 300] }, "endArrowhead": "triangleOpen" }))
         .unwrap();
     assert!(fragment(&doc, made["created"][0].as_str().unwrap()).contains(r#"fill="var(--kb-paper, #ffffff)""#));
     let inside = doc.render_scheme("dark", 391.0, 300.0, 1.0, 1, 1).unwrap();

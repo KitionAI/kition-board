@@ -65,7 +65,7 @@ fn text_of<'a>(element: &'a Element, field: &str) -> Option<&'a str> {
 }
 
 fn is_flow_node(element: &Element) -> bool {
-    element.kind == Kind::Shape && text_of(element, "shapeStyle") == Some("flow-node")
+    element.kind == Kind::Shape && text_of(element, "shapeStyle") == Some("flowNode")
 }
 
 fn label(element: &Element) -> String {
@@ -137,8 +137,7 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<D
             _ => {}
         }
         label_overflow(model, element, index, out);
-        if element.kind == Kind::Shape && matches!(text_of(element, "shapeStyle"), Some("flow-node" | "mind-node")) && element.text.trim().is_empty()
-        {
+        if element.kind == Kind::Shape && matches!(text_of(element, "shapeStyle"), Some("flowNode" | "mindNode")) && element.text.trim().is_empty() {
             out.push(diagnostic(
                 "board.missing-label",
                 Severity::Warning,

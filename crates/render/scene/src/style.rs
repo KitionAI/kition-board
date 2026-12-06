@@ -244,8 +244,8 @@ pub fn kind_defaults(kind: Kind, shape_style: Option<&str>) -> (&'static str, &'
         Kind::Card => ("gray", "white", "solid", "solid"),
         Kind::Shape => match shape_style {
             Some("sticky") => ("ink", "yellow", "solid", "solid"),
-            Some("mind-node") => ("ink", "purple", "solid", "solid"),
-            Some("image-placeholder") => ("ink", "blue", "solid", "solid"),
+            Some("mindNode") => ("ink", "purple", "solid", "solid"),
+            Some("imagePlaceholder") => ("ink", "blue", "solid", "solid"),
             _ => ("ink", "white", "solid", "solid"),
         },
         _ => ("ink", "white", "solid", "solid"),

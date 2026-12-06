@@ -229,7 +229,7 @@ pub fn connector_from(route: &[Point], kind: Option<&str>, role: Option<&str>, a
         return None;
     }
     let bends = route.len() > 2;
-    if role == Some("mind-map-branch") && !bends {
+    if role == Some("mindMapBranch") && !bends {
         let seg = if axis == Some("vertical") {
             let o = branch_offset(end.y - start.y);
             Seg::Cubic(Point::new(start.x, start.y + o), Point::new(end.x, end.y - o), end)
@@ -258,7 +258,7 @@ pub fn connector_from(route: &[Point], kind: Option<&str>, role: Option<&str>, a
 pub fn corners(route: &[Point], kind: Option<&str>, role: Option<&str>, sides: [Option<Point>; 2]) -> Vec<Point> {
     let (Some(start), Some(end)) = (route.first(), route.last()) else { return Vec::new() };
     let bends = route.len() > 2;
-    if role == Some("mind-map-branch") && !bends {
+    if role == Some("mindMapBranch") && !bends {
         return vec![*start, *end];
     }
     match kind {
@@ -390,7 +390,7 @@ mod tests {
         assert_eq!(corners(&route, None, None, [None, None]), route.to_vec());
         let bent = [p(0.0, 0.0), p(0.0, 0.0), p(50.0, 0.0), p(80.0, 0.0), p(80.0, 50.0)];
         assert_eq!(corners(&bent, Some("elbow"), None, [None, None]), vec![p(0.0, 0.0), p(80.0, 0.0), p(80.0, 50.0)]);
-        assert_eq!(corners(&route, Some("elbow"), Some("mind-map-branch"), [None, None]), route.to_vec());
+        assert_eq!(corners(&route, Some("elbow"), Some("mindMapBranch"), [None, None]), route.to_vec());
         assert!(corners(&[], None, None, [None, None]).is_empty());
     }
 

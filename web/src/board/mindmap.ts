@@ -1,6 +1,6 @@
 /**
  * Mind maps as the page reads them (the engine's `crates/kdm/kdm-model/src/mindmap.rs`): nodes are
- * shapes with `shapeStyle: mind-node`; a connector bound from one node to another makes the second
+ * shapes with `shapeStyle: mindNode`; a connector bound from one node to another makes the second
  * the first's child (the first such parent in page order); a collapsed node that is not a root
  * hides what is below it. And where the quick controls of a selected node go.
  *
@@ -10,7 +10,7 @@
 import type { Point, Rect } from './geometry'
 import type { BoardElement, BoardView } from './model'
 
-export const isMindNode = (element: BoardElement | undefined): element is BoardElement => element?.kind === 'shape' && element.shapeStyle === 'mind-node'
+export const isMindNode = (element: BoardElement | undefined): element is BoardElement => element?.kind === 'shape' && element.shapeStyle === 'mindNode'
 
 export type Edge = { connector: string; parent: string; child: string }
 export type Topology = { edges: Edge[]; parent: Map<string, string>; children: Map<string, string[]> }

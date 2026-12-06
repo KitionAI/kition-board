@@ -887,7 +887,7 @@ export function BoardCanvas(props: Props) {
     const ids = over ? [over] : (layerRef.current?.query({ x0: p.x - reach, y0: p.y - reach, x1: p.x + reach, y1: p.y + reach }) ?? [])
     for (const id of ids) {
       const element = view.elements.get(id)
-      if (!element || element.kind !== 'shape' || element.locked || element.shapeStyle === 'mind-node' || (selected.length === 1 && selected[0] === id)) continue
+      if (!element || element.kind !== 'shape' || element.locked || element.shapeStyle === 'mindNode' || (selected.length === 1 && selected[0] === id)) continue
       const box = view.rect(element)
       if (!box) continue
       const d = edgeDistance(box, element.rotation, p)

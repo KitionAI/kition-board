@@ -75,7 +75,7 @@ fn deleting_a_page_refuses_its_locked_element() {
 fn a_locked_branch_refuses_the_maps_layout() {
     let mut doc = board();
     let made =
-        run(&mut doc, "element.add", json!({"elements":[{"kind":"shape","shapeStyle":"mind-node","position":[0,0],"size":[142,56],"text":"Root"}]}));
+        run(&mut doc, "element.add", json!({"elements":[{"kind":"shape","shapeStyle":"mindNode","position":[0,0],"size":[142,56],"text":"Root"}]}));
     let root = made["created"][0].as_str().unwrap().to_owned();
     let added = run(&mut doc, "mindmap.addChild", json!({"node":root,"text":"One"}));
     let branch = added["created"][0].as_str().unwrap().to_owned();

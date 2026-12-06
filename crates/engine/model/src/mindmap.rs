@@ -67,7 +67,7 @@ impl Graph {
     fn of(model: &BoardModel, page: &PageView, node: &ObjectId) -> Result<Graph> {
         let element = params::element(model, node)?;
         if !is_node(element) {
-            return Err(invalid(format!("{} is not a mind-map node (a shape with shapeStyle mind-node)", node.as_str())));
+            return Err(invalid(format!("{} is not a mind-map node (a shape with shapeStyle mindNode)", node.as_str())));
         }
         let topology = Topology::read(model, page);
         let root = topology.root_of(node);
@@ -355,7 +355,7 @@ fn apply(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, graph: &Graph, di
         let connector = &edge.connector;
         let mut changed = false;
         for (field, value) in
-            [("connectorRole", "mind-map-branch"), ("connectorType", "curved"), ("mindMapBranchAxis", axis(direction)), ("endArrowhead", "none")]
+            [("connectorRole", "mindMapBranch"), ("connectorType", "curved"), ("mindMapBranchAxis", axis(direction)), ("endArrowhead", "none")]
         {
             changed |= put(tx, model, connector, field, Some(json!(value)))?;
         }
@@ -415,7 +415,7 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     let frame = model.element(parent).and_then(|element| element.parent.clone());
     let mut fields = Map::new();
     fields.insert("kind".into(), json!("shape"));
-    fields.insert("shapeStyle".into(), json!("mind-node"));
+    fields.insert("shapeStyle".into(), json!("mindNode"));
     fields.insert("shapeType".into(), json!("rectangle"));
     fields.insert("position".into(), start.to_object());
     fields.insert("size".into(), NODE_SIZE.to_json());
@@ -441,7 +441,7 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     branch.insert("start".into(), free.clone());
     branch.insert("end".into(), free);
     for (field, value) in [
-        ("connectorRole", "mind-map-branch"),
+        ("connectorRole", "mindMapBranch"),
         ("connectorType", "curved"),
         ("mindMapBranchAxis", axis(&graph.direction)),
         ("endArrowhead", "none"),
@@ -544,7 +544,7 @@ pub fn move_node(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<
     let page = page_of(model, &node)?;
     let parent_element = params::element(model, &parent)?;
     if !is_node(parent_element) {
-        return Err(invalid(format!("{} is not a mind-map node (a shape with shapeStyle mind-node)", parent.as_str())));
+        return Err(invalid(format!("{} is not a mind-map node (a shape with shapeStyle mindNode)", parent.as_str())));
     }
     let mut graph = Graph::of(model, page, &node)?;
     if !graph.nodes.contains_key(&parent) {
@@ -745,7 +745,7 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
             branch.insert("start".into(), free.clone());
             branch.insert("end".into(), free);
             for (field, value) in [
-                ("connectorRole", "mind-map-branch"),
+                ("connectorRole", "mindMapBranch"),
                 ("connectorType", "curved"),
                 ("mindMapBranchAxis", axis(direction)),
                 ("endArrowhead", "none"),
@@ -760,7 +760,7 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
         }
         let mut fields = Map::new();
         fields.insert("kind".into(), json!("shape"));
-        fields.insert("shapeStyle".into(), json!("mind-node"));
+        fields.insert("shapeStyle".into(), json!("mindNode"));
         fields.insert("shapeType".into(), json!("rectangle"));
         fields.insert("position".into(), Point::new(0.0, 0.0).to_object());
         fields.insert("size".into(), size.to_json());

@@ -636,7 +636,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     for (const id of selection) {
       const element = sync.view.elements.get(id)
       if (!element || element.kind !== 'shape' || element.locked) return null
-      if (element.shapeStyle != null && element.shapeStyle !== 'default' && element.shapeStyle !== 'flow-node') return null
+      if (element.shapeStyle != null && element.shapeStyle !== 'default' && element.shapeStyle !== 'flowNode') return null
       types.add(element.shapeType ?? 'rectangle')
     }
     const groups = previews.groups.map((group) => ({ id: group.id, shapes: group.shapes.map(({ shape }) => shape) }))

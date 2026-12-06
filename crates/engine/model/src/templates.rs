@@ -162,13 +162,13 @@ fn mind_map() -> Vec<Value> {
         210.0,
         72.0,
         "Central topic",
-        json!({ "fillColor": "gray", "mindMapDirection": "right", "shapeStyle": "mind-node", "strokeColor": "purple" }),
+        json!({ "fillColor": "gray", "mindMapDirection": "right", "shapeStyle": "mindNode", "strokeColor": "purple" }),
         None,
     );
-    b.node("research", 355.0, 70.0, 142.0, 56.0, "Research", json!({ "shapeStyle": "mind-node", "strokeColor": "purple" }), None);
-    b.node("ideas", 355.0, 230.0, 142.0, 56.0, "Ideas", json!({ "shapeStyle": "mind-node", "strokeColor": "blue" }), None);
-    b.node("questions", 650.0, 72.0, 150.0, 52.0, "Open questions", json!({ "shapeStyle": "mind-node", "strokeColor": "purple" }), None);
-    let branch = |color: &str| json!({ "connectorRole": "mind-map-branch", "connectorType": "curved", "endArrowhead": "none", "mindMapBranchAxis": "horizontal", "strokeColor": color });
+    b.node("research", 355.0, 70.0, 142.0, 56.0, "Research", json!({ "shapeStyle": "mindNode", "strokeColor": "purple" }), None);
+    b.node("ideas", 355.0, 230.0, 142.0, 56.0, "Ideas", json!({ "shapeStyle": "mindNode", "strokeColor": "blue" }), None);
+    b.node("questions", 650.0, 72.0, 150.0, 52.0, "Open questions", json!({ "shapeStyle": "mindNode", "strokeColor": "purple" }), None);
+    let branch = |color: &str| json!({ "connectorRole": "mindMapBranch", "connectorType": "curved", "endArrowhead": "none", "mindMapBranchAxis": "horizontal", "strokeColor": color });
     b.connect("topic", "research", "east", "west", branch("purple"));
     b.connect("topic", "ideas", "east", "west", branch("blue"));
     b.connect("research", "questions", "east", "west", branch("purple"));
@@ -186,7 +186,7 @@ fn flowchart() -> Vec<Value> {
         180.0,
         92.0,
         "Collect requirements",
-        json!({ "fillColor": "blue", "shapeStyle": "flow-node", "strokeColor": "blue" }),
+        json!({ "fillColor": "blue", "shapeStyle": "flowNode", "strokeColor": "blue" }),
         None,
     );
     b.node(
@@ -196,10 +196,10 @@ fn flowchart() -> Vec<Value> {
         140.0,
         120.0,
         "Ready to proceed?",
-        json!({ "fillColor": "yellow", "shapeStyle": "flow-node", "shapeType": "diamond", "strokeColor": "orange" }),
+        json!({ "fillColor": "yellow", "shapeStyle": "flowNode", "shapeType": "diamond", "strokeColor": "orange" }),
         None,
     );
-    b.node("revise", 460.0, 370.0, 150.0, 72.0, "Revise plan", json!({ "fillColor": "red", "shapeStyle": "flow-node", "strokeColor": "red" }), None);
+    b.node("revise", 460.0, 370.0, 150.0, 72.0, "Revise plan", json!({ "fillColor": "red", "shapeStyle": "flowNode", "strokeColor": "red" }), None);
     b.node("finish", 700.0, 220.0, 150.0, 64.0, "Deliver", json!({ "fillColor": "purple", "shapeType": "pill", "strokeColor": "purple" }), None);
     b.text(628.0, 211.0, "Yes", 15.0, "green", None);
     b.text(548.0, 348.0, "No", 15.0, "red", None);
@@ -306,7 +306,7 @@ fn storyboard() -> Vec<Value> {
             254.0,
             150.0,
             "Visual placeholder",
-            json!({ "fillColor": color, "shapeStyle": "image-placeholder", "strokeColor": color }),
+            json!({ "fillColor": color, "shapeStyle": "imagePlaceholder", "strokeColor": color }),
             Some(&frame),
         );
     }

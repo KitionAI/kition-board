@@ -58,8 +58,8 @@ fn main() -> Result<(), String> {
             board("Plan.kboard", |doc| {
                 let frame = doc.execute("frame.add", json!({ "box": [0, 0, 640, 320], "title": "Sprint" }))?;
                 let frame = frame.get("frame").and_then(Value::as_str).unwrap_or_default().to_owned();
-                let a = shape(doc, 60.0, 120.0, json!({ "parent": frame, "shapeStyle": "flow-node", "text": "Plan" }))?;
-                let b = shape(doc, 420.0, 120.0, json!({ "parent": frame, "shapeStyle": "flow-node", "text": "Build" }))?;
+                let a = shape(doc, 60.0, 120.0, json!({ "parent": frame, "shapeStyle": "flowNode", "text": "Plan" }))?;
+                let b = shape(doc, 420.0, 120.0, json!({ "parent": frame, "shapeStyle": "flowNode", "text": "Build" }))?;
                 doc.execute("connector.add", json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] } }))
                     .map(|_| ())
             })?,
@@ -98,19 +98,19 @@ fn main() -> Result<(), String> {
         (
             "check-overlap.kboard",
             board("Overlap.kboard", |doc| {
-                let a = shape(doc, 0.0, 0.0, json!({ "shapeStyle": "flow-node", "text": "Plan" }))?;
-                let b = shape(doc, 80.0, 20.0, json!({ "shapeStyle": "flow-node", "text": "Build" }))?;
+                let a = shape(doc, 0.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Plan" }))?;
+                let b = shape(doc, 80.0, 20.0, json!({ "shapeStyle": "flowNode", "text": "Build" }))?;
                 doc.execute("connector.add", json!({ "from": { "element": a }, "to": { "element": b } })).map(|_| ())
             })?,
         ),
         (
             "check-disconnected-node.kboard",
             board("Flow.kboard", |doc| {
-                shape(doc, 0.0, 0.0, json!({ "shapeStyle": "flow-node", "text": "Plan" }))?;
-                shape(doc, 400.0, 0.0, json!({ "shapeStyle": "flow-node", "text": "Build" })).map(|_| ())
+                shape(doc, 0.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Plan" }))?;
+                shape(doc, 400.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Build" })).map(|_| ())
             })?,
         ),
-        ("check-missing-label.kboard", board("Mind.kboard", |doc| shape(doc, 0.0, 0.0, json!({ "shapeStyle": "mind-node" })).map(|_| ()))?),
+        ("check-missing-label.kboard", board("Mind.kboard", |doc| shape(doc, 0.0, 0.0, json!({ "shapeStyle": "mindNode" })).map(|_| ()))?),
         (
             "check-outside-frame.kboard",
             board("Frame.kboard", |doc| {

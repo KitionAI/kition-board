@@ -730,7 +730,7 @@ fn mind_maps_grow_collapse_and_turn_in_one_command_each() {
     let root = ids(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mind-node", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
     ))
     .remove(0);
     let center = |doc: &BoardDocument, id: &str| doc.model().rect(&element(doc, id)).unwrap().center();
@@ -749,7 +749,7 @@ fn mind_maps_grow_collapse_and_turn_in_one_command_each() {
     let topology = kition_board_kdm::mindmap::Topology::read(doc.model(), &page);
     let edge = topology.edges.iter().find(|edge| edge.child.as_str() == a).unwrap().clone();
     let branch = element(&doc, edge.connector.as_str());
-    assert_eq!(branch.register("connectorRole"), Some(&json!("mind-map-branch")));
+    assert_eq!(branch.register("connectorRole"), Some(&json!("mindMapBranch")));
     assert_eq!(branch.start.as_ref().unwrap().binding.as_ref().unwrap().anchor, [1.0, 0.5]);
     assert_eq!(branch.end.as_ref().unwrap().binding.as_ref().unwrap().anchor, [0.0, 0.5]);
     let deeper = run(&mut doc, "mindmap.addChild", json!({ "node": a, "text": "Q4" }))["node"].as_str().unwrap().to_owned();

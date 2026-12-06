@@ -38,7 +38,7 @@ impl Board {
                     {"kind":"text","position":[230,440],"text":"Sibling","parent":f.frame},
                     {"kind":"shape","position":[700,400],"text":"G1"},
                     {"kind":"shape","position":[900,400],"text":"G2"},
-                    {"kind":"shape","position":[0,1200],"shapeStyle":"mind-node","text":"Root"}
+                    {"kind":"shape","position":[0,1200],"shapeStyle":"mindNode","text":"Root"}
                 ]}),
             )
             .unwrap();

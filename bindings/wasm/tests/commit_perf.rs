@@ -31,7 +31,7 @@ fn payload() -> Value {
             let points: Vec<Value> = (0..12).map(|j| json!([x + 10.0 + f64::from(j) * 13.0, y + 30.0 + f64::from(j % 2) * 40.0])).collect();
             elements.push(json!({ "ref": format!("e{i}"), "kind": "stroke", "points": points }));
         } else {
-            elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flow-node", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "w": 160, "h": 80 }, "text": format!("Node {i}") }));
+            elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "w": 160, "h": 80 }, "text": format!("Node {i}") }));
             last = Some(format!("e{i}"));
         }
     }

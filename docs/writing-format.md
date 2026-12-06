@@ -64,7 +64,7 @@ Commands by namespace (the part of the id before the first dot):
 - **Pages**: `page` parameters take a page id from `board_inspect`; without one, a command acts on
   the shown page. In `board_inspect`'s `target` and in diagnostics, `page` counts from 1.
 - **Sticky notes, flow-chart nodes and mind-map nodes are shapes** with a `shapeStyle`: `sticky`,
-  `flow-node`, `mind-node`. There is no element kind `sticky`.
+  `flowNode`, `mindNode`. There is no element kind `sticky`.
 - A shape belongs to a frame through `parent` (the frame's id). Moving the frame moves it.
 - **A route before it is written:** `connector.getRoute` answers how connectors would be drawn
   (new ones between `from` and `to`, stored ones by `id` with an end, the route type or the bends
@@ -82,7 +82,7 @@ Commands by namespace (the part of the id before the first dot):
 - **A whole diagram without coordinates:** `diagram.add {nodes, edges?, direction?, at?, page?}`
   makes a flow chart from `nodes` (`{key, text?, shape?}`: a key unique in the list, the label (the
   key by default), a `shapeType`, rectangle by default) and `edges` (`{from, to, text?}` between keys;
-  `from` = `to` is a loop). Each node is a `flow-node` shape sized to its text (wrapped at 200
+  `from` = `to` is a loop). Each node is a `flowNode` shape sized to its text (wrapped at 200
   units, at least 120 × 56; a diamond, an ellipse and the shapes whose label takes part of their box
   get more room); the chart is laid out in layers growing `direction` (`down`, `right`, `up`,
   `left`), with cycles broken for the layering only (an edge back up enters its node from below),
@@ -120,7 +120,7 @@ Commands by namespace (the part of the id before the first dot):
   longer and with `<` for an arrow at the start; labels `-->|text|` or `-- text -->` (`-. text .->`,
   `== text ==>`); chains `A --> B --> C`; `&` lists (an edge from each to each); `subgraph id`,
   `subgraph id [title]`, `subgraph "title"` … `end`, nested up to 8, with `direction` inside. Each
-  node is a `flow-node` shape sized to its text and each edge an elbow connector, laid out as
+  node is a `flowNode` shape sized to its text and each edge an elbow connector, laid out as
   `diagram.add` lays out; each subgraph is laid out as a block of its own inside a frame with its
   title (32 units around), so a frame overlaps no other frame or node; a node belongs to the
   innermost subgraph it is first named in. Styling is left out and counted: `style`, `classDef`,
@@ -192,8 +192,8 @@ schema says which.
 | `kind` | `note`, `table`, `board`, `file`, `link` | `card.add`, `card.setTarget` |
 | `kind` | `shape`, `text`, `frame`, `stroke` | `element.add` |
 | `kind` | `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame` | `element.getStyle` |
-| `shapeStyle` | `default`, `sticky`, `mind-node`, `flow-node`, `image-placeholder` | `element.add`, `element.getStyle` |
-| `shapeType` | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `pill`, `parallelogram`, `star`, `cloud`, `heart`, `x-box`, `check-box`, `check`, `arrow-left`, `arrow-right`, `arrow-up`, `arrow-down`, `line`, `pentagon`, `octagon`, `trapezoid`, `right-triangle`, `cross`, `chevron`, `arrow-left-right`, `arrow-up-down`, `callout`, `brace-left`, `brace-right`, `document`, `multi-document`, `predefined-process`, `cylinder`, `manual-input`, `manual-operation`, `delay`, `display`, `off-page`, `stored-data`, `internal-storage`, `summing-junction`, `or-junction`, `note`, `actor` | `element.add` |
+| `shapeStyle` | `default`, `sticky`, `mindNode`, `flowNode`, `imagePlaceholder` | `element.add`, `element.getStyle` |
+| `shapeType` | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `pill`, `parallelogram`, `star`, `cloud`, `heart`, `xBox`, `checkBox`, `check`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `line`, `pentagon`, `octagon`, `trapezoid`, `rightTriangle`, `cross`, `chevron`, `arrowLeftRight`, `arrowUpDown`, `callout`, `braceLeft`, `braceRight`, `document`, `multiDocument`, `predefinedProcess`, `cylinder`, `manualInput`, `manualOperation`, `delay`, `display`, `offPage`, `storedData`, `internalStorage`, `summingJunction`, `orJunction`, `note`, `actor` | `element.add` |
 | `strokeSize` | `s`, `m`, `l`, `xl` | `element.add`, `element.style`, `stroke.add` |
 | `template` | `mindmap`, `flowchart`, `roadmap`, `kanban`, `retrospective`, `storyboard` | `template.insert` |
 | `textAlign` | `left`, `center`, `right` | `element.add`, `element.style` |
@@ -211,7 +211,7 @@ lists the frame `Sprint` (`01a18a90-…e169c1`, at 0,0, 640 × 320) holding flow
 
 ```json
 {"tool": "board_run", "arguments": {"path": "plan.kboard", "steps": [
-  {"command": "element.add", "params": {"elements": [{"kind": "shape", "shapeStyle": "flow-node",
+  {"command": "element.add", "params": {"elements": [{"kind": "shape", "shapeStyle": "flowNode",
     "parent": "01a18a90-f63d-74f3-bebb-52aee9e169c1", "position": [780, 120], "size": [160, 80], "text": "Ship"}]}}
 ]}}
 {"tool": "board_check", "arguments": {"path": "plan.kboard"}}
@@ -236,7 +236,7 @@ The check now finds nothing wrong.
 ```json
 {"tool": "board_create", "arguments": {"path": "ideas.kboard"}}
 {"tool": "board_run", "arguments": {"path": "ideas.kboard", "steps": [
-  {"command": "element.add", "params": {"elements": [{"kind": "shape", "shapeStyle": "mind-node", "position": [0, 0], "text": "Launch"}]}}
+  {"command": "element.add", "params": {"elements": [{"kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "text": "Launch"}]}}
 ]}}
 ```
 

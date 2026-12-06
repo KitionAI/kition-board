@@ -53,7 +53,7 @@ const elementCount = async () => (await inspect()).elements
 const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }])).completed[0].result
 
 /** The library's shapes, with the English names the search matches (strings.ts, en-US). */
-const PICKED = ['document', 'cylinder', 'callout', 'pentagon', 'brace-left']
+const PICKED = ['document', 'cylinder', 'callout', 'pentagon', 'braceLeft']
 
 try {
   await page.goto(`${origin}/dev.html?modes=classic`)
@@ -164,7 +164,7 @@ try {
   const cleared = await buttons.count()
   step(
     'search narrows the library',
-    JSON.stringify(found) === JSON.stringify(['board-library-cylinder', 'board-library-stored-data']) && foundGroups === 1 && cleared === 44,
+    JSON.stringify(found) === JSON.stringify(['board-library-cylinder', 'board-library-storedData']) && foundGroups === 1 && cleared === 44,
     `${JSON.stringify(found)} in ${foundGroups} group(s); ${cleared} after clearing`,
   )
 

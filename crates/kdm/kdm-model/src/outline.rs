@@ -9,7 +9,7 @@
 //! keeps its own arm; for ends, [`outline_of`] describes both ([`HEXAGON`], [`SLANT`]).
 //!
 //! The curved flowchart shapes whose curves are fixed fractions of the box (`document`, `delay`,
-//! `display`, `stored-data`) are drawn as paths; for ends only, [`CURVES`] holds each one's outline
+//! `display`, `storedData`) are drawn as paths; for ends only, [`CURVES`] holds each one's outline
 //! as a polygon sampled from those curves, so an end meets the drawn curve and the drawing stays
 //! exactly as it was.
 
@@ -23,7 +23,7 @@ use crate::geometry::{Point, Rect, anchor_point, clamp_anchor};
 pub type Frac = (f64, f64);
 
 /// The shapes whose outline is the ellipse inscribed in their box.
-pub const ELLIPSES: &[&str] = &["ellipse", "summing-junction", "or-junction"];
+pub const ELLIPSES: &[&str] = &["ellipse", "summingJunction", "orJunction"];
 
 /// The hexagon's outline (inset `w * 0.24` on both sides, as drawn), clockwise from the top. For
 /// the point where a ray leaves it, `w * 0.76` and the drawing's `w - w * 0.24` are the same
@@ -173,7 +173,7 @@ pub const POLYGONS: &[(&str, &[Frac])] = &[
     ("pentagon", &[(0.5, 0.0), (1.0, 0.38), (0.81, 1.0), (0.19, 1.0), (0.0, 0.38)]),
     ("octagon", &[(0.29, 0.0), (0.71, 0.0), (1.0, 0.29), (1.0, 0.71), (0.71, 1.0), (0.29, 1.0), (0.0, 0.71), (0.0, 0.29)]),
     ("trapezoid", &[(0.2, 0.0), (0.8, 0.0), (1.0, 1.0), (0.0, 1.0)]),
-    ("right-triangle", &[(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
+    ("rightTriangle", &[(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
     (
         "cross",
         &[
@@ -193,17 +193,17 @@ pub const POLYGONS: &[(&str, &[Frac])] = &[
     ),
     ("chevron", &[(0.0, 0.0), (0.75, 0.0), (1.0, 0.5), (0.75, 1.0), (0.0, 1.0), (0.25, 0.5)]),
     (
-        "arrow-left-right",
+        "arrowLeftRight",
         &[(0.0, 0.5), (0.25, 0.0), (0.25, 0.3), (0.75, 0.3), (0.75, 0.0), (1.0, 0.5), (0.75, 1.0), (0.75, 0.7), (0.25, 0.7), (0.25, 1.0)],
     ),
     (
-        "arrow-up-down",
+        "arrowUpDown",
         &[(0.5, 0.0), (1.0, 0.25), (0.7, 0.25), (0.7, 0.75), (1.0, 0.75), (0.5, 1.0), (0.0, 0.75), (0.3, 0.75), (0.3, 0.25), (0.0, 0.25)],
     ),
     ("callout", &[(0.0, 0.0), (1.0, 0.0), (1.0, 0.75), (0.45, 0.75), (0.25, 1.0), (0.25, 0.75), (0.0, 0.75)]),
-    ("manual-input", &[(0.0, 0.25), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
-    ("manual-operation", &[(0.0, 0.0), (1.0, 0.0), (0.8, 1.0), (0.2, 1.0)]),
-    ("off-page", &[(0.0, 0.0), (1.0, 0.0), (1.0, 0.6), (0.5, 1.0), (0.0, 0.6)]),
+    ("manualInput", &[(0.0, 0.25), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
+    ("manualOperation", &[(0.0, 0.0), (1.0, 0.0), (0.8, 1.0), (0.2, 1.0)]),
+    ("offPage", &[(0.0, 0.0), (1.0, 0.0), (1.0, 0.6), (0.5, 1.0), (0.0, 0.6)]),
 ];
 
 /// The outline of `shape`, or `None` when it is not a polygon of the table.
@@ -289,7 +289,7 @@ pub const CURVES: &[(&str, &[Frac])] = &[
     // `M 0.15 0 L 1 0 Q 0.7 0.5 1 1 L 0.15 1 Q -0.15 0.5 0.15 0 Z`: the right side curves in to
     // 0.85, the left out to 0.
     (
-        "stored-data",
+        "storedData",
         &[
             (0.15, 0.0),
             (1.0, 0.0),
@@ -352,7 +352,7 @@ mod tests {
     fn an_ellipse_end_is_on_the_ellipse() {
         let rect = Rect::new(0.0, 0.0, 200.0, 100.0);
         assert!(close(outline_point(Some("ellipse"), rect, 0.0, [1.0, 0.5]), Point::new(200.0, 50.0)));
-        let corner = outline_point(Some("summing-junction"), rect, 0.0, [1.0, 1.0]);
+        let corner = outline_point(Some("summingJunction"), rect, 0.0, [1.0, 1.0]);
         let on = ((corner.x - 100.0) / 100.0).powi(2) + ((corner.y - 50.0) / 50.0).powi(2);
         assert!((on - 1.0).abs() < 1e-9, "{corner:?}");
     }
@@ -411,7 +411,7 @@ mod tests {
             ("document", &[&[(1.0, 0.85), (0.75, 0.7), (0.5, 0.85)], &[(0.5, 0.85), (0.25, 1.0), (0.0, 0.85)]]),
             ("delay", &[&[(0.6, 0.0), (1.13, 0.0), (1.13, 1.0), (0.6, 1.0)]]),
             ("display", &[&[(0.85, 0.0), (1.15, 0.5), (0.85, 1.0)]]),
-            ("stored-data", &[&[(1.0, 0.0), (0.7, 0.5), (1.0, 1.0)], &[(0.15, 1.0), (-0.15, 0.5), (0.15, 0.0)]]),
+            ("storedData", &[&[(1.0, 0.0), (0.7, 0.5), (1.0, 1.0)], &[(0.15, 1.0), (-0.15, 0.5), (0.15, 0.0)]]),
         ];
         let at = |bezier: Bezier, t: f64| -> Frac {
             let u = 1.0 - t;
@@ -451,8 +451,8 @@ mod tests {
         let rect = Rect::new(0.0, 0.0, 200.0, 100.0);
         assert!(close(outline_point(Some("document"), rect, 0.0, [0.5, 1.0]), Point::new(100.0, 85.0)));
         assert!(close(outline_point(Some("display"), rect, 0.0, [1.0, 0.5]), Point::new(200.0, 50.0)));
-        assert!(close(outline_point(Some("stored-data"), rect, 0.0, [1.0, 0.5]), Point::new(170.0, 50.0)));
-        for name in ["document", "delay", "display", "stored-data"] {
+        assert!(close(outline_point(Some("storedData"), rect, 0.0, [1.0, 0.5]), Point::new(170.0, 50.0)));
+        for name in ["document", "delay", "display", "storedData"] {
             for step in 0..=16 {
                 let f = f64::from(step) / 16.0;
                 for anchor in [[f, 0.0], [1.0, f], [f, 1.0], [0.0, f]] {

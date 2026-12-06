@@ -19,7 +19,7 @@ const FONTS: &[&str] = &["fonts/inter/Inter-Variable.ttf", "fonts/droid-sans-fal
 
 /// One shape: its type, label, top-left and size.
 fn shape(doc: &mut BoardDocument, shape_type: &str, text: &str, at: [f64; 2], size: [f64; 2]) -> Value {
-    let element = json!({ "kind": "shape", "shapeType": shape_type, "shapeStyle": "flow-node", "position": at, "size": size, "text": text });
+    let element = json!({ "kind": "shape", "shapeType": shape_type, "shapeStyle": "flowNode", "position": at, "size": size, "text": text });
     doc.execute("element.add", json!({ "elements": [element] })).unwrap()["created"][0].clone()
 }
 
@@ -57,17 +57,17 @@ fn main() {
     let mut doc = BoardDocument::create("Orders.kboard", BOARD.0, BOARD.1).unwrap();
     // The main line runs down the left, across the middle and down to the end on the right.
     let start = shape(&mut doc, "pill", "Start", [80.0, 50.0], [160.0, 64.0]);
-    let enter = shape(&mut doc, "manual-input", "Enter order", [60.0, 190.0], [200.0, 90.0]);
+    let enter = shape(&mut doc, "manualInput", "Enter order", [60.0, 190.0], [200.0, 90.0]);
     let clerk = shape(&mut doc, "actor", "Clerk", [320.0, 170.0], [90.0, 120.0]);
     let stock = shape(&mut doc, "diamond", "In stock?", [60.0, 380.0], [200.0, 140.0]);
-    let reserve = shape(&mut doc, "predefined-process", "Reserve items", [420.0, 405.0], [200.0, 90.0]);
+    let reserve = shape(&mut doc, "predefinedProcess", "Reserve items", [420.0, 405.0], [200.0, 90.0]);
     let orders = shape(&mut doc, "cylinder", "Orders", [740.0, 390.0], [140.0, 120.0]);
     let inventory = shape(&mut doc, "ellipse", "Inventory", [960.0, 170.0], [180.0, 100.0]);
     let invoice = shape(&mut doc, "document", "Print invoice", [1000.0, 405.0], [200.0, 90.0]);
     let ship = shape(&mut doc, "rectangle", "Ship", [1000.0, 620.0], [200.0, 90.0]);
     let end = shape(&mut doc, "pill", "End", [1280.0, 800.0], [160.0, 64.0]);
     let back = shape(&mut doc, "delay", "Back-order", [100.0, 650.0], [200.0, 90.0]);
-    let away = shape(&mut doc, "off-page", "A", [150.0, 830.0], [100.0, 110.0]);
+    let away = shape(&mut doc, "offPage", "A", [150.0, 830.0], [100.0, 110.0]);
     let note = shape(&mut doc, "callout", "Stock is counted every night", [420.0, 190.0], [240.0, 110.0]);
 
     let flow = |label: Option<&str>| {
@@ -92,8 +92,8 @@ fn main() {
     connect(&mut doc, &note, Some([0.0, 1.0]), &stock, Some([1.0, 0.0]), json!({ "endArrowhead": "none", "style": { "dashStyle": "dashed" } }));
     // Associations: the clerk enters orders; the orders hold the inventory (to the ellipse's
     // lower left, off its box corner).
-    connect(&mut doc, &clerk, None, &enter, None, json!({ "startArrowhead": "circle-open", "endArrowhead": "none" }));
-    connect(&mut doc, &orders, Some([0.5, 0.0]), &inventory, Some([0.0, 1.0]), json!({ "startArrowhead": "diamond-open", "endArrowhead": "none" }));
+    connect(&mut doc, &clerk, None, &enter, None, json!({ "startArrowhead": "circleOpen", "endArrowhead": "none" }));
+    connect(&mut doc, &orders, Some([0.5, 0.0]), &inventory, Some([0.0, 1.0]), json!({ "startArrowhead": "diamondOpen", "endArrowhead": "none" }));
 
     let rgba = doc.render(0.0, 0.0, 1.0, BOARD.0, BOARD.1).unwrap();
     let picture = image::RgbaImage::from_raw(BOARD.0, BOARD.1, rgba).unwrap();

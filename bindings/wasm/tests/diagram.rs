@@ -152,7 +152,7 @@ fn a_ten_node_flow_chart_is_laid_out_clean_in_one_step() {
     // its two nodes, the first one leaving `start` from its bottom and entering `collect` on top.
     let start = element(&doc, &nodes["start"]);
     assert_eq!(start.register("shapeType"), Some(&json!("pill")));
-    assert_eq!(start.register("shapeStyle"), Some(&json!("flow-node")));
+    assert_eq!(start.register("shapeStyle"), Some(&json!("flowNode")));
     assert_eq!(start.text, "Start");
     let first = element(&doc, &edges[0]);
     assert_eq!(first.register("connectorType"), Some(&json!("elbow")));
@@ -328,7 +328,7 @@ fn bad_and_hostile_diagrams_are_refused_with_typed_errors() {
 /// beside them.
 fn messy(doc: &mut BoardDocument) -> (Vec<String>, Vec<String>) {
     let shape =
-        |x: f64, y: f64, text: &str| json!({ "kind": "shape", "shapeStyle": "flow-node", "position": [x, y], "size": [140, 70], "text": text });
+        |x: f64, y: f64, text: &str| json!({ "kind": "shape", "shapeStyle": "flowNode", "position": [x, y], "size": [140, 70], "text": text });
     let made = run(
         doc,
         "element.add",
@@ -391,7 +391,7 @@ fn tidy_leaves_locked_grouped_turned_and_mind_map_elements_where_they_are() {
             &mut doc,
             "element.add",
             json!({ "elements": [shape(100.0, "Locked"), shape(250.0, "G1"), shape(260.0, "G2"), shape(420.0, "Turned"), shape(600.0, "Loose"),
-                { "kind": "shape", "shapeStyle": "mind-node", "position": [800, 400], "size": [142, 56], "text": "Root" }] }),
+                { "kind": "shape", "shapeStyle": "mindNode", "position": [800, 400], "size": [142, 56], "text": "Root" }] }),
         )["created"],
     );
     let (locked, g1, g2, turned, loose, root) = (&extra[0], &extra[1], &extra[2], &extra[3], &extra[4], &extra[5]);

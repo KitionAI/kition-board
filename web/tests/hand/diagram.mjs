@@ -134,7 +134,7 @@ const press = async (testId) => {
 const mindMap = async () => {
   await fresh([])
   const pageId = await h.personPage()
-  const made = await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mind-node', mindMapDirection: 'right', position: { x: 120, y: 300 }, size: { w: 160, h: 60 }, text: 'Plan' }] } }])
+  const made = await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 120, y: 300 }, size: { w: 160, h: 60 }, text: 'Plan' }] } }])
   const root = made.completed[0].result.created[0]
   const add = async (node, text) => {
     const answer = (await ai([{ command: 'mindmap.addChild', params: { node, text } }])).completed[0].result
@@ -193,7 +193,7 @@ const holdMind = async (id, from, to, steps = 12) => {
 const focused = () => board(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName ?? null)
 /** Shapes heaped on each other, joined by connectors (made by the agent); answers their ids and the connectors'. */
 const heap = async () => {
-  const flow = (x, y, text) => ({ kind: 'shape', shapeStyle: 'flow-node', position: { x, y }, size: { w: 140, h: 70 }, text })
+  const flow = (x, y, text) => ({ kind: 'shape', shapeStyle: 'flowNode', position: { x, y }, size: { w: 140, h: 70 }, text })
   const ids = await fresh([flow(300, 200, 'One'), flow(350, 230, 'Two'), flow(320, 270, 'Three'), flow(280, 250, 'Four')])
   const links = []
   for (const [a, b] of [[0, 1], [1, 2], [2, 3], [0, 3]]) links.push(await connectorOf({ from: { element: ids[a] }, to: { element: ids[b] }, type: 'elbow' }))

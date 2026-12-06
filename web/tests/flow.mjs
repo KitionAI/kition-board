@@ -77,7 +77,7 @@ function bigPayload() {
     if ((k === 7 || k === 8) && last) elements.push({ ref: `e${i}`, kind: 'connector', start: { point: [0, 0], binding: { target: last, anchor: [1, 0.5] } }, end: { point: [x + 160, y + 100] } })
     else if (k >= 7) elements.push({ ref: `e${i}`, kind: 'stroke', points: Array.from({ length: 12 }, (_, j) => [x + 10 + j * 13, y + 30 + (j % 2) * 40]) })
     else {
-      elements.push({ ref: `e${i}`, kind: 'shape', shapeStyle: 'flow-node', position: { x: x + 30, y: y + 30 }, size: { w: 160, h: 80 }, text: i % 3 ? `Node ${i}` : `Review step ${i}` })
+      elements.push({ ref: `e${i}`, kind: 'shape', shapeStyle: 'flowNode', position: { x: x + 30, y: y + 30 }, size: { w: 160, h: 80 }, text: i % 3 ? `Node ${i}` : `Review step ${i}` })
       last = `e${i}`
     }
   }

@@ -13,7 +13,7 @@ use crate::svg::num;
 
 /// Whether a shape is filled: the open shapes (`line`, `check`, the braces and the actor) are not.
 pub fn supports_fill(shape: &str) -> bool {
-    !matches!(shape, "line" | "check" | "brace-left" | "brace-right" | "actor")
+    !matches!(shape, "line" | "check" | "braceLeft" | "braceRight" | "actor")
 }
 
 /// Whether a shape is labelled (`line` and `check` are not).
@@ -47,30 +47,30 @@ pub fn label_box(shape: &str, w: f64, h: f64) -> Rect {
     let part = |x0: f64, y0: f64, x1: f64, y1: f64| Rect::new(w * x0, h * y0, w * x1, h * y1);
     match shape {
         "triangle" => part(0.15, 0.4, 0.85, 1.0),
-        "right-triangle" => part(0.0, 0.42, 0.7, 1.0),
+        "rightTriangle" => part(0.0, 0.42, 0.7, 1.0),
         "callout" => part(0.0, 0.0, 1.0, 0.75),
         "cross" => part(0.0, 0.33, 1.0, 0.67),
         // Right of the notch and left of the tip, about the label's middle line.
         "chevron" => part(0.22, 0.0, 0.97, 1.0),
         "document" => part(0.0, 0.0, 1.0, 0.82),
-        "multi-document" => part(0.0, 0.16, 0.88, 0.86),
-        "predefined-process" => part(0.12, 0.0, 0.88, 1.0),
+        "multiDocument" => part(0.0, 0.16, 0.88, 0.86),
+        "predefinedProcess" => part(0.12, 0.0, 0.88, 1.0),
         "cylinder" => {
             // Below the top's front edge (twice the ellipse's radius, as `outline` draws it).
             let ry = (h * 0.15).min(w * 0.25);
             Rect::new(0.0, 2.0 * ry, w, h)
         }
-        "manual-input" => part(0.0, 0.25, 1.0, 1.0),
-        "off-page" => part(0.0, 0.0, 1.0, 0.7),
-        "stored-data" => part(0.1, 0.0, 0.85, 1.0),
-        "internal-storage" => {
+        "manualInput" => part(0.0, 0.25, 1.0, 1.0),
+        "offPage" => part(0.0, 0.0, 1.0, 0.7),
+        "storedData" => part(0.1, 0.0, 0.85, 1.0),
+        "internalStorage" => {
             let i = w.min(h) * 0.18;
             Rect::new(i, i, w, h)
         }
-        "brace-left" | "brace-right" => {
+        "braceLeft" | "braceRight" => {
             // Beside the brace when that leaves the label at least the brace's width.
             let bw = brace_width(w, h);
-            match (w - bw >= bw, shape == "brace-left") {
+            match (w - bw >= bw, shape == "braceLeft") {
                 (true, true) => Rect::new(bw, 0.0, w, h),
                 (true, false) => Rect::new(0.0, 0.0, w - bw, h),
                 (false, _) => Rect::new(0.0, 0.0, w, h),
@@ -91,7 +91,7 @@ fn brace_width(w: f64, h: f64) -> f64 {
 pub struct Paint<'a> {
     /// The fill and stroke attributes.
     pub body: &'a str,
-    /// The stroke attributes of the inner marks of `x-box` and `check-box`, and of open shapes.
+    /// The stroke attributes of the inner marks of `xBox` and `checkBox`, and of open shapes.
     pub inner: &'a str,
     /// The rectangle's corner radius when the element sets `roundness`.
     pub corner: Option<f64>,
@@ -169,7 +169,7 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
             );
             path(out, &d, paint);
         }
-        "x-box" => {
+        "xBox" => {
             rect(out, w, h, 0.0, paint);
             let i = 1.0_f64.min(cx).min(cy);
             path(
@@ -178,7 +178,7 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
                 inner,
             );
         }
-        "check-box" => {
+        "checkBox" => {
             rect(out, w, h, 0.0, paint);
             let size = w.min(h) * 0.82;
             let (ox, oy) = ((w - size) / 2.0, (h - size) / 2.0);
@@ -197,16 +197,16 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
             let d = format!("M {} {} L {} {} L {} {}", num(w * 0.14), num(h * 0.53), num(w * 0.4), num(h * 0.8), num(w * 0.87), num(h * 0.2));
             path(out, &d, inner);
         }
-        "arrow-left" => {
+        "arrowLeft" => {
             polygon(out, &[(0.0, cy), (w * 0.38, 0.0), (w * 0.38, h * 0.3), (w, h * 0.3), (w, h * 0.7), (w * 0.38, h * 0.7), (w * 0.38, h)], paint)
         }
-        "arrow-right" => {
+        "arrowRight" => {
             polygon(out, &[(w, cy), (w * 0.62, 0.0), (w * 0.62, h * 0.3), (0.0, h * 0.3), (0.0, h * 0.7), (w * 0.62, h * 0.7), (w * 0.62, h)], paint)
         }
-        "arrow-up" => {
+        "arrowUp" => {
             polygon(out, &[(cx, 0.0), (w, h * 0.38), (w * 0.7, h * 0.38), (w * 0.7, h), (w * 0.3, h), (w * 0.3, h * 0.38), (0.0, h * 0.38)], paint)
         }
-        "arrow-down" => {
+        "arrowDown" => {
             polygon(out, &[(cx, h), (w, h * 0.62), (w * 0.7, h * 0.62), (w * 0.7, 0.0), (w * 0.3, 0.0), (w * 0.3, h * 0.62), (0.0, h * 0.62)], paint)
         }
         // Along the box's longer side, through its middle: a tall box draws a vertical line.
@@ -218,7 +218,7 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
             &format!("M 0 0 L {} L {} Q {} {} Q {} {} Z", p(1.0, 0.0), p(1.0, 0.85), p(0.75, 0.7), p(0.5, 0.85), p(0.25, 1.0), p(0.0, 0.85)),
             paint,
         ),
-        "multi-document" => {
+        "multiDocument" => {
             // Two sheets behind the front one, each 88% × 84% of the box, offset up and right. Only
             // their top and right edges show: their paths stay open, and what their fill covers
             // beyond those edges lies under the sheet in front.
@@ -239,11 +239,11 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
                 paint,
             );
         }
-        "predefined-process" => {
+        "predefinedProcess" => {
             rect(out, w, h, 0.0, paint);
             path(out, &format!("M {} L {} M {} L {}", p(0.12, 0.0), p(0.12, 1.0), p(0.88, 0.0), p(0.88, 1.0)), inner);
         }
-        "internal-storage" => {
+        "internalStorage" => {
             rect(out, w, h, 0.0, paint);
             let i = w.min(h) * 0.18;
             path(out, &format!("M {} 0 L {} {} M 0 {} L {} {}", num(i), num(i), num(h), num(i), num(w), num(i)), inner);
@@ -261,7 +261,7 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
             &format!("M {} L {} Q {} {} L {} L {} Z", p(0.18, 0.0), p(0.85, 0.0), p(1.15, 0.5), p(0.85, 1.0), p(0.18, 1.0), p(0.0, 0.5)),
             paint,
         ),
-        "stored-data" => path(
+        "storedData" => path(
             out,
             &format!(
                 "M {} L {} Q {} {} L {} Q {} {} Z",
@@ -275,9 +275,9 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
             ),
             paint,
         ),
-        "summing-junction" | "or-junction" => {
+        "summingJunction" | "orJunction" => {
             out.push_str(&format!(r#"<ellipse cx="{}" cy="{}" rx="{}" ry="{}" {paint}/>"#, num(cx), num(cy), num(cx), num(cy)));
-            let d = if shape == "or-junction" {
+            let d = if shape == "orJunction" {
                 format!("M {} 0 L {} {} M 0 {} L {} {}", num(cx), num(cx), num(h), num(cy), num(w), num(cy))
             } else {
                 let (dx, dy) = (cx * std::f64::consts::FRAC_1_SQRT_2, cy * std::f64::consts::FRAC_1_SQRT_2);
@@ -301,12 +301,12 @@ pub fn outline(out: &mut String, shape: &str, w: f64, h: f64, look: &Paint<'_>) 
             polygon(out, &[(0.0, 0.0), (w - f, 0.0), (w, f), (w, h), (0.0, h)], paint);
             path(out, &format!("M {} 0 L {} {} L {} {}", num(w - f), num(w - f), num(f), num(w), num(f)), inner);
         }
-        "brace-left" | "brace-right" => {
+        "braceLeft" | "braceRight" => {
             // The left brace opens to the right, along the box's left side; the right brace is its
             // mirror. A wide box keeps the brace's proportions and leaves the rest to the label.
             let bw = brace_width(w, h);
             let q = |fx: f64, fy: f64| {
-                let x = if shape == "brace-left" { bw * fx } else { w - bw * fx };
+                let x = if shape == "braceLeft" { bw * fx } else { w - bw * fx };
                 format!("{} {}", num(x), num(h * fy))
             };
             let d = format!(

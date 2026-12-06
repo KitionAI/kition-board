@@ -55,8 +55,8 @@ fn count(codes: &[String], code: &str) -> usize {
 #[test]
 fn a_healthy_board_has_nothing_to_report() {
     let mut board = Board::new();
-    let a = board.shape(0.0, 0.0, json!({ "shapeStyle": "flow-node", "text": "Start" }));
-    let b = board.shape(300.0, 0.0, json!({ "shapeStyle": "flow-node", "text": "End" }));
+    let a = board.shape(0.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Start" }));
+    let b = board.shape(300.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "End" }));
     board.run("connector.add", json!({ "from": { "element": a }, "to": { "element": b } }));
     board.run("frame.add", json!({ "box": [-40, -40, 500, 200], "children": [a, b] }));
     assert_eq!(board.codes(), Vec::<String>::new());
@@ -65,9 +65,9 @@ fn a_healthy_board_has_nothing_to_report() {
 #[test]
 fn flow_chart_rules() {
     let mut board = Board::new();
-    let a = board.shape(0.0, 0.0, json!({ "shapeStyle": "flow-node", "text": "Start" }));
-    let b = board.shape(100.0, 20.0, json!({ "shapeStyle": "flow-node" }));
-    let c = board.shape(600.0, 0.0, json!({ "shapeStyle": "mind-node" }));
+    let a = board.shape(0.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Start" }));
+    let b = board.shape(100.0, 20.0, json!({ "shapeStyle": "flowNode" }));
+    let c = board.shape(600.0, 0.0, json!({ "shapeStyle": "mindNode" }));
     let found = board.check();
     let codes: Vec<String> = found.iter().map(|found| found.code.clone()).collect();
     assert_eq!(count(&codes, "board.missing-label"), 2, "{codes:?}");
