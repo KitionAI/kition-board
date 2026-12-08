@@ -80,7 +80,7 @@ Commands by namespace (the part of the id before the first dot):
 - A `text` without `size` is one line per paragraph, as wide as its longest line; with `size` its
   lines wrap at the width and its box grows downward to hold them (the height given is the least).
 - **A whole diagram without coordinates:** `diagram.add {nodes, edges?, direction?, at?, page?}`
-  makes a flow chart from `nodes` (`{key, text?, shapeType?}`: a key unique in the list, the label (the
+  makes a flow chart from `nodes` (`{key, text?, shapeKind?}`: a key unique in the list, the label (the
   key by default), the shape, rectangle by default) and `edges` (`{from, to, text?}` between keys;
   `from` = `to` is a loop). Each node is a `flowNode` shape sized to its text (wrapped at 200
   units, at least 120 × 56; a diamond, an ellipse and the shapes whose label takes part of their box
@@ -183,7 +183,7 @@ schema says which.
 
 | Parameter | Values | Used by |
 | --- | --- | --- |
-| `connectorType` | `straight`, `elbow`, `curved` | `element.add`, `element.style`, `connector.add`, `connector.getRoute` |
+| `connectorKind` | `straight`, `elbow`, `curved` | `element.add`, `element.style`, `connector.add`, `connector.getRoute` |
 | `dashStyle` | `solid`, `dashed`, `dotted` | `element.add`, `element.style`, `stroke.add` |
 | `direction` | `both`, `right`, `left`, `down` | `mindmap.setDirection` |
 | `fillStyle` | `none`, `solid`, `semi`, `pattern` | `element.add`, `element.style` |
@@ -194,10 +194,10 @@ schema says which.
 | `kind` | `shape`, `text`, `frame`, `stroke` | `element.add` |
 | `kind` | `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame` | `element.getStyle` |
 | `shapeStyle` | `default`, `sticky`, `mindNode`, `flowNode`, `imagePlaceholder` | `element.add`, `element.getStyle` |
-| `shapeType` | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `pill`, `parallelogram`, `star`, `cloud`, `heart`, `xBox`, `checkBox`, `check`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `line`, `pentagon`, `octagon`, `trapezoid`, `rightTriangle`, `cross`, `chevron`, `arrowLeftRight`, `arrowUpDown`, `callout`, `braceLeft`, `braceRight`, `document`, `multiDocument`, `predefinedProcess`, `cylinder`, `manualInput`, `manualOperation`, `delay`, `display`, `offPage`, `storedData`, `internalStorage`, `summingJunction`, `orJunction`, `note`, `actor` | `element.add` |
+| `shapeKind` | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `pill`, `parallelogram`, `star`, `cloud`, `heart`, `xBox`, `checkBox`, `check`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `line`, `pentagon`, `octagon`, `trapezoid`, `rightTriangle`, `cross`, `chevron`, `arrowLeftRight`, `arrowUpDown`, `callout`, `braceLeft`, `braceRight`, `document`, `multiDocument`, `predefinedProcess`, `cylinder`, `manualInput`, `manualOperation`, `delay`, `display`, `offPage`, `storedData`, `internalStorage`, `summingJunction`, `orJunction`, `note`, `actor` | `element.add` |
 | `strokeSize` | `small`, `medium`, `large`, `extraLarge` | `element.add`, `element.style`, `stroke.add` |
 | `template` | `mindmap`, `flowchart`, `roadmap`, `kanban`, `retrospective`, `storyboard` | `template.insert` |
-| `textAlign` | `left`, `center`, `right` | `element.add`, `element.style` |
+| `align` | `left`, `center`, `right` | `element.add`, `element.style` |
 | `textFormat` | `plain`, `markdown` | `element.add` |
 | `units` | `scalar`, `utf16` | `text.mark` |
 | `vertical` | `top`, `center`, `bottom` | `layout.align` |
@@ -267,11 +267,11 @@ nothing wrong. To put "Channels" under "Audience" instead, as its first child:
 {"tool": "board_run", "arguments": {"path": "release.kboard", "steps": [
   {"command": "diagram.add", "params": {
     "nodes": [
-      {"key": "start", "text": "Start", "shapeType": "pill"},
+      {"key": "start", "text": "Start", "shapeKind": "pill"},
       {"key": "build", "text": "Build it"},
-      {"key": "test", "text": "Do the tests pass?", "shapeType": "diamond"},
+      {"key": "test", "text": "Do the tests pass?", "shapeKind": "diamond"},
       {"key": "fix", "text": "Fix the bugs"},
-      {"key": "ship", "text": "Release", "shapeType": "pill"}],
+      {"key": "ship", "text": "Release", "shapeKind": "pill"}],
     "edges": [
       {"from": "start", "to": "build"}, {"from": "build", "to": "test"},
       {"from": "test", "to": "ship", "text": "yes"}, {"from": "test", "to": "fix", "text": "no"},

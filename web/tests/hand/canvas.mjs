@@ -398,7 +398,7 @@ await h.run([
   ['multi-look', async () => {
     const [a, b, n1, n2] = await fresh([
       RECT,
-      { kind: 'shape', shapeType: 'ellipse', position: { x: 500, y: 200 }, size: { width: 160, height: 100 } },
+      { kind: 'shape', shapeKind: 'ellipse', position: { x: 500, y: 200 }, size: { width: 160, height: 100 } },
       { kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { width: 160, height: 60 } },
       { kind: 'shape', shapeStyle: 'mindNode', position: { x: 460, y: 450 }, size: { width: 160, height: 60 } },
     ])
@@ -627,7 +627,7 @@ await h.run([
   // Rule 8: the hover outline of a connector follows its real route.
   ['hover-route', async () => {
     const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
-    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorType: 'elbow' } }])
+    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorKind: 'elbow' } }])
     const elbow = made.completed[0].result.created[0]
     await until(async () => (await h.shown()).includes(elbow))
     const route = (await board((id) => window.kitBoard.routes({ connectors: [{ id }] }), elbow))[0]
@@ -660,7 +660,7 @@ await h.run([
     })
     await until(async () => (await selection()).length === 1)
     const made = await storedOne((await selection())[0])
-    step('while an ellipse is drawn, the preview is an ellipse, not a rectangle', preview?.shape === 'ellipse' && preview.ellipse === 1 && preview.rect === 0 && made?.shapeType === 'ellipse', JSON.stringify(preview))
+    step('while an ellipse is drawn, the preview is an ellipse, not a rectangle', preview?.shape === 'ellipse' && preview.ellipse === 1 && preview.rect === 0 && made?.shapeKind === 'ellipse', JSON.stringify(preview))
     await page.keyboard.press('Escape')
     await page.keyboard.press('r')
     await until(async () => (await tool()) === 'shape', 20)

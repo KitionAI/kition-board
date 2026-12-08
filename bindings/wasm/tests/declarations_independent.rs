@@ -207,7 +207,7 @@ const ELEMENT_FIELDS: &[&str] = &[
     "alt",
     "card",
     "connectorRole",
-    "connectorType",
+    "connectorKind",
     "dashStyle",
     "end",
     "endArrowhead",
@@ -228,7 +228,7 @@ const ELEMENT_FIELDS: &[&str] = &[
     "rotation",
     "roundness",
     "shapeStyle",
-    "shapeType",
+    "shapeKind",
     "size",
     "sourceRefIds",
     "start",
@@ -236,7 +236,7 @@ const ELEMENT_FIELDS: &[&str] = &[
     "strokeColor",
     "strokeSize",
     "text",
-    "textAlign",
+    "align",
     "textFormat",
     "waypoints",
 ];
@@ -536,12 +536,12 @@ fn nested_write_rows_match_the_second_independent_reading() {
 }
 
 /// A connector held whole: every field, and its bounds (which its ends' targets give).
-const WHOLE_CONNECTOR: &str = "alt,card,connectorRole,connectorType,dashStyle,end,endArrowhead,fillColor,fillStyle,fontFamily,fontSize,image,key,labelPosition,locked,mindMapBranchAxis,mindMapBranchSide,mindMapCollapsed,mindMapDirection,opacity,points,rotation,roundness,shapeStyle,shapeType,size,sourceRefIds,start,startArrowhead,strokeColor,strokeSize,text,textAlign,textFormat,waypoints,~area";
+const WHOLE_CONNECTOR: &str = "align,alt,card,connectorKind,connectorRole,dashStyle,end,endArrowhead,fillColor,fillStyle,fontFamily,fontSize,image,key,labelPosition,locked,mindMapBranchAxis,mindMapBranchSide,mindMapCollapsed,mindMapDirection,opacity,points,rotation,roundness,shapeKind,shapeStyle,size,sourceRefIds,start,startArrowhead,strokeColor,strokeSize,text,textFormat,waypoints,~area";
 
 /// Every node of the fixture's mind map, as a map command reads it.
 const NODE: &str = "locked,mindMapBranchSide,mindMapCollapsed,mindMapDirection,rotation,shapeStyle,size,strokeColor";
 /// Every branch of it, as the layout rewrites it (and its lock, which the layout checks).
-const EDGE: &str = "connectorRole,connectorType,end,endArrowhead,locked,mindMapBranchAxis,start";
+const EDGE: &str = "connectorKind,connectorRole,end,endArrowhead,locked,mindMapBranchAxis,start";
 
 const ROWS: &[Row] = &[
     // ---- Making content. element.add (elements.rs create): `page` by id, else the editor's
@@ -629,7 +629,7 @@ const ROWS: &[Row] = &[
     // own data (keys, texts, shapes; an edge's ends name keys of the list, not elements); `at` is the
     // centre, without it right of the content; without `page` the shown page.
     r("diagram.add", r#"{"page":"$P","nodes":[{"key":"a"},{"key":"b"}],"edges":[{"from":"a","to":"b"}],"at":[0,0]}"#, "part", &[("$P", "-", "-")]),
-    r("diagram.add", r#"{"nodes":[{"key":"a","text":"A","shapeType":"diamond"}],"direction":"right"}"#, "part", &[("$P", "~geometry", "-")]),
+    r("diagram.add", r#"{"nodes":[{"key":"a","text":"A","shapeKind":"diamond"}],"direction":"right"}"#, "part", &[("$P", "~geometry", "-")]),
     // diagram.import: the text is the diagram's own data, parsed and laid out as
     // diagram.add's (an outline as a new mind map); `at` is the centre, without it right of the
     // content; without `page` the shown page.

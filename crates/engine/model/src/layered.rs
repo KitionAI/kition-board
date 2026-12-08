@@ -105,7 +105,7 @@ impl Direction {
 }
 
 /// A box the layout places: its size on the board and the outline its connector ends meet (a
-/// shape's `shapeType`; `None` for a box).
+/// shape's `shapeKind`; `None` for a box).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayoutNode {
     pub size: Size,

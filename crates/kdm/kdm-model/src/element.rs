@@ -112,7 +112,7 @@ impl End {
 
 /// The plain registers (style, mind-map and connector fields) the view keeps as stored.
 pub const PLAIN_REGISTERS: &[&str] = &[
-    "shapeType",
+    "shapeKind",
     "shapeStyle",
     "strokeColor",
     "fillColor",
@@ -124,9 +124,9 @@ pub const PLAIN_REGISTERS: &[&str] = &[
     "textFormat",
     "fontSize",
     "fontFamily",
-    "textAlign",
+    "align",
     "labelPosition",
-    "connectorType",
+    "connectorKind",
     "startArrowhead",
     "endArrowhead",
     "connectorRole",
@@ -210,10 +210,10 @@ impl Element {
         self.registers.get(field)
     }
 
-    /// The `shapeType` whose outline a bound connector end meets (design note 1.4,
+    /// The `shapeKind` whose outline a bound connector end meets (design note 1.4,
     /// [`crate::outline::outline_point`]): a shape's, `None` for every other kind (their box).
     pub fn outline_shape(&self) -> Option<&str> {
-        if self.kind == Kind::Shape { self.register("shapeType").and_then(Value::as_str) } else { None }
+        if self.kind == Kind::Shape { self.register("shapeKind").and_then(Value::as_str) } else { None }
     }
 
     /// The element's text as styled paragraphs when it is styled: its Markdown (`textFormat:

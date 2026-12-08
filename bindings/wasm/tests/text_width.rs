@@ -102,7 +102,7 @@ fn fragments_say_where_their_text_is_laid_out() {
         json!({ "elements": [
             { "kind": "shape", "position": [0, 0], "size": [200, 100], "text": "Idea", "fontSize": 24 },
             { "kind": "shape", "position": [300, 0], "size": [200, 100], "shapeStyle": "sticky" },
-            { "kind": "text", "position": [0, 300], "text": "Notes", "textAlign": "center" },
+            { "kind": "text", "position": [0, 300], "text": "Notes", "align": "center" },
         ] }),
     ));
     let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 600, "y": 0, "width": 300, "height": 200 }, "text": "Plan" }));

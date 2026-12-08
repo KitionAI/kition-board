@@ -39,7 +39,7 @@ fn elbow(doc: &mut BoardDocument, from: (&str, [f64; 2]), to: (&str, [f64; 2])) 
     let made = doc
         .execute(
             "connector.add",
-            json!({ "from": { "element": from.0, "anchor": from.1 }, "to": { "element": to.0, "anchor": to.1 }, "connectorType": "elbow", "endArrowhead": "triangle" }),
+            json!({ "from": { "element": from.0, "anchor": from.1 }, "to": { "element": to.0, "anchor": to.1 }, "connectorKind": "elbow", "endArrowhead": "triangle" }),
         )
         .unwrap();
     made["created"][0].as_str().unwrap().to_owned()
@@ -69,7 +69,7 @@ fn right_side_to_a_top_below_turns_once() {
         &mut doc,
         json!([
             { "kind": "shape", "position": [0, 0], "size": [100, 60] },
-            { "kind": "shape", "shapeType": "pill", "position": [300, 300], "size": [100, 60] }
+            { "kind": "shape", "shapeKind": "pill", "position": [300, 300], "size": [100, 60] }
         ]),
     );
     let k = elbow(&mut doc, (&ids[0], [1.0, 0.5]), (&ids[1], [0.5, 0.0]));
@@ -83,7 +83,7 @@ fn a_side_facing_away_steps_out_before_it_turns() {
     let ids = shapes(
         &mut doc,
         json!([
-            { "kind": "shape", "shapeType": "diamond", "position": [100, 100], "size": [200, 140] },
+            { "kind": "shape", "shapeKind": "diamond", "position": [100, 100], "size": [200, 140] },
             { "kind": "shape", "position": [140, 370], "size": [200, 90] }
         ]),
     );
@@ -100,7 +100,7 @@ fn a_side_facing_away_steps_out_before_it_turns() {
 #[test]
 fn free_ends_keep_the_route_they_had() {
     let mut doc = BoardDocument::create("Elbows.kboard", 800, 600).unwrap();
-    let made = doc.execute("connector.add", json!({ "from": { "point": [0, 0] }, "to": { "point": [100, 50] }, "connectorType": "elbow" })).unwrap();
+    let made = doc.execute("connector.add", json!({ "from": { "point": [0, 0] }, "to": { "point": [100, 50] }, "connectorKind": "elbow" })).unwrap();
     let k = made["created"][0].as_str().unwrap().to_owned();
     assert_eq!(d(&doc, &k), "M 0 0 L 38 0 Q 50 0 50 12 L 50 38 Q 50 50 62 50 L 100 50");
     // Two boxes side by side, bound at the facing sides: across, down and across, as before.

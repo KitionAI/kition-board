@@ -33,7 +33,7 @@ use serde_json::{Map, Value, json};
 
 use crate::Ctx;
 use crate::edit;
-use crate::fields::SHAPE_TYPES;
+use crate::fields::SHAPE_KINDS;
 use crate::layered::{self, DIRECTIONS, Direction, LayoutEdge, LayoutNode, Placement};
 use crate::params::{self, MAX_COORDINATE, Result, invalid};
 
@@ -62,7 +62,7 @@ pub(crate) const EMPTY_CORNER: f64 = 40.0;
 const FRAME_PAD: f64 = 32.0;
 
 /// The keys a node and an edge take.
-const NODE_KEYS: &[&str] = &["key", "text", "shapeType"];
+const NODE_KEYS: &[&str] = &["key", "text", "shapeKind"];
 const EDGE_KEYS: &[&str] = &["from", "to", "text"];
 /// Shapes whose label uses only part of the box (scene `shapes::label_box`): sized with more room.
 const PART_LABEL: &[&str] = &[
@@ -84,7 +84,7 @@ const PART_LABEL: &[&str] = &[
     "actor",
 ];
 
-/// One node of a diagram: its key (unique in the diagram), its text, its `shapeType` and its corner
+/// One node of a diagram: its key (unique in the diagram), its text, its `shapeKind` and its corner
 /// radius (`roundness`; none: the shape's own corners).
 #[derive(Clone, Debug, PartialEq)]
 pub struct NodeSpec {
@@ -197,13 +197,13 @@ impl Spec {
                 return Err(invalid(format!("{owner}: its key is longer than {MAX_KEY} characters")));
             }
             if let Some(other) = object.keys().find(|field| !NODE_KEYS.contains(&field.as_str())) {
-                return Err(invalid(format!("{owner} has no `{}` (a node is {{ key, text?, shapeType? }})", quoted(other).trim_matches('`'))));
+                return Err(invalid(format!("{owner} has no `{}` (a node is {{ key, text?, shapeKind? }})", quoted(other).trim_matches('`'))));
             }
             let text = text_param(object, "text", &owner)?.unwrap_or_else(|| key.to_owned());
-            let shape = match object.get("shapeType") {
+            let shape = match object.get("shapeKind") {
                 None | Some(Value::Null) => "rectangle".to_owned(),
-                Some(Value::String(shape)) if SHAPE_TYPES.contains(&shape.as_str()) => shape.clone(),
-                Some(_) => return Err(invalid(format!("{owner}: `shapeType` must be one of {}", SHAPE_TYPES.join(", ")))),
+                Some(Value::String(shape)) if SHAPE_KINDS.contains(&shape.as_str()) => shape.clone(),
+                Some(_) => return Err(invalid(format!("{owner}: `shapeKind` must be one of {}", SHAPE_KINDS.join(", ")))),
             };
             if keys.insert(key.to_owned(), index).is_some() {
                 return Err(invalid(format!("node key {} is given twice", quoted(key))));
@@ -303,7 +303,7 @@ pub(crate) fn node_fields(node: &NodeSpec, rect: Rect) -> Map<String, Value> {
     let (fill, stroke) = colors(&node.shape);
     let mut fields = Map::new();
     fields.insert("kind".into(), json!("shape"));
-    fields.insert("shapeType".into(), json!(node.shape));
+    fields.insert("shapeKind".into(), json!(node.shape));
     fields.insert("shapeStyle".into(), json!("flowNode"));
     fields.insert("position".into(), Point::new(rect.x0, rect.y0).to_object());
     fields.insert("size".into(), Size::new(rect.width(), rect.height()).to_json());
@@ -319,7 +319,7 @@ pub(crate) fn node_fields(node: &NodeSpec, rect: Rect) -> Map<String, Value> {
 pub(crate) fn edge_fields(edge: &EdgeSpec) -> Map<String, Value> {
     let mut fields = Map::new();
     fields.insert("kind".into(), json!("connector"));
-    fields.insert("connectorType".into(), json!("elbow"));
+    fields.insert("connectorKind".into(), json!("elbow"));
     fields.insert("endArrowhead".into(), json!(edge.look.end.unwrap_or("none")));
     if let Some(head) = edge.look.start {
         fields.insert("startArrowhead".into(), json!(head));

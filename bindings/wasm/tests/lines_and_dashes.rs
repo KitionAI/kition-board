@@ -28,8 +28,8 @@ fn a_tall_line_is_vertical() {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "shapeType": "line", "position": [100, 100], "size": [20, 300], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
-            { "kind": "shape", "shapeType": "line", "position": [300, 100], "size": [300, 20], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
+            { "kind": "shape", "shapeKind": "line", "position": [100, 100], "size": [20, 300], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
+            { "kind": "shape", "shapeKind": "line", "position": [300, 100], "size": [300, 20], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
         ] }),
     )
     .unwrap();

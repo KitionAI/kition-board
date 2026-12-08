@@ -26,7 +26,7 @@ fn fixture() -> Fixture {
             "element.add",
             json!({ "elements": [
                 { "kind": "shape", "position": [40, 40], "size": [160, 100], "text": "Idea", "fillColor": { "preset": "purple" } },
-                { "kind": "shape", "position": [300, 200], "size": [100, 100], "shapeType": "ellipse" },
+                { "kind": "shape", "position": [300, 200], "size": [100, 100], "shapeKind": "ellipse" },
             ] }),
         )
         .unwrap();
@@ -38,7 +38,7 @@ fn fixture() -> Fixture {
     let ideas = doc.execute("page.add", json!({ "name": "Ideas", "activate": true })).unwrap()["page"].as_str().unwrap().to_owned();
     doc.execute(
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "position": [100, 100], "size": [400, 300], "shapeType": "ellipse", "fillColor": { "preset": "green" } }] }),
+        json!({ "elements": [{ "kind": "shape", "position": [100, 100], "size": [400, 300], "shapeKind": "ellipse", "fillColor": { "preset": "green" } }] }),
     )
     .unwrap();
     Fixture { doc, plan, ideas, frame, shape }

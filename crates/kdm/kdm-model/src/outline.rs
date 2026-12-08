@@ -50,7 +50,7 @@ pub enum Outline {
     Slant(f64, f64),
 }
 
-/// The outline of `shape` (a `shapeType`); `None`, an element that is not a shape, is the box.
+/// The outline of `shape` (a `shapeKind`); `None`, an element that is not a shape, is the box.
 pub fn outline_of(shape: Option<&str>) -> Outline {
     match shape {
         None => Outline::Box,
@@ -104,7 +104,7 @@ pub fn corners(outline: Outline, w: f64, h: f64) -> Option<Corners> {
 
 /// Where a bound connector end is on a target (design note 1.4): the point where the ray from the
 /// centre of the unrotated `rect` through `anchor`'s point leaves the outline of `shape` (the
-/// target's `shapeType` when it is a shape, else `None`), turned by `rotation` degrees about the
+/// target's `shapeKind` when it is a shape, else `None`), turned by `rotation` degrees about the
 /// centre. The box's own outline, an anchor at the centre, a box with a zero side, or anything not
 /// finite answer [`anchor_point`], so rectangles and every other kind resolve as they always did.
 pub fn outline_point(shape: Option<&str>, rect: Rect, rotation: f64, anchor: [f64; 2]) -> Point {
@@ -124,13 +124,13 @@ pub fn outline_point(shape: Option<&str>, rect: Rect, rotation: f64, anchor: [f6
     }
 }
 
-/// [`crate::Element::outline_shape`] of `id` as the transaction holds it: its `shapeType` when it is
+/// [`crate::Element::outline_shape`] of `id` as the transaction holds it: its `shapeKind` when it is
 /// a shape (a command may have just changed it), else `None`.
 pub fn outline_shape_in(tx: &Tx<'_>, id: &ObjectId) -> Option<String> {
     if tx.get(id, "kind").ok()?.as_str() != Some(Kind::Shape.as_str()) {
         return None;
     }
-    match tx.get(id, "shapeType").ok()? {
+    match tx.get(id, "shapeKind").ok()? {
         Value::String(shape) => Some(shape),
         _ => None,
     }

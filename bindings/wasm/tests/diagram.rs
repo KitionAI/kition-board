@@ -104,16 +104,16 @@ fn clean(doc: &mut BoardDocument, ids: &[String], connectors: &[String]) {
 fn flowchart() -> Value {
     json!({
         "nodes": [
-            { "key": "start", "text": "Start", "shapeType": "pill" },
+            { "key": "start", "text": "Start", "shapeKind": "pill" },
             { "key": "collect", "text": "Collect requirements" },
             { "key": "review", "text": "Review with the team" },
-            { "key": "approved", "text": "Approved?", "shapeType": "diamond" },
+            { "key": "approved", "text": "Approved?", "shapeKind": "diamond" },
             { "key": "revise", "text": "Revise the plan" },
             { "key": "build", "text": "Build it" },
             { "key": "test", "text": "Test" },
-            { "key": "pass", "text": "Do the tests pass?", "shapeType": "diamond" },
+            { "key": "pass", "text": "Do the tests pass?", "shapeKind": "diamond" },
             { "key": "fix", "text": "Fix the bugs" },
-            { "key": "release", "text": "Release", "shapeType": "pill" }
+            { "key": "release", "text": "Release", "shapeKind": "pill" }
         ],
         "edges": [
             { "from": "start", "to": "collect" },
@@ -151,11 +151,11 @@ fn a_ten_node_flow_chart_is_laid_out_clean_in_one_step() {
     // Each node is a flow-chart shape of its shape, holding its text; each edge an elbow bound to
     // its two nodes, the first one leaving `start` from its bottom and entering `collect` on top.
     let start = element(&doc, &nodes["start"]);
-    assert_eq!(start.register("shapeType"), Some(&json!("pill")));
+    assert_eq!(start.register("shapeKind"), Some(&json!("pill")));
     assert_eq!(start.register("shapeStyle"), Some(&json!("flowNode")));
     assert_eq!(start.text, "Start");
     let first = element(&doc, &edges[0]);
-    assert_eq!(first.register("connectorType"), Some(&json!("elbow")));
+    assert_eq!(first.register("connectorKind"), Some(&json!("elbow")));
     let (from, to) = (first.start.unwrap().binding.unwrap(), first.end.unwrap().binding.unwrap());
     assert_eq!((from.target.as_str(), to.target.as_str()), (nodes["start"].as_str(), nodes["collect"].as_str()));
     assert_eq!((from.anchor[1], to.anchor[1]), (1.0, 0.0), "out of the bottom, into the top");
@@ -301,7 +301,7 @@ fn bad_and_hostile_diagrams_are_refused_with_typed_errors() {
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "edges": [{ "from": "a" }] }), "edge 0 needs `to`");
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "edges": [{ "from": "a", "to": "b", "weight": 3 }] }), "has no `weight`");
     refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "x": 1 }] }), "node `a` has no `x`");
-    refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "shapeType": "blob" }] }), "`shapeType` must be one of");
+    refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "shapeKind": "blob" }] }), "`shapeKind` must be one of");
     refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "text": 12 }] }), "`text` must be a string");
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "edges": "a-b" }), "`edges`");
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "direction": "sideways" }), "`direction`");
@@ -334,7 +334,7 @@ fn messy(doc: &mut BoardDocument) -> (Vec<String>, Vec<String>) {
     let mut connectors = Vec::new();
     for (a, b, label) in [(0, 1, ""), (1, 2, "then"), (2, 3, ""), (0, 3, ""), (3, 4, "done"), (4, 0, "")] {
         let answer =
-            run(doc, "connector.add", json!({ "from": { "element": ids[a] }, "to": { "element": ids[b] }, "text": label, "connectorType": "elbow" }));
+            run(doc, "connector.add", json!({ "from": { "element": ids[a] }, "to": { "element": ids[b] }, "text": label, "connectorKind": "elbow" }));
         connectors.push(id_list(&answer["created"]).remove(0));
     }
     (ids, connectors)

@@ -55,7 +55,7 @@ import {
   type IconComponent,
 } from '@kition/tessera/icons/react'
 import type { Rect } from '../board/geometry'
-import { ARROWHEADS, CONNECTOR_TYPES, DASH_STYLES, type Style, type StyleAnswer, type StyleValue, type Swatch } from '../board/style'
+import { ARROWHEADS, CONNECTOR_KINDS, DASH_STYLES, type Style, type StyleAnswer, type StyleValue, type Swatch } from '../board/style'
 import type { ViewportStore } from './Minimap'
 import { stepSize, strokeCss } from './TextEditor'
 
@@ -277,10 +277,10 @@ export function SelectionBar({ selection, style, anchor, clear, viewport: store,
       </span>,
     )
   }
-  if (styled && fields.has('connectorType')) {
+  if (styled && fields.has('connectorKind')) {
     groups.push(
       // The press keeps the canvas's focus.
-      <Segmented key="route" label={t('styleRoute')} value={typeof value('connectorType') === 'string' ? (value('connectorType') as (typeof CONNECTOR_TYPES)[number]) : null} segments={CONNECTOR_TYPES.map((route) => ({ value: route, icon: ROUTE_ICONS[route], label: t(`route.${route}`) }))} onChange={(route) => actions.style({ connectorType: route })} onMouseDown={keep} testId="board-bar-route" />,
+      <Segmented key="route" label={t('styleRoute')} value={typeof value('connectorKind') === 'string' ? (value('connectorKind') as (typeof CONNECTOR_KINDS)[number]) : null} segments={CONNECTOR_KINDS.map((route) => ({ value: route, icon: ROUTE_ICONS[route], label: t(`route.${route}`) }))} onChange={(route) => actions.style({ connectorKind: route })} onMouseDown={keep} testId="board-bar-route" />,
     )
   }
   if (styled && fields.has('startArrowhead')) {

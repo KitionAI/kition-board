@@ -510,19 +510,19 @@ try {
   const joinedForShape = await ai([{ command: 'connector.add', params: { page: marksPage, from: { element: rectangle }, to: { element: archive } } }])
   const shapeConnector = joinedForShape.completed[0].result.created[0]
   await until(async () => (await shown()).length === 5)
-  const shapeType = kit.getByTestId('board-style-shapeType')
+  const shapeKind = kit.getByTestId('board-style-shapeKind')
 
   // 10. The style panel's Shape section offers the library's 44 shapes in its four groups; choosing
-  // the document changes R's shapeType and nothing else, and the connector stays bound to it.
+  // the document changes R's shapeKind and nothing else, and the connector stays bound to it.
   await click(100, 140)
   await until(async () => JSON.stringify(await selected()) === JSON.stringify([rectangle]))
-  const sectionShown = await until(async () => (await kit.getByTestId('board-style-shape').count()) === 1 && (await shapeType.inputValue()) === 'rectangle', 50)
+  const sectionShown = await until(async () => (await kit.getByTestId('board-style-shape').count()) === 1 && (await shapeKind.inputValue()) === 'rectangle', 50)
   const offered = sectionShown
-    ? await shapeType.evaluate((select) => ({ groups: [...select.querySelectorAll('optgroup')].map((group) => group.dataset.group), options: select.querySelectorAll('optgroup option').length }))
+    ? await shapeKind.evaluate((select) => ({ groups: [...select.querySelectorAll('optgroup')].map((group) => group.dataset.group), options: select.querySelectorAll('optgroup option').length }))
     : null
   const rectangleBefore = await storedOne(rectangle)
-  if (sectionShown) await shapeType.selectOption('document')
-  const changedShape = await until(async () => (await storedOne(rectangle))?.shapeType === 'document', 50)
+  if (sectionShown) await shapeKind.selectOption('document')
+  const changedShape = await until(async () => (await storedOne(rectangle))?.shapeKind === 'document', 50)
   const rectangleAfter = await storedOne(rectangle)
   const connectorAfter = await storedOne(shapeConnector)
   step(
@@ -540,14 +540,14 @@ try {
 
   // 11. One undo (the frame's Undo button) brings the rectangle back; the panel follows.
   await kit.getByTestId('board-undo').click()
-  const shapeUndone = await until(async () => (await storedOne(rectangle))?.shapeType === 'rectangle', 50)
-  const panelFollows = await until(async () => (await shapeType.inputValue()) === 'rectangle', 30)
+  const shapeUndone = await until(async () => (await storedOne(rectangle))?.shapeKind === 'rectangle', 50)
+  const panelFollows = await until(async () => (await shapeKind.inputValue()) === 'rectangle', 30)
   const connectorUndone = await storedOne(shapeConnector)
   const stillBound = connectorUndone?.start?.binding?.target === rectangle && connectorUndone?.end?.binding?.target === archive
   step(
     'one undo brings the rectangle back',
     shapeUndone && panelFollows && stillBound,
-    `shape back ${shapeUndone}, panel follows ${panelFollows}, connector bound ${stillBound}; now shapeType ${(await storedOne(rectangle))?.shapeType}, panel ${await shapeType.inputValue().catch(() => 'gone')}, connector ${JSON.stringify([connectorUndone?.start, connectorUndone?.end])}`,
+    `shape back ${shapeUndone}, panel follows ${panelFollows}, connector bound ${stillBound}; now shapeKind ${(await storedOne(rectangle))?.shapeKind}, panel ${await shapeKind.inputValue().catch(() => 'gone')}, connector ${JSON.stringify([connectorUndone?.start, connectorUndone?.end])}`,
   )
 
   // 12. Cmd/Ctrl+B on "the" in L's label: the bar's Bold is pressed, the commit stores a bold mark

@@ -1,6 +1,6 @@
 //! A bound end on a shape is where the ray through its anchor leaves the shape's outline (design
-//! note 1.4), so a command that reads such an end reads the shape's `shapeType` as it reads its box
-//! (`premises.rs` `outline`); a new `shapeType` refreshes the bound ends' stored points as a new
+//! note 1.4), so a command that reads such an end reads the shape's `shapeKind` as it reads its box
+//! (`premises.rs` `outline`); a new `shapeKind` refreshes the bound ends' stored points as a new
 //! position does, a consequence and not a premise.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 use kition_board_kit::BoardDocument;
@@ -14,8 +14,8 @@ fn board(a_shape: &str) -> (BoardDocument, [Value; 4]) {
         .execute(
             "element.add",
             json!({"elements":[
-                {"kind":"shape","shapeType":a_shape,"position":[0,0],"size":[100,100],"text":"A"},
-                {"kind":"shape","shapeType":"diamond","position":[300,200],"size":[100,100],"text":"B"},
+                {"kind":"shape","shapeKind":a_shape,"position":[0,0],"size":[100,100],"text":"A"},
+                {"kind":"shape","shapeKind":"diamond","position":[300,200],"size":[100,100],"text":"B"},
                 {"kind":"shape","position":[700,0],"size":[100,100],"text":"C"},
                 {"kind":"text","position":[700,400],"text":"T"}
             ]}),
@@ -46,25 +46,25 @@ fn a_connectors_route_holds_the_outline_of_the_shapes_it_ends_on() {
     let params = json!({"ids":[k, text],"horizontal": "left"});
     for (id, name) in [(&a, "A"), (&b, "B"), (&c, "C")] {
         let fields = held(&doc, "layout.align", &params, id);
-        assert!(holds(&fields, "shapeType") && holds(&fields, "~area"), "{name}: {fields:?}");
+        assert!(holds(&fields, "shapeKind") && holds(&fields, "~area"), "{name}: {fields:?}");
     }
     let fields = held(&doc, "layout.align", &params, &t);
-    assert!(!holds(&fields, "shapeType") && holds(&fields, "~area"), "T ends on its box: {fields:?}");
+    assert!(!holds(&fields, "shapeKind") && holds(&fields, "~area"), "T ends on its box: {fields:?}");
     // Aligning the shapes themselves reads their boxes, not their outlines.
     let fields = held(&doc, "layout.align", &json!({"ids":[a, c],"horizontal": "left"}), &a);
-    assert!(!holds(&fields, "shapeType"), "{fields:?}");
+    assert!(!holds(&fields, "shapeKind"), "{fields:?}");
 }
 
 #[test]
 fn an_anchored_end_aims_the_other_end_from_its_outline() {
     // The other end's anchor faces the anchored end's outline point: a diamond's corner anchor
-    // is a different point from a rectangle's, so B's anchor follows A's shapeType.
+    // is a different point from a rectangle's, so B's anchor follows A's shapeKind.
     let mut ends = Vec::new();
     for shape in ["rectangle", "diamond"] {
         let (mut doc, [a, b, _, _]) = board(shape);
         let params = json!({"from":{"element":a,"anchor":[1,0]},"to":{"element":b}});
-        assert!(holds(&held(&doc, "connector.add", &params, &a), "shapeType"), "{shape}: the anchored end's outline");
-        assert!(!holds(&held(&doc, "connector.add", &params, &b), "shapeType"), "{shape}: B's point is only a cache");
+        assert!(holds(&held(&doc, "connector.add", &params, &a), "shapeKind"), "{shape}: the anchored end's outline");
+        assert!(!holds(&held(&doc, "connector.add", &params, &b), "shapeKind"), "{shape}: B's point is only a cache");
         ends.push(doc.execute("connector.add", params.clone()).unwrap()["end"].clone());
     }
     assert_ne!(ends[0], ends[1], "B's end follows A's outline");
@@ -73,25 +73,25 @@ fn an_anchored_end_aims_the_other_end_from_its_outline() {
     for params in [json!({"from":{"element":a},"to":{"element":b}}), json!({"from":{"element":a,"anchor":[1,0]},"to":{"element":b,"anchor":[0,0.5]}})]
     {
         for id in [&a, &b] {
-            assert!(!holds(&held(&doc, "connector.add", &params, id), "shapeType"), "{params}");
+            assert!(!holds(&held(&doc, "connector.add", &params, id), "shapeKind"), "{params}");
         }
     }
 }
 
 #[test]
-fn a_new_shape_type_is_held_like_a_new_position() {
+fn a_new_shape_kind_is_held_like_a_new_position() {
     let (mut doc, [a, b, _, _]) = board("rectangle");
     let k = doc.execute("connector.add", json!({"from":{"element":a},"to":{"element":b}})).unwrap()["created"][0].clone();
-    for set in [json!({"shapeType":"ellipse"}), json!({"position":[10,10]})] {
+    for set in [json!({"shapeKind":"ellipse"}), json!({"position":[10,10]})] {
         let params = json!({"id":a,"set":set});
         let under = doc.under("element.set", &params).unwrap().unwrap();
         // The connector's stored ends are refreshed in the same command (a cache, design note
         // 1.4): no premise on it.
         assert!(under.premises.iter().all(|premise| premise.id != k), "{params}: {:?}", under.premises);
     }
-    assert_eq!(held(&doc, "element.set", &json!({"id":a,"set":{"shapeType":"ellipse"}}), &a), ["kind", "locked", "shapeType"]);
+    assert_eq!(held(&doc, "element.set", &json!({"id":a,"set":{"shapeKind":"ellipse"}}), &a), ["kind", "locked", "shapeKind"]);
     let before = doc.model().element(&kition_kit::kdm::ObjectId::from_string(k.as_str().unwrap())).unwrap().start.clone().unwrap().point;
-    doc.execute("element.set", json!({"id":a,"set":{"shapeType":"diamond"}})).unwrap();
+    doc.execute("element.set", json!({"id":a,"set":{"shapeKind":"diamond"}})).unwrap();
     let after = doc.model().element(&kition_kit::kdm::ObjectId::from_string(k.as_str().unwrap())).unwrap().start.clone().unwrap().point;
     assert_ne!(before, after, "the stored end moved onto the diamond's outline");
 }

@@ -104,7 +104,7 @@ type Props = {
   /** A reading command (`edit.copy`), also in a read-only board; answers parsed JSON or null. */
   query: (command: string, params: Record<string, unknown>) => Promise<unknown>
   tool: Tool
-  shapeType: string
+  shapeKind: string
   /** What the drawing tools give new elements, and the highlighter its strokes. */
   drawStyle: Style
   highlightStyle: Style
@@ -224,7 +224,7 @@ export function BoardCanvas(props: Props) {
   const { host } = useKitEditor()
   const liveText = host.init.capabilities.includes('live-editing')
   const [textRange, setTextRange] = useState<KitPresenceRange | null>(null)
-  const { sync, page, run, tool, shapeType, onTool, readOnly, selection, onSelection, onZoom, t } = props
+  const { sync, page, run, tool, shapeKind, onTool, readOnly, selection, onSelection, onZoom, t } = props
   const container = useRef<HTMLDivElement>(null)
   const world = useRef<SVGGElement>(null)
   const elementsRoot = useRef<SVGGElement>(null)
@@ -1272,7 +1272,7 @@ export function BoardCanvas(props: Props) {
       return
     }
     setDraft(null)
-    const element: Record<string, unknown> = { kind: 'shape', shapeType: shape, position: [made.x0, made.y0], size: [made.x1 - made.x0, made.y1 - made.y0], ...styleParams(styleFor('shape', latest.current.drawStyle)) }
+    const element: Record<string, unknown> = { kind: 'shape', shapeKind: shape, position: [made.x0, made.y0], size: [made.x1 - made.x0, made.y1 - made.y0], ...styleParams(styleFor('shape', latest.current.drawStyle)) }
     const parent = frameUnder(center(made))
     if (parent) element.parent = parent
     container.current?.focus({ preventScroll: true })
@@ -1361,7 +1361,7 @@ export function BoardCanvas(props: Props) {
       toolDone: () => {
         if (!latest.current.toolLock) latest.current.onTool('select')
       },
-      shapeType: () => latest.current.shapeType,
+      shapeKind: () => latest.current.shapeKind,
       drawStyle: () => latest.current.drawStyle,
       highlightStyle: () => latest.current.highlightStyle,
       strokeLook: (style) => {
@@ -1546,7 +1546,7 @@ export function BoardCanvas(props: Props) {
         const route = connector ? selectedRoutes.get(connector.id) : null
         const at = Number(value)
         if (!connector || !route || !Number.isInteger(at)) return null
-        const elbow = connector.connectorType === 'elbow'
+        const elbow = connector.connectorKind === 'elbow'
         // An elbow's bends are its corners: they are removed (double-click) but not dragged one by one.
         if (kind === 'waypoint' && elbow) return null
         const bend: BendHandle = kind === 'waypoint' ? { kind: 'move', waypoint: at } : { kind: elbow ? 'shift' : 'insert', segment: at }
@@ -1728,7 +1728,7 @@ export function BoardCanvas(props: Props) {
     const connector = bend && selection.length === 1 ? sync.view.elements.get(selection[0]) : null
     if (bend && connector?.kind === 'connector' && !readOnly) {
       const at = Number(bend.split(':')[1])
-      const kept = connector.connectorType === 'elbow' ? [] : connector.waypoints.filter((_, index) => index !== at)
+      const kept = connector.connectorKind === 'elbow' ? [] : connector.waypoints.filter((_, index) => index !== at)
       void commit('connector.setWaypoints', { id: connector.id, waypoints: kept.map((p) => [p.x, p.y]) })
       return
     }
@@ -2082,7 +2082,7 @@ export function BoardCanvas(props: Props) {
     if (!connector || !single) return null
     const route = selectedRoutes.get(single.id)
     if (!route) return null
-    const elbow = single.connectorType === 'elbow'
+    const elbow = single.connectorKind === 'elbow'
     const corners = route.points
     // The label's glyphs as drawn (in board units: a connector's fragment is in world coordinates), else its text frame.
     const glyphs = single.text ? textBox(single.id) : null
@@ -2265,7 +2265,7 @@ export function BoardCanvas(props: Props) {
       const lineHeight = size * defaults.ratio
       const width = editing.width ?? 0
       const at = editing.at ?? { x: 0, y: 0 }
-      const frame: TextFrame = { area: { x0: 0, y0: 0, x1: width, y1: lineHeight }, size, weight: 400, family: defaults.css, lineHeight, align: style.textAlign === 'center' || style.textAlign === 'right' ? style.textAlign : 'left', valign: 'top', wrap: editing.width != null, color: strokeCss(String(style.strokeColor ?? defaults.color), defaults.palette) }
+      const frame: TextFrame = { area: { x0: 0, y0: 0, x1: width, y1: lineHeight }, size, weight: 400, family: defaults.css, lineHeight, align: style.align === 'center' || style.align === 'right' ? style.align : 'left', valign: 'top', wrap: editing.width != null, color: strokeCss(String(style.strokeColor ?? defaults.color), defaults.palette) }
       return { box: { x0: at.x, y0: at.y, x1: at.x + width, y1: at.y + lineHeight }, rotation: 0, text: frame }
     }
     const element = view.elements.get(editing.id)

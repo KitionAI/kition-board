@@ -14,7 +14,7 @@ fn board() -> (BoardDocument, String) {
         "element.add",
         json!({ "elements": [
             { "kind": "shape", "position": [0, 0], "size": [160, 100], "text": "Idea", "fillColor": { "preset": "purple" } },
-            { "kind": "shape", "position": [300, 200], "size": [100, 100], "shapeType": "ellipse" },
+            { "kind": "shape", "position": [300, 200], "size": [100, 100], "shapeKind": "ellipse" },
         ] }),
     )
     .unwrap();

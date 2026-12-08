@@ -355,7 +355,7 @@ fn apply(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, graph: &Graph, di
         let connector = &edge.connector;
         let mut changed = false;
         for (field, value) in
-            [("connectorRole", "mindMapBranch"), ("connectorType", "curved"), ("mindMapBranchAxis", axis(direction)), ("endArrowhead", "none")]
+            [("connectorRole", "mindMapBranch"), ("connectorKind", "curved"), ("mindMapBranchAxis", axis(direction)), ("endArrowhead", "none")]
         {
             changed |= put(tx, model, connector, field, Some(json!(value)))?;
         }
@@ -416,7 +416,7 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     let mut fields = Map::new();
     fields.insert("kind".into(), json!("shape"));
     fields.insert("shapeStyle".into(), json!("mindNode"));
-    fields.insert("shapeType".into(), json!("rectangle"));
+    fields.insert("shapeKind".into(), json!("rectangle"));
     fields.insert("position".into(), start.to_object());
     fields.insert("size".into(), NODE_SIZE.to_json());
     for (field, value) in
@@ -442,7 +442,7 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     branch.insert("end".into(), free);
     for (field, value) in [
         ("connectorRole", "mindMapBranch"),
-        ("connectorType", "curved"),
+        ("connectorKind", "curved"),
         ("mindMapBranchAxis", axis(&graph.direction)),
         ("endArrowhead", "none"),
         ("strokeColor", color.as_str()),
@@ -746,7 +746,7 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
             branch.insert("end".into(), free);
             for (field, value) in [
                 ("connectorRole", "mindMapBranch"),
-                ("connectorType", "curved"),
+                ("connectorKind", "curved"),
                 ("mindMapBranchAxis", axis(direction)),
                 ("endArrowhead", "none"),
                 ("strokeColor", color.as_str()),
@@ -761,7 +761,7 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
         let mut fields = Map::new();
         fields.insert("kind".into(), json!("shape"));
         fields.insert("shapeStyle".into(), json!("mindNode"));
-        fields.insert("shapeType".into(), json!("rectangle"));
+        fields.insert("shapeKind".into(), json!("rectangle"));
         fields.insert("position".into(), Point::new(0.0, 0.0).to_object());
         fields.insert("size".into(), size.to_json());
         let fill = if root { "gray" } else { "white" };

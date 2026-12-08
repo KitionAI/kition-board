@@ -21,8 +21,8 @@ export const STYLE_FIELDS = [
   'opacity',
   'fontSize',
   'fontFamily',
-  'textAlign',
-  'connectorType',
+  'align',
+  'connectorKind',
   'startArrowhead',
   'endArrowhead',
 ] as const
@@ -37,15 +37,15 @@ export const STROKE_WIDTHS: Record<(typeof STROKE_SIZES)[number], number> = { sm
 export const strokeWidth = (size: unknown): number => STROKE_WIDTHS[size as keyof typeof STROKE_WIDTHS] ?? STROKE_WIDTHS.medium
 export const FONT_FAMILIES = ['sans', 'serif', 'mono'] as const
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const
-export const CONNECTOR_TYPES = ['straight', 'elbow', 'curved'] as const
+export const CONNECTOR_KINDS = ['straight', 'elbow', 'curved'] as const
 export const ARROWHEADS = ['none', 'arrow', 'dot', 'triangle', 'triangleOpen', 'diamond', 'diamondOpen', 'circleOpen', 'bar'] as const
 
 /** The style fields each kind takes (fields.rs `kind_fields`, style fields only). */
 const USES: Record<Kind, readonly StyleField[]> = {
-  shape: ['strokeColor', 'fillColor', 'fillStyle', 'dashStyle', 'strokeSize', 'opacity', 'fontSize', 'fontFamily', 'textAlign'],
-  text: ['fontSize', 'fontFamily', 'textAlign', 'strokeColor', 'opacity'],
+  shape: ['strokeColor', 'fillColor', 'fillStyle', 'dashStyle', 'strokeSize', 'opacity', 'fontSize', 'fontFamily', 'align'],
+  text: ['fontSize', 'fontFamily', 'align', 'strokeColor', 'opacity'],
   stroke: ['strokeColor', 'strokeSize', 'opacity'],
-  connector: ['connectorType', 'startArrowhead', 'endArrowhead', 'dashStyle', 'strokeSize', 'strokeColor', 'opacity'],
+  connector: ['connectorKind', 'startArrowhead', 'endArrowhead', 'dashStyle', 'strokeSize', 'strokeColor', 'opacity'],
   image: ['opacity'],
   card: ['fillColor', 'strokeColor'],
   frame: ['fillColor', 'strokeColor'],

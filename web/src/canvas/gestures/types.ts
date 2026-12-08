@@ -95,7 +95,7 @@ export type GestureContext = {
   selectable: (id: string) => string
   /** A drawing tool made something: back to Select, unless tool lock (Q) is on. */
   toolDone: () => void
-  shapeType: () => string
+  shapeKind: () => string
   drawStyle: () => Style
   highlightStyle: () => Style
   /** How the engine draws a stroke of `style`: its colour as CSS paint (the theme's variable for a token), width and opacity. */

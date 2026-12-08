@@ -13,7 +13,7 @@ import { ArrowDownIcon as ArrowDown, ArrowLeftIcon as ArrowLeft, ArrowRightIcon 
 /** What a pointer gesture on the canvas does. */
 export type Tool = 'select' | 'hand' | 'shape' | 'note' | 'mindmap' | 'text' | 'connector' | 'pen' | 'highlight' | 'eraser' | 'frame'
 
-/** The rail button's icon for 18 shapes of `shapeType` (the engine's `SHAPE_TYPES`); any other shows the rectangle's. */
+/** The rail button's icon for 18 shapes of `shapeKind` (the engine's `SHAPE_KINDS`); any other shows the rectangle's. */
 export const SHAPES: ReadonlyArray<{ shape: string; icon: IconComponent }> = [
   { shape: 'rectangle', icon: Square },
   { shape: 'ellipse', icon: Circle },
@@ -59,9 +59,9 @@ export const TOOLS: readonly BoardTool[] = [
 /** The tool a letter picks (the shape letter picks the last shape used). */
 export const TOOL_KEYS: Readonly<Record<string, Tool>> = { v: 'select', h: 'hand', r: 'shape', n: 'note', m: 'mindmap', t: 'text', a: 'connector', p: 'pen', l: 'highlight', e: 'eraser', f: 'frame' }
 
-/** The rail button's icon while the shape tool draws `shapeType`. */
-export function shapeIcon(shapeType: string): IconComponent {
-  return SHAPES.find(({ shape }) => shape === shapeType)?.icon ?? Square
+/** The rail button's icon while the shape tool draws `shapeKind`. */
+export function shapeIcon(shapeKind: string): IconComponent {
+  return SHAPES.find(({ shape }) => shape === shapeKind)?.icon ?? Square
 }
 
 /** A highlighter stroke's look (v1 `DEFAULT_WHITEBOARD_HIGHLIGHT_STYLE`). */

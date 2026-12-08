@@ -6,7 +6,7 @@ intent: >-
   box corner is drawn on the diamond's side and the box corner stays paper; the end is the same
   after a save and a reopen; a board whose stored end point is still on the box draws the end on
   the outline and a save without edits appends nothing (bound ends are derived, never repaired);
-  a new shapeType moves the stored point onto the new outline, and a rectangle's end stays its
+  a new shapeKind moves the stored point onto the new outline, and a rectangle's end stays its
   box point exactly. shape.previews answers each shape's outline for the editor.
 layer: unit
 source:

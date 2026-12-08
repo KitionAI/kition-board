@@ -61,10 +61,10 @@ impl Board {
 const RED_PNG: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x02\x00\x00\x00\x02\x08\x02\x00\x00\x00\xfd\xd4\x9a\x73\x00\x00\x00\x12\x49\x44\x41\x54\x78\x9c\x63\xf8\xcf\xc0\xc0\xc0\xc0\xc0\xc0\xc0\x00\x00\x0d\x04\x01\xff\x67\xf2\xe2\xe1\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
 
 #[test]
-fn every_shape_type_draws_its_outline_and_label() {
+fn every_shape_kind_draws_its_outline_and_label() {
     let mut board = Board::new();
-    for shape in kition_board_model::fields::SHAPE_TYPES {
-        let id = board.create(json!({ "kind": "shape", "shapeType": shape, "position": [0, 0], "size": [160, 100], "text": "Plan" }));
+    for shape in kition_board_model::fields::SHAPE_KINDS {
+        let id = board.create(json!({ "kind": "shape", "shapeKind": shape, "position": [0, 0], "size": [160, 100], "text": "Plan" }));
         let piece = board.fragment(&id, Lod::Full, Pictures::Reference);
         assert!(piece.local, "{shape} is drawn in its local frame");
         assert!(piece.svg.contains("stroke=\"var(--kb-stroke-ink, #1e1e1e)\""), "{shape}: {}", piece.svg);

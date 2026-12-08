@@ -265,7 +265,7 @@ impl Cursor<'_> {
         Ok(label(&text))
     }
 
-    /// The shape after a node id, if any: `(text, shapeType, roundness)`.
+    /// The shape after a node id, if any: `(text, shapeKind, roundness)`.
     fn shape(&mut self) -> Result<Option<(String, &'static str, Option<f64>)>> {
         const REFUSED: &[(&str, &str)] = &[
             ("(((", "a double circle `(((…)))` is not a shape the board draws"),

@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use crate::params::{MAX_DIMENSION, Result, invalid, point, size};
 
 pub use kition_board_kdm::color::COLOR_TOKENS;
-/// The 44 shapes of `shapeType`: v1's 19 without `frame` (which is a kind now), then 26 more
+/// The 44 shapes of `shapeKind`: v1's 19 without `frame` (which is a kind now), then 26 more
 /// (basic shapes, the flowchart set and an actor).
-pub const SHAPE_TYPES: &[&str] = &[
+pub const SHAPE_KINDS: &[&str] = &[
     "rectangle",
     "ellipse",
     "triangle",
@@ -108,7 +108,7 @@ pub const SHAPE_STYLES: &[&str] = &["default", "sticky", "mindNode", "flowNode",
 pub const FILL_STYLES: &[&str] = &["none", "solid", "semi", "pattern"];
 pub const DASH_STYLES: &[&str] = &["solid", "dashed", "dotted"];
 pub const STROKE_SIZES: &[&str] = &["small", "medium", "large", "extraLarge"];
-pub const CONNECTOR_TYPES: &[&str] = &["straight", "elbow", "curved"];
+pub const CONNECTOR_KINDS: &[&str] = &["straight", "elbow", "curved"];
 pub const ARROWHEADS: &[&str] = &["none", "arrow", "dot", "triangle", "triangleOpen", "diamond", "diamondOpen", "circleOpen", "bar"];
 pub const FONT_FAMILIES: &[&str] = &["sans", "serif", "mono"];
 pub const TEXT_ALIGNS: &[&str] = &["left", "center", "right"];
@@ -129,8 +129,8 @@ pub const STYLE_FIELDS: &[&str] = &[
     "roundness",
     "fontSize",
     "fontFamily",
-    "textAlign",
-    "connectorType",
+    "align",
+    "connectorKind",
     "startArrowhead",
     "endArrowhead",
 ];
@@ -146,7 +146,7 @@ fn kind_fields(kind: Kind) -> &'static [&'static str] {
             "rotation",
             "text",
             "textFormat",
-            "shapeType",
+            "shapeKind",
             "shapeStyle",
             "strokeColor",
             "fillColor",
@@ -157,12 +157,12 @@ fn kind_fields(kind: Kind) -> &'static [&'static str] {
             "roundness",
             "fontSize",
             "fontFamily",
-            "textAlign",
+            "align",
             "mindMapBranchSide",
             "mindMapDirection",
             "mindMapCollapsed",
         ],
-        Kind::Text => &["position", "size", "rotation", "text", "textFormat", "fontSize", "fontFamily", "textAlign", "strokeColor", "opacity"],
+        Kind::Text => &["position", "size", "rotation", "text", "textFormat", "fontSize", "fontFamily", "align", "strokeColor", "opacity"],
         Kind::Stroke => &["points", "strokeColor", "strokeSize", "dashStyle", "opacity"],
         Kind::Connector => &[
             "start",
@@ -170,7 +170,7 @@ fn kind_fields(kind: Kind) -> &'static [&'static str] {
             "waypoints",
             "text",
             "labelPosition",
-            "connectorType",
+            "connectorKind",
             "startArrowhead",
             "endArrowhead",
             "connectorRole",
@@ -201,7 +201,7 @@ pub const UPDATABLE: &[&str] = &[
     "key",
     "points",
     "textFormat",
-    "shapeType",
+    "shapeKind",
     "shapeStyle",
     "strokeColor",
     "fillColor",
@@ -212,9 +212,9 @@ pub const UPDATABLE: &[&str] = &[
     "roundness",
     "fontSize",
     "fontFamily",
-    "textAlign",
+    "align",
     "labelPosition",
-    "connectorType",
+    "connectorKind",
     "startArrowhead",
     "endArrowhead",
     "connectorRole",
@@ -302,11 +302,11 @@ pub fn check(kind: Kind, field: &str, value: &Value) -> Result<Value> {
         "roundness" => bounded(value, field, 0.0, MAX_DIMENSION),
         "fontSize" => bounded(value, field, 1.0, 1000.0),
         "fontFamily" => one_of(value, field, FONT_FAMILIES),
-        "textAlign" => one_of(value, field, TEXT_ALIGNS),
+        "align" => one_of(value, field, TEXT_ALIGNS),
         "textFormat" => one_of(value, field, TEXT_FORMATS),
-        "shapeType" => one_of(value, field, SHAPE_TYPES),
+        "shapeKind" => one_of(value, field, SHAPE_KINDS),
         "shapeStyle" => one_of(value, field, SHAPE_STYLES),
-        "connectorType" => one_of(value, field, CONNECTOR_TYPES),
+        "connectorKind" => one_of(value, field, CONNECTOR_KINDS),
         "startArrowhead" | "endArrowhead" => one_of(value, field, ARROWHEADS),
         "connectorRole" => one_of(value, field, CONNECTOR_ROLES),
         "mindMapBranchAxis" => one_of(value, field, BRANCH_AXES),
@@ -362,7 +362,7 @@ mod tests {
         assert!(check(Kind::Group, "position", &json!([0, 0])).is_err(), "a group's box is derived");
         assert_eq!(check(Kind::Shape, "position", &json!([1, 2])).unwrap(), json!({ "x": 1.0, "y": 2.0 }));
         assert_eq!(check(Kind::Shape, "opacity", &Value::Null).unwrap(), Value::Null);
-        assert!(check(Kind::Shape, "shapeType", &json!("frame")).is_err(), "frame is a kind now");
+        assert!(check(Kind::Shape, "shapeKind", &json!("frame")).is_err(), "frame is a kind now");
     }
 
     #[test]

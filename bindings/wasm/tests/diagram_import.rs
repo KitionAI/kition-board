@@ -150,7 +150,7 @@ fn a_mermaid_flowchart_is_laid_out_clean_in_one_undo_step() {
     let nodes = keyed(&answer["nodes"]);
     let edges = ids(&answer["edges"]);
     assert_eq!((nodes.len(), edges.len()), (10, 11));
-    let shape = |key: &str| element(&doc, &nodes[key]).register("shapeType").and_then(Value::as_str).map(str::to_owned);
+    let shape = |key: &str| element(&doc, &nodes[key]).register("shapeKind").and_then(Value::as_str).map(str::to_owned);
     assert_eq!(shape("start").as_deref(), Some("pill"));
     assert_eq!(shape("ok").as_deref(), Some("diamond"));
     assert_eq!(shape("collect").as_deref(), Some("rectangle"));
@@ -221,7 +221,7 @@ fn subgraphs_become_frames_around_their_nodes_alone() {
         assert_eq!(element(&doc, &nodes[key]).parent.as_ref().map(ObjectId::as_str), Some(frames[frame].as_str()), "{key}");
     }
     assert_eq!(element(&doc, &nodes["user"]).parent, None);
-    assert_eq!(element(&doc, &nodes["db"]).register("shapeType").and_then(Value::as_str), Some("cylinder"));
+    assert_eq!(element(&doc, &nodes["db"]).register("shapeKind").and_then(Value::as_str), Some("cylinder"));
     frames_hold_their_own(&doc, &frames);
     // `direction TB` inside the server: its nodes stand in a column.
     let (api, db) = (rect(&doc, &nodes["api"]), rect(&doc, &nodes["db"]));

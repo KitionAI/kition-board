@@ -105,7 +105,7 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     fields.insert("end".into(), end.to_json());
     fields.insert("endArrowhead".into(), json!("arrow"));
     for (param, field) in [
-        ("connectorType", "connectorType"),
+        ("connectorKind", "connectorKind"),
         ("startArrowhead", "startArrowhead"),
         ("endArrowhead", "endArrowhead"),
         ("labelPosition", "labelPosition"),
@@ -122,9 +122,9 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     }
     if let Some(style) = params::object(params, "style")? {
         for (field, value) in style {
-            if !["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorType", "startArrowhead", "endArrowhead"].contains(&field.as_str()) {
+            if !["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorKind", "startArrowhead", "endArrowhead"].contains(&field.as_str()) {
                 return Err(invalid(format!(
-                    "a connector has no style `{field}`; its style fields are strokeColor, strokeSize, dashStyle, opacity, connectorType, startArrowhead and endArrowhead"
+                    "a connector has no style `{field}`; its style fields are strokeColor, strokeSize, dashStyle, opacity, connectorKind, startArrowhead and endArrowhead"
                 )));
             }
             fields.insert(field.clone(), fields::check(Kind::Connector, field, value)?);
@@ -220,9 +220,9 @@ pub struct Planned {
 }
 
 /// The keys one entry of `connectors` takes.
-const ROUTE_KEYS: &[&str] = &["id", "from", "to", "connectorType", "startArrowhead", "endArrowhead", "labelPosition", "waypoints", "text", "style"];
+const ROUTE_KEYS: &[&str] = &["id", "from", "to", "connectorKind", "startArrowhead", "endArrowhead", "labelPosition", "waypoints", "text", "style"];
 
-/// `connector.getRoute { connectors: [{ id?, from?, to?, connectorType?, startArrowhead?, endArrowhead?,
+/// `connector.getRoute { connectors: [{ id?, from?, to?, connectorKind?, startArrowhead?, endArrowhead?,
 /// labelPosition?, waypoints?, text?, style? }], move?: { ids, delta } }`: each connector as it
 /// would be drawn, without writing anything. An entry with `id` starts from that connector, and
 /// what it gives replaces what is stored (`from` or `to` alone is a `connector.bind` of that end);
@@ -327,7 +327,7 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
         (None, None) => {}
     }
     for (param, field) in [
-        ("connectorType", "connectorType"),
+        ("connectorKind", "connectorKind"),
         ("startArrowhead", "startArrowhead"),
         ("endArrowhead", "endArrowhead"),
         ("labelPosition", "labelPosition"),
@@ -338,9 +338,9 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
     }
     if let Some(style) = params::object(entry, "style")? {
         for (field, value) in style {
-            if !["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorType", "startArrowhead", "endArrowhead"].contains(&field.as_str()) {
+            if !["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorKind", "startArrowhead", "endArrowhead"].contains(&field.as_str()) {
                 return Err(invalid(format!(
-                    "a connector has no style `{field}`; its style fields are strokeColor, strokeSize, dashStyle, opacity, connectorType, startArrowhead and endArrowhead"
+                    "a connector has no style `{field}`; its style fields are strokeColor, strokeSize, dashStyle, opacity, connectorKind, startArrowhead and endArrowhead"
                 )));
             }
             element.registers.insert(field.clone(), fields::check(Kind::Connector, field, value)?);

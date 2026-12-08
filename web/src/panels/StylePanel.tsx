@@ -6,7 +6,7 @@
  * only the fields the elements take; each one's value is the engine's (`element.getStyle`: what is
  * set, else the kind's default; none when the elements differ). A change to the selection is one
  * `element.style` (one undo step); opacity and text size are sent when the slider or field is let go.
- * When every selected element is a plain or flow-chart shape, a Shape row changes their `shapeType`
+ * When every selected element is a plain or flow-chart shape, a Shape row changes their `shapeKind`
  * to any of the library's shapes, in its groups (`shape.previews`, the answer the board asked for
  * once): one `element.set` per shape, so box, label, style and bound connectors stay, and the
  * connectors' ends move to the new outline in the same command (design note 1.4).
@@ -23,7 +23,7 @@ import { BanIcon as Ban, CornerDownRightIcon as CornerDownRight, DashDashedIcon 
 import { ColorGrid, ColorPicker, IconButton, NumberField, PanelSection, Popover, PopoverContent, PopoverTrigger, Segmented, Select, parseHex, rgbToHex, useKitEditor, type RGB, type Segment } from '@kition/sdk/editor'
 import { Slider, SwatchButton } from '@kition/tessera/ui'
 import type { Kind } from '../board/model'
-import { ARROWHEADS, CONNECTOR_TYPES, DASH_STYLES, FONT_FAMILIES, STROKE_SIZES, type Style, type StyleAnswer, type StyleField, type StyleValue, type Swatch, readStyleAnswer } from '../board/style'
+import { ARROWHEADS, CONNECTOR_KINDS, DASH_STYLES, FONT_FAMILIES, STROKE_SIZES, type Style, type StyleAnswer, type StyleField, type StyleValue, type Swatch, readStyleAnswer } from '../board/style'
 
 /** What the panel styles: the selected elements, or the next element a tool draws (`defaults`). */
 export type StyleTarget = { ids: readonly string[] } | { kind: Kind; shapeStyle?: string; defaults: Style }
@@ -35,8 +35,8 @@ export type StyleTarget = { ids: readonly string[] } | { kind: Kind; shapeStyle?
 export type StyleContext = 'shape' | 'note' | 'connector' | 'text' | 'stroke' | 'other'
 
 /**
- * The Shape row's state: the library's groups (each a group id and its shapeType values, in the
- * library's order) and the selected shapes' common shapeType (`null` when they differ).
+ * The Shape row's state: the library's groups (each a group id and its shapeKind values, in the
+ * library's order) and the selected shapes' common shapeKind (`null` when they differ).
  */
 export type ShapeChoice = { groups: readonly { id: string; shapes: readonly string[] }[]; value: string | null }
 
@@ -206,7 +206,7 @@ export function StylePanel({ target, context, heading, onApply, shape, onShape }
       </PanelSection>
     ) : null,
     line:
-      (has('strokeColor') && !textColour) || has('dashStyle') || has('strokeSize') || has('connectorType') || has('startArrowhead') ? (
+      (has('strokeColor') && !textColour) || has('dashStyle') || has('strokeSize') || has('connectorKind') || has('startArrowhead') ? (
         <PanelSection key="line" title={t('styleLine')} testId="board-style-line">
           {has('strokeColor') && !textColour ? swatches('strokeColor', t('styleStroke')) : null}
           {has('dashStyle') ? (
@@ -219,9 +219,9 @@ export function StylePanel({ target, context, heading, onApply, shape, onShape }
               <Segmented label={t('styleSize')} value={STROKE_SIZES.find((size) => size === value('strokeSize')) ?? null} segments={STROKE_SIZES.map((size) => ({ value: size, label: SIZE_LABELS[size] }))} size="2xs" fill onChange={(next) => set('strokeSize', next)} testId="board-style-strokeSize" />
             </Row>
           ) : null}
-          {has('connectorType') ? (
+          {has('connectorKind') ? (
             <Row label={t('styleRoute')}>
-              <Segmented label={t('styleRoute')} value={String(value('connectorType') ?? '')} segments={segments(CONNECTOR_TYPES, ROUTE_ICONS, 'route')} size="2xs" fill onChange={(next) => set('connectorType', next)} testId="board-style-connectorType" />
+              <Segmented label={t('styleRoute')} value={String(value('connectorKind') ?? '')} segments={segments(CONNECTOR_KINDS, ROUTE_ICONS, 'route')} size="2xs" fill onChange={(next) => set('connectorKind', next)} testId="board-style-connectorKind" />
             </Row>
           ) : null}
           {has('startArrowhead') ? (
@@ -249,7 +249,7 @@ export function StylePanel({ target, context, heading, onApply, shape, onShape }
         </PanelSection>
       ) : null,
     text:
-      has('fontSize') || has('fontFamily') || has('textAlign') ? (
+      has('fontSize') || has('fontFamily') || has('align') ? (
         <PanelSection key="text" title={t('styleText')} testId="board-style-text">
           {textColour ? swatches('strokeColor', t('styleTextColor')) : null}
           {has('fontSize') ? (
@@ -278,9 +278,9 @@ export function StylePanel({ target, context, heading, onApply, shape, onShape }
               </Select>
             </Row>
           ) : null}
-          {has('textAlign') ? (
+          {has('align') ? (
             <Row label={t('styleAlign')}>
-              <Segmented label={t('styleAlign')} value={String(value('textAlign') ?? '')} segments={segments(['left', 'center', 'right'] as const, ALIGN_ICONS, 'align')} size="2xs" fill onChange={(next) => set('textAlign', next)} testId="board-style-textAlign" />
+              <Segmented label={t('styleAlign')} value={String(value('align') ?? '')} segments={segments(['left', 'center', 'right'] as const, ALIGN_ICONS, 'align')} size="2xs" fill onChange={(next) => set('align', next)} testId="board-style-align" />
             </Row>
           ) : null}
         </PanelSection>
@@ -301,7 +301,7 @@ export function StylePanel({ target, context, heading, onApply, shape, onShape }
       {shape && onShape && !defaults ? (
         <div className="board-style-lead" data-testid="board-style-shape">
           <Row label={t('styleShape')}>
-            <Select size="xs" width="100%" value={shape.value ?? ''} aria-label={t('styleShapeType')} onChange={(event) => event.target.value && onShape(event.target.value)} data-testid="board-style-shapeType">
+            <Select size="xs" width="100%" value={shape.value ?? ''} aria-label={t('styleShapeKind')} onChange={(event) => event.target.value && onShape(event.target.value)} data-testid="board-style-shapeKind">
               {shape.value == null ? (
                 <option value="" disabled>
                   {t('styleMixed')}

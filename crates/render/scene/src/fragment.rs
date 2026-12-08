@@ -101,9 +101,9 @@ impl TextFrame {
     }
 }
 
-/// `textAlign` as the layout reads it: `left`, `right`, anything else `center`, `fallback` when unset.
+/// `align` as the layout reads it: `left`, `right`, anything else `center`, `fallback` when unset.
 fn align_of(element: &Element, fallback: &str) -> String {
-    match text_of(element, "textAlign").unwrap_or(fallback) {
+    match text_of(element, "align").unwrap_or(fallback) {
         "left" => "left".to_owned(),
         "right" => "right".to_owned(),
         _ => "center".to_owned(),
@@ -236,7 +236,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
     let mut text = None;
     match element.kind {
         Kind::Shape => {
-            let shape = text_of(element, "shapeType").unwrap_or("rectangle");
+            let shape = text_of(element, "shapeKind").unwrap_or("rectangle");
             let fill = if shapes::supports_fill(shape) {
                 match (look.fill.as_deref(), look.fill_style.as_str()) {
                     (Some(fill), "pattern") => Some(hatch(&mut out, element, fill, &look.stroke)),
@@ -276,7 +276,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
                 let style = font(element, LABEL_SIZE, label_weight(element));
                 let lines = layout_rich(&paragraphs, style, Some((lw - 2.0 * label_pad(lw)).max(style.size)));
                 let top = area.y0 + (lh - lines.iter().map(|line| line.height).sum::<f64>()) / 2.0;
-                let placed: Vec<(f64, f64)> = place_rich(&lines, lw, label_pad(lw), top, text_of(element, "textAlign").unwrap_or("center"))
+                let placed: Vec<(f64, f64)> = place_rich(&lines, lw, label_pad(lw), top, text_of(element, "align").unwrap_or("center"))
                     .into_iter()
                     .map(|(x, baseline)| (area.x0 + x, baseline))
                     .collect();
@@ -285,7 +285,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
             } else if shapes::supports_label(shape) && !element.text.is_empty() {
                 let (style, lines) = shape_label(element, lw);
                 let top = area.y0 + (lh - lines.len() as f64 * style.line_height()) / 2.0;
-                let mut placed = place(&lines, style, lw, label_pad(lw), top, text_of(element, "textAlign").unwrap_or("center"));
+                let mut placed = place(&lines, style, lw, label_pad(lw), top, text_of(element, "align").unwrap_or("center"));
                 for placed in &mut placed {
                     placed.x += area.x0;
                 }
@@ -313,12 +313,12 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
             out.push_str(&format!(r#"<rect width="{}" height="{}" fill="transparent"/>"#, num(w), num(h)));
             if let Some(paragraphs) = element.styled_text() {
                 let lines = layout_rich(&paragraphs, font(element, TEXT_SIZE, REGULAR), element.size.map(|size| size.w));
-                let placed = place_rich(&lines, w, 0.0, 0.0, text_of(element, "textAlign").unwrap_or("left"));
+                let placed = place_rich(&lines, w, 0.0, 0.0, text_of(element, "align").unwrap_or("left"));
                 local = local.union(rich_bounds(&lines, &placed));
                 rich_text_block(&mut out, &lines, &placed, &look.stroke, low);
             } else {
                 let (style, lines) = text_lines(element);
-                let placed = place(&lines, style, w, 0.0, 0.0, text_of(element, "textAlign").unwrap_or("left"));
+                let placed = place(&lines, style, w, 0.0, 0.0, text_of(element, "align").unwrap_or("left"));
                 text_block(&mut out, &placed, style, &look.stroke, low);
             }
         }
@@ -723,7 +723,7 @@ pub struct DrawnConnector {
 /// the command that follows draws.
 pub fn connector_drawn(element: &Element, route_points: &[Point], sides: [Option<Point>; 2], options: &Options<'_>) -> DrawnConnector {
     let look = style::look(element, options.colors);
-    let kind = text_of(element, "connectorType");
+    let kind = text_of(element, "connectorKind");
     let role = text_of(element, "connectorRole");
     let corners = route::corners(route_points, kind, role, sides);
     let path = route::connector_from(route_points, kind, role, text_of(element, "mindMapBranchAxis"), sides);

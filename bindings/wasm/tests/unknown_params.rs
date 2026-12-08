@@ -35,8 +35,8 @@ fn keys_commands_read_are_in_their_schemas() {
         .execute(
             "element.add",
             serde_json::json!({ "elements": [
-                { "kind": "shape", "shapeType": "rectangle", "position": [0, 0], "size": [100, 60] },
-                { "kind": "shape", "shapeType": "rectangle", "position": [300, 0], "size": [100, 60] },
+                { "kind": "shape", "shapeKind": "rectangle", "position": [0, 0], "size": [100, 60] },
+                { "kind": "shape", "shapeKind": "rectangle", "position": [300, 0], "size": [100, 60] },
             ] }),
         )
         .unwrap();

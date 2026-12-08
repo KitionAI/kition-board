@@ -47,7 +47,7 @@ export function shapePicture(previews: unknown, shape: string): { viewBox: strin
 
 export function downDraw(ctx: GestureContext, input: PointerInput, tool: Tool): Gesture {
   const start = input.p
-  const shape = tool === 'shape' ? ctx.shapeType() : null
+  const shape = tool === 'shape' ? ctx.shapeKind() : null
   const picture = shape ? shapePicture(ctx.sync.previews, shape) : null
   return {
     type: 'draw',
@@ -78,7 +78,7 @@ export function downDraw(ctx: GestureContext, input: PointerInput, tool: Tool): 
       const parent = ctx.frameUnder(center(box))
       if (parent) element.parent = parent
       if (tool === 'note') element.shapeStyle = 'sticky'
-      else element.shapeType = ctx.shapeType()
+      else element.shapeKind = ctx.shapeKind()
       void ctx.commit('element.add', { elements: [element] }).then(done)
     },
     cancel() {},

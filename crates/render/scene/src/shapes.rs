@@ -1,4 +1,4 @@
-//! The 44 shapes of `shapeType`, drawn in the element's local frame (origin at its top-left
+//! The 44 shapes of `shapeKind`, drawn in the element's local frame (origin at its top-left
 //! corner, `w` × `h`, unrotated). The polygons' outlines come from one table,
 //! `kition_board_kdm::outline`.
 //!

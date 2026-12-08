@@ -60,7 +60,7 @@ file. Without `pages` it writes the page an editor shows, which is not yours to 
   middle of the left edge, `[1, 0.5]` the middle of the right edge.
 - To see a route before you write it, [`connector.getRoute`](/kits/board/commands/connector.getRoute/)
   answers how connectors would be drawn and changes nothing: `{"connectors": [{"from": …, "to": …,
-  "connectorType": "elbow"}]}` for a new one, `{"id": …, "to": …}` for a stored one with that end moved, or
+  "connectorKind": "elbow"}]}` for a new one, `{"id": …, "to": …}` for a stored one with that end moved, or
   stored ones with `"move": {"ids": […], "delta": [dx, dy]}` for elements you are about to move.
   Each answer has `points` (the corners the route turns at), the resolved `start` and `end`, the
   arrowheads and the label's place: try anchors and route types there, then run `connector.add`
@@ -70,7 +70,7 @@ file. Without `pages` it writes the page an editor shows, which is not yours to 
 - A shape belongs to a frame through `parent` (the frame's id). Moving the frame moves it.
 - A `line` shape runs along its box's longer side, through its middle: give it a tall box for a
   vertical line; `rotation` turns it. A freehand `stroke` takes `dashStyle` as shapes do.
-- A shape's `shapeType` is one of 44, in four groups (`shape.previews` lists them with a picture
+- A shape's `shapeKind` is one of 44, in four groups (`shape.previews` lists them with a picture
   of each). Basic: `rectangle`, `ellipse`, `triangle`, `rightTriangle`, `diamond`, `pentagon`,
   `hexagon`, `octagon`, `trapezoid`, `parallelogram`, `pill`, `cross`, `star`, `cloud`, `heart`,
   `callout`. Arrows: `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `arrowLeftRight`,
@@ -563,7 +563,7 @@ write: text is outside its premise.
 
 ## Example 5: a whole flow chart without coordinates
 
-`diagram.add` takes nodes (`key`, `text`, `shapeType`: rectangle by default; `diamond`
+`diagram.add` takes nodes (`key`, `text`, `shapeKind`: rectangle by default; `diamond`
 for a decision, `pill` or `ellipse` for a start or an end) and edges between their keys (`text`: a
 label; the same key twice is a loop). It sizes each box to its text, lays the chart out in layers
 growing `direction` (`down` by default, `right`, `up`, `left`), breaks cycles for the layering
@@ -574,11 +574,11 @@ boxes, and places the chart right of the page's content (or centred at `at`). On
 board_run {"path": "release.kboard", "steps": [
   {"command": "diagram.add", "params": {"page": "01a1cef6-5add-739b-9664-509d775221f1",
     "nodes": [
-      {"key": "start", "text": "Start", "shapeType": "pill"},
+      {"key": "start", "text": "Start", "shapeKind": "pill"},
       {"key": "build", "text": "Build it"},
-      {"key": "test", "text": "Do the tests pass?", "shapeType": "diamond"},
+      {"key": "test", "text": "Do the tests pass?", "shapeKind": "diamond"},
       {"key": "fix", "text": "Fix the bugs"},
-      {"key": "ship", "text": "Release", "shapeType": "pill"}],
+      {"key": "ship", "text": "Release", "shapeKind": "pill"}],
     "edges": [
       {"from": "start", "to": "build"}, {"from": "build", "to": "test"},
       {"from": "test", "to": "ship", "text": "yes"}, {"from": "test", "to": "fix", "text": "no"},

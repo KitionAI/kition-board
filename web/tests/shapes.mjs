@@ -3,7 +3,7 @@
 // own at a known view, and prints PASS or FAIL per step: the picker beside the rail's Shape button
 // with the library's four groups and 44 shapes, each pictured by the engine (`shape.previews`); the
 // search; five picked shapes (each marked in the picker once picked) drawn on the canvas, each stored
-// with its shapeType and drawn by the engine; the rail's Shape button lit for them; and the five shapes after a save through the host and a reopen
+// with its shapeKind and drawn by the engine; the rail's Shape button lit for them; and the five shapes after a save through the host and a reopen
 // (case board.shapes/library-panel); then a connector end dropped on a diamond, derived by the page as
 // the engine derives it and on the diamond's outline, not its box (case board.connectors/outline-ends-page).
 // The harness is web/tests/flow.mjs's.
@@ -186,7 +186,7 @@ try {
     made[shape] = id
     const stored = id ? (await storedOf([id])).find((element) => element.kind === 'shape') : null
     const drawn = id ? await until(async () => board((id) => document.querySelector(`[data-id="${id}"]`)?.querySelector('path, polygon, rect, ellipse, line') != null, id), 50) : false
-    step(`draws the chosen library shape: ${shape}`, picked && stored?.shapeType === shape && drawn, `${id} ${JSON.stringify(stored ?? null).slice(0, 200)} drawn ${drawn} picked ${picked} ${warnings.slice(-3).join(' | ')}`)
+    step(`draws the chosen library shape: ${shape}`, picked && stored?.shapeKind === shape && drawn, `${id} ${JSON.stringify(stored ?? null).slice(0, 200)} drawn ${drawn} picked ${picked} ${warnings.slice(-3).join(' | ')}`)
   }
 
   // 5. Saved through the host and opened again, the five keep their shapes.
@@ -203,11 +203,11 @@ try {
     reopened = await storedOf(ids)
     return reopened.length === PICKED.length
   })
-  const kept = PICKED.every((shape) => reopened.some((element) => element.ref === made[shape] && element.shapeType === shape))
+  const kept = PICKED.every((shape) => reopened.some((element) => element.ref === made[shape] && element.shapeKind === shape))
   step(
     'a library shape survives save and reopen',
     saved && ids.length === PICKED.length && kept,
-    `saved ${saved}; ${JSON.stringify(reopened.map((element) => [element.ref, element.shapeType]))}`,
+    `saved ${saved}; ${JSON.stringify(reopened.map((element) => [element.ref, element.shapeKind]))}`,
   )
 
   // 6 and 7. A connector end dropped on a diamond meets the diamond's outline, not its box, and the

@@ -6,7 +6,7 @@ use kition_kit::KitCommand;
 use serde_json::{Value, json};
 
 use crate::fields::{
-    ARROWHEADS, COLOR_TOKENS, CONNECTOR_TYPES, DASH_STYLES, FILL_STYLES, FONT_FAMILIES, MIND_MAP_DIRECTIONS, SHAPE_STYLES, SHAPE_TYPES, STROKE_SIZES,
+    ARROWHEADS, COLOR_TOKENS, CONNECTOR_KINDS, DASH_STYLES, FILL_STYLES, FONT_FAMILIES, MIND_MAP_DIRECTIONS, SHAPE_KINDS, SHAPE_STYLES, STROKE_SIZES,
     TEXT_ALIGNS,
 };
 
@@ -212,8 +212,8 @@ fn style_properties() -> Value {
         "roundness": measure(0.0, crate::params::MAX_DIMENSION, "px", "Corner radius in board units"),
         "fontSize": measure(1.0, 1000.0, "px", "Text size in board units"),
         "fontFamily": choice(FONT_FAMILIES, "Typeface"),
-        "textAlign": choice(TEXT_ALIGNS, "Text alignment"),
-        "connectorType": choice(CONNECTOR_TYPES, "Connector route"),
+        "align": choice(TEXT_ALIGNS, "Text alignment"),
+        "connectorKind": choice(CONNECTOR_KINDS, "Connector route"),
         "startArrowhead": choice(ARROWHEADS, "Arrowhead at the start"),
         "endArrowhead": choice(ARROWHEADS, "Arrowhead at the end"),
     })
@@ -223,7 +223,7 @@ fn style_properties() -> Value {
 fn connector_style() -> Value {
     let all = style_properties();
     let properties: serde_json::Map<String, Value> =
-        ["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorType", "startArrowhead", "endArrowhead"]
+        ["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorKind", "startArrowhead", "endArrowhead"]
             .into_iter()
             .filter_map(|field| Some((field.to_owned(), all.get(field)?.clone())))
             .collect();
@@ -260,7 +260,7 @@ fn element_spec() -> Value {
         "rotation": measure(-3600.0, 3600.0, "deg", "Clockwise about the centre"),
         "parent": text("A frame or group to put it in"),
         "key": text("An authoring id, unique on the page"),
-        "shapeType": choice(SHAPE_TYPES, "The shape (rectangle by default); a line runs along its box's longer side (rotation turns it)"),
+        "shapeKind": choice(SHAPE_KINDS, "The shape (rectangle by default); a line runs along its box's longer side (rotation turns it)"),
         "shapeStyle": choice(SHAPE_STYLES, "The shape's role"),
         "textFormat": choice(&["plain", "markdown"], "How the text is written"),
     });
@@ -329,7 +329,7 @@ pub fn schema(id: &str) -> Option<Value> {
         }),
         "element.set" => json!({
             "id": required(text("The element")),
-            "set": required(json!({ "type": "object", "additionalProperties": true, "properties": update_properties(), "description": "Fields to set: position [x, y], size [width, height], rotation, parent, key, points, shapeType, shapeStyle, style fields, labelPosition, mind-map fields; null clears an optional field" })),
+            "set": required(json!({ "type": "object", "additionalProperties": true, "properties": update_properties(), "description": "Fields to set: position [x, y], size [width, height], rotation, parent, key, points, shapeKind, shapeStyle, style fields, labelPosition, mind-map fields; null clears an optional field" })),
         }),
         "element.delete" => json!({ "ids": required(ids("The elements; what is inside frames and groups goes with them")) }),
         "element.move" => json!({
@@ -412,7 +412,7 @@ pub fn schema(id: &str) -> Option<Value> {
             "from": required(end("The start")),
             "to": required(end("The end")),
             "text": text("The label"),
-            "connectorType": choice(CONNECTOR_TYPES, "The route"),
+            "connectorKind": choice(CONNECTOR_KINDS, "The route"),
             "startArrowhead": choice(ARROWHEADS, "Arrowhead at the start (none by default)"),
             "endArrowhead": choice(ARROWHEADS, "Arrowhead at the end (arrow by default)"),
             "waypoints": points("Bends in path order"),
@@ -437,7 +437,7 @@ pub fn schema(id: &str) -> Option<Value> {
                 "id": text("A connector to start from: its stored ends, fields and label, each replaced by what the entry gives (from or to alone moves that end, as connector.bind)"),
                 "from": end("The start (required without id)"),
                 "to": end("The end (required without id)"),
-                "connectorType": choice(CONNECTOR_TYPES, "The route"),
+                "connectorKind": choice(CONNECTOR_KINDS, "The route"),
                 "startArrowhead": choice(ARROWHEADS, "Arrowhead at the start"),
                 "endArrowhead": choice(ARROWHEADS, "Arrowhead at the end"),
                 "labelPosition": measure(0.0, 1.0, "ratio", "Where the label sits along the route, 0 to 1"),
@@ -503,7 +503,7 @@ pub fn schema(id: &str) -> Option<Value> {
             "nodes": required(json!({ "type": "array", "description": "The boxes, at most 500, laid out for you (no coordinates)", "items": { "type": "object", "additionalProperties": false, "properties": {
                 "key": required(text("A name for the node, unique in this list; edges and the answer use it")),
                 "text": text("Its label (the key by default)"),
-                "shapeType": choice(SHAPE_TYPES, "Its shape (rectangle by default; diamond for a decision, pill or ellipse for a start or an end)"),
+                "shapeKind": choice(SHAPE_KINDS, "Its shape (rectangle by default; diamond for a decision, pill or ellipse for a start or an end)"),
             } } })),
             "edges": json!({ "type": "array", "description": "The connectors, at most 1000, each from one node's key to another's (the same key: a loop)", "items": { "type": "object", "additionalProperties": false, "properties": {
                 "from": required(text("The key of the node it starts at")),
@@ -683,7 +683,7 @@ pub fn description(id: &str) -> &'static str {
             "Reads the style fields the elements use, or a new element's defaults for a kind, without changing anything; null marks a field the elements differ on. Also answers the colour palette."
         }
         "shape.previews" => {
-            "Answers the shape library without changing anything: the shapeType values in their four groups (basic, flowchart, arrows, marks), each with a small SVG picture the engine draws of it."
+            "Answers the shape library without changing anything: the shapeKind values in their four groups (basic, flowchart, arrows, marks), each with a small SVG picture the engine draws of it."
         }
         "element.setText" => "Replaces the whole text of a shape, text element, connector label, card caption or frame title.",
         "text.mark" => "Applies or removes bold, italic or a link on a character range of one element's text.",
@@ -796,7 +796,7 @@ pub fn output(id: &str) -> Option<Value> {
             "groups": { "type": "array", "required": true, "description": "The shape library's groups, in the order the editor shows them", "items": { "type": "object", "additionalProperties": false, "properties": {
                 "id": { "type": "string", "required": true, "description": "basic, flowchart, arrows or marks" },
                 "shapes": { "type": "array", "required": true, "items": { "type": "object", "additionalProperties": false, "properties": {
-                    "shape": { "type": "string", "required": true, "description": "A shapeType value" },
+                    "shape": { "type": "string", "required": true, "description": "A shapeKind value" },
                     "svg": { "type": "string", "required": true, "description": "The shape's outline as an SVG document, stroked in currentColor and not filled" },
                     "outline": { "type": "json", "description": "What a bound connector end meets, absent for the box: \"ellipse\", the polygon's corners as [fx, fy] fractions of the box, or { \"slant\": [fx, fy] } for a parallelogram whose inset is min(w * fx, h * fy)" } } } },
             } } },

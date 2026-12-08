@@ -121,7 +121,7 @@ fn element_create_makes_shapes_text_frames_and_strokes() {
     let frame = element(&doc, &made[0]);
     assert_eq!((frame.kind, frame.size.unwrap().w, frame.text.as_str()), (Kind::Frame, 640.0, "Q4"));
     let ship = element(&doc, &made[1]);
-    assert_eq!(ship.register("shapeType"), Some(&json!("rectangle")));
+    assert_eq!(ship.register("shapeKind"), Some(&json!("rectangle")));
     assert_eq!(ship.register("fillColor"), Some(&json!({ "rgb": "#5645D4" })));
     assert_eq!(ship.key.as_deref(), Some("ship"));
     assert_eq!(element(&doc, &made[3]).points.len(), 3);
@@ -185,8 +185,8 @@ fn moving_and_updating_a_target_recomputes_bound_ends_in_the_command() {
 fn element_update_sets_fields_of_the_kind_and_points_elsewhere_for_the_rest() {
     let mut doc = board();
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 50.0);
-    run(&mut doc, "element.set", json!({ "id": a, "set": { "shapeType": "diamond", "opacity": 0.5, "roundness": null } }));
-    assert_eq!(element(&doc, &a).register("shapeType"), Some(&json!("diamond")));
+    run(&mut doc, "element.set", json!({ "id": a, "set": { "shapeKind": "diamond", "opacity": 0.5, "roundness": null } }));
+    assert_eq!(element(&doc, &a).register("shapeKind"), Some(&json!("diamond")));
     fails(
         &mut doc,
         "element.set",
@@ -358,7 +358,7 @@ fn style_applies_the_fields_each_kind_uses() {
         json!({ "ids": [stroke], "style": { "fillColor": { "preset": "red" } } }),
         "invalid-params: none of the elements uses `fillColor`",
     );
-    fails(&mut doc, "element.style", json!({ "ids": [a], "style": { "shapeType": "star" } }), "invalid-params");
+    fails(&mut doc, "element.style", json!({ "ids": [a], "style": { "shapeKind": "star" } }), "invalid-params");
 }
 
 #[test]
@@ -522,7 +522,7 @@ fn connectors_bind_label_and_bend() {
     let made = run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "element": a, "anchor": [0.5, 1] }, "to": { "point": [500, 500] }, "text": "yes", "connectorType": "elbow" }),
+        json!({ "from": { "element": a, "anchor": [0.5, 1] }, "to": { "point": [500, 500] }, "text": "yes", "connectorKind": "elbow" }),
     );
     let connector = ids(&made).remove(0);
     let element_c = element(&doc, &connector);

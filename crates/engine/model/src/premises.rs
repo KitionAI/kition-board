@@ -73,12 +73,12 @@ impl Needs {
             }
         }
     }
-    /// A shape's `shapeType`, where a bound end on it is read: the end is where the ray through
+    /// A shape's `shapeKind`, where a bound end on it is read: the end is where the ray through
     /// the anchor leaves the shape's outline (`outline_point`, design note 1.4), as its box gives
     /// where the anchor is. Other kinds end on their box.
     fn outline(&mut self, model: &BoardModel, id: &ObjectId) {
         if model.element(id).is_some_and(|element| element.kind == Kind::Shape) {
-            self.add(id, ["shapeType"]);
+            self.add(id, ["shapeKind"]);
         }
     }
     /// A command that changes the geometry of `ids` and what they hold: each element's kind and
@@ -327,7 +327,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                         let end = if other == "start" { &connector.start } else { &connector.end };
                         needs.add(id, [other]);
                         // The other end's point is on its target's outline, so a shape's
-                        // `shapeType` is read too; it is not held yet (features.yaml,
+                        // `shapeKind` is read too; it is not held yet (features.yaml,
                         // board.agent.guard: the connector.bind rows of
                         // bindings/wasm/tests/declarations_independent.rs pin these premises).
                         if let Some(binding) = end.as_ref().and_then(|end| end.binding.as_ref()) {
@@ -533,7 +533,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                     for edge in topology.edges.iter().filter(|edge| members.contains(&edge.parent) && members.contains(&edge.child)) {
                         needs.add(
                             &edge.connector,
-                            ["kind", "locked", "start", "end", "connectorRole", "connectorType", "mindMapBranchAxis", "endArrowhead"],
+                            ["kind", "locked", "start", "end", "connectorRole", "connectorKind", "mindMapBranchAxis", "endArrowhead"],
                         );
                     }
                 }

@@ -2,7 +2,7 @@ format: 1
 id: board.shapes/library
 feature: board.shapes
 intent: >-
-  Every one of the 44 shapes of shapeType is in exactly one group of the library, is drawn by the
+  Every one of the 44 shapes of shapeKind is in exactly one group of the library, is drawn by the
   engine as itself (no two shapes draw the same fragment) inside its box, keeps finite numbers on
   an empty or one-unit box, and survives a save and a reopen; an unknown shape is refused.
 layer: unit

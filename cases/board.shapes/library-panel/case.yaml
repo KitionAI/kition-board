@@ -5,8 +5,8 @@ intent: >-
   The shape picker beside the rail's Shape button, through the development host: it shows the engine's four
   groups and 44 shapes, each pictured by the engine (shape.previews); its search keeps only the
   shapes whose name holds the words; a library shape picked in it (document, database, callout,
-  pentagon, left brace) is drawn by one drag with its shapeType and drawn by the engine, the rail's
-  Shape button lights for each and the picker marks the picked shape, and the drawn shapes keep their shapeType through
+  pentagon, left brace) is drawn by one drag with its shapeKind and drawn by the engine, the rail's
+  Shape button lights for each and the picker marks the picked shape, and the drawn shapes keep their shapeKind through
   a save through the host and a reopen.
 layer: gate
 dimension: function

@@ -1,5 +1,5 @@
 /**
- * The shape picker: every shape of `shapeType` in the library's four groups (basic, flowchart,
+ * The shape picker: every shape of `shapeKind` in the library's four groups (basic, flowchart,
  * arrows, marks), with a search by name, in a popover beside the tool rail. The rail's Shape button
  * (and Insert › Shape) opens it; it closes on a pick, Escape or a press outside it. The groups and
  * each shape's picture are the engine's (`shape.previews`: the renderer's own outline of each shape,

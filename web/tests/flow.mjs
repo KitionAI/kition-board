@@ -358,7 +358,7 @@ try {
   await drag(await screen(80, 80), await screen(200, 180))
   const star = await newest(count + 1)
   if (!star) console.log('DEBUG', toolBefore, await elementCount(), count, JSON.stringify(await board(() => window.kitBoard.viewport())), warnings.slice(-4).join(' | '))
-  step('draws the chosen shape', (await storedOf([star])).find((e) => e.kind === 'shape')?.shapeType === 'star', JSON.stringify((await storedOf([star]))[0] ?? null))
+  step('draws the chosen shape', (await storedOf([star])).find((e) => e.kind === 'shape')?.shapeKind === 'star', JSON.stringify((await storedOf([star]))[0] ?? null))
 
   // A shape is selected, and a letter would type into it: clear the selection first.
   await page.keyboard.press('Escape')
@@ -414,10 +414,10 @@ try {
   await kit.locator('[data-testid="board-style-opacity"] input').press('Enter')
   await kit.locator('[data-testid="board-style-fontSize"] input').fill('24')
   await kit.locator('[data-testid="board-style-fontSize"] input').press('Enter')
-  await kit.getByTestId('board-style-textAlign-left').click()
-  await until(async () => (await storedOf([star]))[0]?.textAlign === 'left')
+  await kit.getByTestId('board-style-align-left').click()
+  await until(async () => (await storedOf([star]))[0]?.align === 'left')
   const styled = (await storedOf([star]))[0]
-  step('weight, dashes, fill, opacity, text size and alignment', styled.strokeSize === 'large' && styled.dashStyle === 'dotted' && styled.fillStyle === 'pattern' && Math.abs(styled.opacity - 0.5) < 1e-9 && styled.fontSize === 24 && styled.textAlign === 'left', JSON.stringify(styled))
+  step('weight, dashes, fill, opacity, text size and alignment', styled.strokeSize === 'large' && styled.dashStyle === 'dotted' && styled.fillStyle === 'pattern' && Math.abs(styled.opacity - 0.5) < 1e-9 && styled.fontSize === 24 && styled.align === 'left', JSON.stringify(styled))
 
   // A connector's route and arrowheads.
   // A shape is selected, and a letter would type into it: clear the selection first.
@@ -431,10 +431,10 @@ try {
   step('a selected connector shows its route and arrowheads', (await kit.getByTestId('board-style-fillColor-white').count()) === 0 && (await kit.getByTestId('board-style-endArrowhead').inputValue()) === 'arrow')
   await kit.getByTestId('board-style-endArrowhead').selectOption('dot')
   await kit.getByTestId('board-style-startArrowhead').selectOption('arrow')
-  await kit.getByTestId('board-style-connectorType-curved').click()
-  await until(async () => (await storedOf([arrow]))[0]?.connectorType === 'curved')
+  await kit.getByTestId('board-style-connectorKind-curved').click()
+  await until(async () => (await storedOf([arrow]))[0]?.connectorKind === 'curved')
   const routed = (await storedOf([arrow]))[0]
-  step('arrowheads and route are set on the connector', routed.endArrowhead === 'dot' && routed.startArrowhead === 'arrow' && routed.connectorType === 'curved', JSON.stringify(routed).slice(0, 300))
+  step('arrowheads and route are set on the connector', routed.endArrowhead === 'dot' && routed.startArrowhead === 'arrow' && routed.connectorKind === 'curved', JSON.stringify(routed).slice(0, 300))
 
   // A drawing tool's defaults: the pen draws in the colour chosen while it is active.
   await kit.getByTestId('board-canvas').focus()

@@ -1,4 +1,4 @@
-//! Draws every shape of `shapeType` on one board, labelled with its name and named again under it,
+//! Draws every shape of `shapeKind` on one board, labelled with its name and named again under it,
 //! and writes the board as a PNG, for a person to look at: a closed outline, nothing clipped at the
 //! box, the label inside the shape. The tests check only that shapes are distinct and in their box.
 //!
@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use kition_board_kit::BoardDocument;
-use kition_board_model::fields::SHAPE_TYPES;
+use kition_board_model::fields::SHAPE_KINDS;
 use kition_kit::KitDocument;
 use serde_json::json;
 
@@ -41,17 +41,19 @@ fn main() {
 
     let mut doc = BoardDocument::create("Shapes.kboard", BOARD.0, BOARD.1).unwrap();
     let mut elements = Vec::new();
-    for (index, name) in SHAPE_TYPES.iter().enumerate() {
+    for (index, name) in SHAPE_KINDS.iter().enumerate() {
         let (column, row) = (index % COLUMNS, index / COLUMNS);
         let (x, y) = (40.0 + column as f64 * CELL.0, 40.0 + row as f64 * CELL.1);
         let (sx, sy) = (x + (CELL.0 - SHAPE.0) / 2.0, y + 20.0);
-        elements.push(json!({ "kind": "shape", "shapeType": name, "position": [sx, sy], "size": [SHAPE.0, SHAPE.1], "text": name }));
-        elements.push(json!({ "kind": "text", "position": [x, sy + SHAPE.1 + 16.0], "size": [CELL.0, 24.0], "text": name, "textAlign": "center", "fontSize": 13 }));
+        elements.push(json!({ "kind": "shape", "shapeKind": name, "position": [sx, sy], "size": [SHAPE.0, SHAPE.1], "text": name }));
+        elements.push(
+            json!({ "kind": "text", "position": [x, sy + SHAPE.1 + 16.0], "size": [CELL.0, 24.0], "text": name, "align": "center", "fontSize": 13 }),
+        );
     }
     doc.execute("element.add", json!({ "elements": elements })).unwrap();
 
     let rgba = doc.render(0.0, 0.0, 1.0, BOARD.0, BOARD.1).unwrap();
     let picture = image::RgbaImage::from_raw(BOARD.0, BOARD.1, rgba).unwrap();
     picture.save_with_format(&target, image::ImageFormat::Png).unwrap();
-    println!("{target}: {} shapes, {} x {}", SHAPE_TYPES.len(), BOARD.0, BOARD.1);
+    println!("{target}: {} shapes, {} x {}", SHAPE_KINDS.len(), BOARD.0, BOARD.1);
 }

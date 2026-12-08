@@ -1,9 +1,9 @@
-//! `board.shapes`: every shape of `shapeType` is drawn as itself, inside its box, and survives a
+//! `board.shapes`: every shape of `shapeKind` is drawn as itself, inside its box, and survives a
 //! save and a reopen (case `board.shapes/library`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kit::BoardDocument;
-use kition_board_model::fields::{SHAPE_GROUPS, SHAPE_TYPES};
+use kition_board_model::fields::{SHAPE_GROUPS, SHAPE_KINDS};
 use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
@@ -23,7 +23,7 @@ fn shape(doc: &mut BoardDocument, shape: &str) -> String {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeType": shape, "position": [100, 100], "size": [200, 120], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": shape, "position": [100, 100], "size": [200, 120], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
         )
         .unwrap();
     made["created"][0].as_str().unwrap().to_owned()
@@ -31,10 +31,10 @@ fn shape(doc: &mut BoardDocument, shape: &str) -> String {
 
 #[test]
 fn there_are_44_shapes_and_every_one_is_in_exactly_one_group() {
-    assert_eq!(SHAPE_TYPES.len(), 44);
+    assert_eq!(SHAPE_KINDS.len(), 44);
     let grouped: Vec<&str> = SHAPE_GROUPS.iter().flat_map(|(_, shapes)| shapes.iter().copied()).collect();
     assert_eq!(grouped.len(), 44, "no shape is in two groups");
-    for shape in SHAPE_TYPES {
+    for shape in SHAPE_KINDS {
         assert!(grouped.contains(shape), "{shape} is in no group");
     }
 }
@@ -45,7 +45,7 @@ fn every_shape_is_drawn_as_itself() {
     let rectangle = shape(&mut doc, "rectangle");
     let plain = fragment(&doc, &rectangle);
     let mut seen = vec![("rectangle".to_owned(), plain)];
-    for name in SHAPE_TYPES.iter().filter(|name| **name != "rectangle") {
+    for name in SHAPE_KINDS.iter().filter(|name| **name != "rectangle") {
         let id = shape(&mut doc, name);
         let svg = fragment(&doc, &id);
         assert!(!svg.contains("NaN") && !svg.contains("inf"), "{name}: {svg}");
@@ -63,7 +63,7 @@ fn open_shapes_are_not_filled() {
         let made = doc
             .execute(
                 "element.add",
-                json!({ "elements": [{ "kind": "shape", "shapeType": name, "position": [100, 100], "size": [200, 120], "fillColor": { "rgb": "#000000" }, "fillStyle": "solid" }] }),
+                json!({ "elements": [{ "kind": "shape", "shapeKind": name, "position": [100, 100], "size": [200, 120], "fillColor": { "rgb": "#000000" }, "fillStyle": "solid" }] }),
             )
             .unwrap();
         let svg = fragment(&doc, made["created"][0].as_str().unwrap());
@@ -73,7 +73,7 @@ fn open_shapes_are_not_filled() {
 
 #[test]
 fn no_shape_draws_outside_its_box() {
-    for name in SHAPE_TYPES {
+    for name in SHAPE_KINDS {
         let mut doc = BoardDocument::create("Shapes.kboard", 800, 600).unwrap();
         shape(&mut doc, name);
         // The box is (100, 100)-(300, 220); the line is 2.5 wide at most, so 6 units out is paper.
@@ -87,13 +87,13 @@ fn no_shape_draws_outside_its_box() {
 
 #[test]
 fn degenerate_boxes_do_not_break_a_shape() {
-    for name in SHAPE_TYPES {
+    for name in SHAPE_KINDS {
         for size in [[0, 0], [1, 300], [300, 1]] {
             let mut doc = BoardDocument::create("Shapes.kboard", 800, 600).unwrap();
             let made = doc
                 .execute(
                     "element.add",
-                    json!({ "elements": [{ "kind": "shape", "shapeType": name, "position": [10, 10], "size": size, "text": "Label" }] }),
+                    json!({ "elements": [{ "kind": "shape", "shapeKind": name, "position": [10, 10], "size": size, "text": "Label" }] }),
                 )
                 .unwrap();
             let svg = fragment(&doc, made["created"][0].as_str().unwrap());
@@ -105,7 +105,7 @@ fn degenerate_boxes_do_not_break_a_shape() {
 #[test]
 fn an_unknown_shape_is_refused_and_a_known_one_survives_reopening() {
     let mut doc = BoardDocument::create("Shapes.kboard", 800, 600).unwrap();
-    let refused = doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "shapeType": "blob" }] }));
+    let refused = doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "shapeKind": "blob" }] }));
     assert!(format!("{refused:?}").contains("invalid-params"), "{refused:?}");
     let id = shape(&mut doc, "cylinder");
     let bytes = doc.save(None).unwrap();
@@ -124,7 +124,7 @@ fn a_callouts_label_stays_above_its_tail() {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeType": "callout", "position": [0, 0], "size": [200, 200], "text": "Hello" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": "callout", "position": [0, 0], "size": [200, 200], "text": "Hello" }] }),
         )
         .unwrap();
     let svg = fragment(&doc, made["created"][0].as_str().unwrap());
@@ -140,7 +140,7 @@ fn an_actors_label_is_under_its_figure() {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeType": "actor", "position": [0, 0], "size": [120, 200], "text": "Buyer" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": "actor", "position": [0, 0], "size": [120, 200], "text": "Buyer" }] }),
         )
         .unwrap();
     let svg = fragment(&doc, made["created"][0].as_str().unwrap());
@@ -222,7 +222,7 @@ fn previews_carry_the_outline_a_bound_end_meets() {
 }
 
 /// The style panel's Shape section (case `board.editing/change-shape`): the person's
-/// `element.set { shapeType }` on a shape an agent drew and joined keeps the connector bound to
+/// `element.set { shapeKind }` on a shape an agent drew and joined keeps the connector bound to
 /// it, and the person's one undo brings back the shape and the connector as they were.
 #[test]
 fn a_persons_shape_change_keeps_the_connector_and_one_undo_restores_both() {
@@ -248,12 +248,12 @@ fn a_persons_shape_change_keeps_the_connector_and_one_undo_restores_both() {
         payload["elements"].as_array().unwrap().iter().find(|element| element["ref"] == id).cloned().unwrap()
     };
     let before = stored(&mut doc, &connector);
-    doc.execute("element.set", json!({ "id": a, "set": { "shapeType": "document" } })).unwrap();
+    doc.execute("element.set", json!({ "id": a, "set": { "shapeKind": "document" } })).unwrap();
     let changed = stored(&mut doc, &connector);
-    assert_eq!(stored(&mut doc, &a)["shapeType"], json!("document"));
+    assert_eq!(stored(&mut doc, &a)["shapeKind"], json!("document"));
     assert_eq!((changed["start"]["binding"]["target"].clone(), changed["end"]["binding"]["target"].clone()), (json!(a), json!(b)), "{changed}");
     assert!(doc.execute("edit.undo", json!({})).unwrap()["done"].as_bool().unwrap());
-    assert_eq!(stored(&mut doc, &a)["shapeType"], json!("rectangle"));
+    assert_eq!(stored(&mut doc, &a)["shapeKind"], json!("rectangle"));
     let undone = stored(&mut doc, &connector);
     assert_eq!(undone["start"], before["start"], "the connector's start as before the change: {before} / {undone}");
     assert_eq!(undone["end"], before["end"], "{before} / {undone}");

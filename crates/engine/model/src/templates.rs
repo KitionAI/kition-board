@@ -80,7 +80,7 @@ impl Builder {
         item.insert("size".into(), json!({ "width": w, "height": h }));
         item.insert("text".into(), json!(text));
         for (field, value) in [
-            ("shapeType", json!("rectangle")),
+            ("shapeKind", json!("rectangle")),
             ("dashStyle", json!("solid")),
             ("fillColor", json!("white")),
             ("fillStyle", json!("solid")),
@@ -129,7 +129,7 @@ impl Builder {
         item.insert("start".into(), json!({ "point": point(a_box, sa), "binding": { "target": a, "anchor": sa } }));
         item.insert("end".into(), json!({ "point": point(b_box, ea), "binding": { "target": b, "anchor": ea } }));
         for (field, value) in
-            [("connectorType", json!("straight")), ("endArrowhead", json!("arrow")), ("strokeColor", json!("gray")), ("strokeSize", json!("small"))]
+            [("connectorKind", json!("straight")), ("endArrowhead", json!("arrow")), ("strokeColor", json!("gray")), ("strokeSize", json!("small"))]
         {
             item.insert(field.into(), value);
         }
@@ -168,7 +168,7 @@ fn mind_map() -> Vec<Value> {
     b.node("research", 355.0, 70.0, 142.0, 56.0, "Research", json!({ "shapeStyle": "mindNode", "strokeColor": "purple" }), None);
     b.node("ideas", 355.0, 230.0, 142.0, 56.0, "Ideas", json!({ "shapeStyle": "mindNode", "strokeColor": "blue" }), None);
     b.node("questions", 650.0, 72.0, 150.0, 52.0, "Open questions", json!({ "shapeStyle": "mindNode", "strokeColor": "purple" }), None);
-    let branch = |color: &str| json!({ "connectorRole": "mindMapBranch", "connectorType": "curved", "endArrowhead": "none", "mindMapBranchAxis": "horizontal", "strokeColor": color });
+    let branch = |color: &str| json!({ "connectorRole": "mindMapBranch", "connectorKind": "curved", "endArrowhead": "none", "mindMapBranchAxis": "horizontal", "strokeColor": color });
     b.connect("topic", "research", "east", "west", branch("purple"));
     b.connect("topic", "ideas", "east", "west", branch("blue"));
     b.connect("research", "questions", "east", "west", branch("purple"));
@@ -178,7 +178,7 @@ fn mind_map() -> Vec<Value> {
 fn flowchart() -> Vec<Value> {
     let mut b = Builder::new(920.0, 520.0, true);
     b.title("Process flow");
-    b.node("start", 40.0, 220.0, 130.0, 64.0, "Start", json!({ "fillColor": "green", "shapeType": "pill", "strokeColor": "green" }), None);
+    b.node("start", 40.0, 220.0, 130.0, 64.0, "Start", json!({ "fillColor": "green", "shapeKind": "pill", "strokeColor": "green" }), None);
     b.node(
         "process",
         220.0,
@@ -196,14 +196,14 @@ fn flowchart() -> Vec<Value> {
         140.0,
         120.0,
         "Ready to proceed?",
-        json!({ "fillColor": "yellow", "shapeStyle": "flowNode", "shapeType": "diamond", "strokeColor": "orange" }),
+        json!({ "fillColor": "yellow", "shapeStyle": "flowNode", "shapeKind": "diamond", "strokeColor": "orange" }),
         None,
     );
     b.node("revise", 460.0, 370.0, 150.0, 72.0, "Revise plan", json!({ "fillColor": "red", "shapeStyle": "flowNode", "strokeColor": "red" }), None);
-    b.node("finish", 700.0, 220.0, 150.0, 64.0, "Deliver", json!({ "fillColor": "purple", "shapeType": "pill", "strokeColor": "purple" }), None);
+    b.node("finish", 700.0, 220.0, 150.0, 64.0, "Deliver", json!({ "fillColor": "purple", "shapeKind": "pill", "strokeColor": "purple" }), None);
     b.text(628.0, 211.0, "Yes", 15.0, "green", None);
     b.text(548.0, 348.0, "No", 15.0, "red", None);
-    let elbow = || json!({ "connectorType": "elbow" });
+    let elbow = || json!({ "connectorKind": "elbow" });
     b.connect("start", "process", "east", "west", elbow());
     b.connect("process", "decision", "east", "west", elbow());
     b.connect("decision", "finish", "east", "west", elbow());

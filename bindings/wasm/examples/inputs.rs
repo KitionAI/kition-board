@@ -71,7 +71,7 @@ pub fn sample() -> Result<Vec<u8>, String> {
             "element.add",
             json!({ "elements": [
                 { "kind": "shape", "position": [140, 180], "size": [200, 110], "text": "Idea", "fillColor": { "preset": "yellow" }, "shapeStyle": "sticky" },
-                { "kind": "shape", "position": [520, 180], "size": [200, 110], "text": "Ship", "shapeType": "pill", "fillColor": { "preset": "purple" } },
+                { "kind": "shape", "position": [520, 180], "size": [200, 110], "text": "Ship", "shapeKind": "pill", "fillColor": { "preset": "purple" } },
             ] }),
         )?;
         let shapes = all_created(&shapes);

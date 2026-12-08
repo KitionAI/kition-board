@@ -77,8 +77,8 @@ fn describe(model: &BoardModel, page: &PageView, spec: &Value, keys: &mut BTreeS
             fields.insert("size".into(), size.to_json());
         }
     }
-    if kind == Kind::Shape && !fields.contains_key("shapeType") {
-        fields.insert("shapeType".into(), json!("rectangle"));
+    if kind == Kind::Shape && !fields.contains_key("shapeKind") {
+        fields.insert("shapeKind".into(), json!("rectangle"));
     }
     if kind == Kind::Stroke && fields.get("points").and_then(Value::as_array).is_none_or(|points| points.len() < 2) {
         return Err(invalid("a stroke needs at least two `points`"));
@@ -143,8 +143,8 @@ pub fn update(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
             ("key", Some(key)) => check_key_free(model, page, key, Some(&id))?,
             _ => {}
         }
-        // A new shapeType is a new outline: the ends bound to it move onto it (design note 1.4).
-        geometry |= matches!(field.as_str(), "position" | "size" | "rotation" | "shapeType");
+        // A new shapeKind is a new outline: the ends bound to it move onto it (design note 1.4).
+        geometry |= matches!(field.as_str(), "position" | "size" | "rotation" | "shapeKind");
         tx.set(&id, field, checked)?;
     }
     if geometry {

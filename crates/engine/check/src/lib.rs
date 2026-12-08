@@ -263,7 +263,7 @@ fn label_overflow(model: &BoardModel, element: &Element, index: usize, out: &mut
     let (w, h) = (rect.width(), rect.height());
     let overflow = match element.kind {
         Kind::Shape if !element.text.trim().is_empty() => {
-            let shape = element.register("shapeType").and_then(Value::as_str).unwrap_or("rectangle");
+            let shape = element.register("shapeKind").and_then(Value::as_str).unwrap_or("rectangle");
             let area = label_box(shape, w, h);
             let (lw, lh) = (area.width(), area.height());
             let (style, lines) = shape_label(element, lw);

@@ -34,7 +34,7 @@ fn every_kind() -> BoardDocument {
         &mut doc,
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "position": [0, 0], "size": [160, 80], "text": "Start", "shapeType": "ellipse" },
+            { "kind": "shape", "position": [0, 0], "size": [160, 80], "text": "Start", "shapeKind": "ellipse" },
             { "kind": "shape", "position": [400, 0], "size": [160, 80], "text": "End" },
             { "kind": "text", "position": [0, 200], "text": "A note" },
         ] }),
@@ -132,20 +132,20 @@ fn a_board_of_every_kind_stores_no_null_no_snake_case_and_shared_asset_reference
 /// (the lists `fields::check` and the command schemas take them from).
 fn word_fields() -> Vec<(&'static str, Vec<&'static str>)> {
     use kition_board_model::fields::{
-        ARROWHEADS, BRANCH_AXES, BRANCH_SIDES, CONNECTOR_ROLES, CONNECTOR_TYPES, DASH_STYLES, FILL_STYLES, FONT_FAMILIES, MIND_MAP_DIRECTIONS,
-        SHAPE_STYLES, SHAPE_TYPES, STROKE_SIZES, TEXT_ALIGNS, TEXT_FORMATS,
+        ARROWHEADS, BRANCH_AXES, BRANCH_SIDES, CONNECTOR_KINDS, CONNECTOR_ROLES, DASH_STYLES, FILL_STYLES, FONT_FAMILIES, MIND_MAP_DIRECTIONS,
+        SHAPE_KINDS, SHAPE_STYLES, STROKE_SIZES, TEXT_ALIGNS, TEXT_FORMATS,
     };
     vec![
         ("kind", Kind::ALL.iter().map(|kind| kind.as_str()).collect()),
-        ("shapeType", SHAPE_TYPES.to_vec()),
+        ("shapeKind", SHAPE_KINDS.to_vec()),
         ("shapeStyle", SHAPE_STYLES.to_vec()),
         ("fillStyle", FILL_STYLES.to_vec()),
         ("dashStyle", DASH_STYLES.to_vec()),
         ("strokeSize", STROKE_SIZES.to_vec()),
         ("fontFamily", FONT_FAMILIES.to_vec()),
-        ("textAlign", TEXT_ALIGNS.to_vec()),
+        ("align", TEXT_ALIGNS.to_vec()),
         ("textFormat", TEXT_FORMATS.to_vec()),
-        ("connectorType", CONNECTOR_TYPES.to_vec()),
+        ("connectorKind", CONNECTOR_KINDS.to_vec()),
         ("startArrowhead", ARROWHEADS.to_vec()),
         ("endArrowhead", ARROWHEADS.to_vec()),
         ("connectorRole", CONNECTOR_ROLES.to_vec()),
@@ -301,13 +301,13 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
     let shape = created(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "position": [0, 200], "size": [160, 80], "text": "Store", "shapeType": "storedData", "shapeStyle": "flowNode" }] }),
+        json!({ "elements": [{ "kind": "shape", "position": [0, 200], "size": [160, 80], "text": "Store", "shapeKind": "storedData", "shapeStyle": "flowNode" }] }),
     ))
     .remove(0);
     let connector = created(&run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "point": [0, 400] }, "to": { "point": [200, 400] }, "connectorType": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen" }),
+        json!({ "from": { "point": [0, 400] }, "to": { "point": [200, 400] }, "connectorKind": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen" }),
     ))
     .remove(0);
     let root = created(&run(
@@ -326,21 +326,21 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
         *object(&content, &shape),
         json!({
             "$type": "Element", "kind": "shape", "position": { "x": 0, "y": 200 }, "size": { "width": 160, "height": 80 },
-            "shapeStyle": "flowNode", "shapeType": "storedData", "text": "Store",
+            "shapeStyle": "flowNode", "shapeKind": "storedData", "text": "Store",
         })
     );
     assert_eq!(
         *object(&content, &connector),
         json!({
             "$type": "Element", "kind": "connector", "start": { "point": [0, 400] }, "end": { "point": [200, 400] },
-            "connectorType": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen",
+            "connectorKind": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen",
         })
     );
     // The map grows right: the child's centre is 250 units right of the root's, at its height.
     assert_eq!(
         *object(&content, &node),
         json!({
-            "$type": "Element", "kind": "shape", "shapeStyle": "mindNode", "shapeType": "rectangle",
+            "$type": "Element", "kind": "shape", "shapeStyle": "mindNode", "shapeKind": "rectangle",
             "position": { "x": 259, "y": 2 }, "size": { "width": 142, "height": 56 }, "text": "Goals",
             "dashStyle": "solid", "fillColor": { "preset": "white" }, "fillStyle": "solid", "strokeColor": { "preset": "purple" }, "strokeSize": "small",
         })
@@ -351,7 +351,7 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
             "$type": "Element", "kind": "connector",
             "start": { "point": [160, 30], "binding": { "target": root, "anchor": [1, 0.5] } },
             "end": { "point": [259, 30], "binding": { "target": node, "anchor": [0, 0.5] } },
-            "connectorRole": "mindMapBranch", "connectorType": "curved", "mindMapBranchAxis": "horizontal", "endArrowhead": "none",
+            "connectorRole": "mindMapBranch", "connectorKind": "curved", "mindMapBranchAxis": "horizontal", "endArrowhead": "none",
             "strokeColor": { "preset": "purple" }, "strokeSize": "small",
         })
     );

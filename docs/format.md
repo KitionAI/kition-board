@@ -52,10 +52,10 @@ ordered list of `Element`s from back to front. An element's `kind` says which fi
 | `group` | none: its box is its members' | |
 
 `parent` names the frame or group an element is in; positions stay world coordinates. The style
-fields are words or colours: `shapeType` one of 44 shapes (`rectangle`, `ellipse`, `diamond`,
+fields are words or colours: `shapeKind` one of 44 shapes (`rectangle`, `ellipse`, `diamond`,
 `rightTriangle`, `storedData`, …), `shapeStyle` (`default`, `sticky`, `mindNode`, `flowNode`,
 `imagePlaceholder`), `fillStyle`, `dashStyle`, `strokeSize` (`small`, `medium`, `large`, `extraLarge`),
-`connectorType` (`straight`, `elbow`, `curved`), `startArrowhead` and `endArrowhead` (`none`,
+`connectorKind` (`straight`, `elbow`, `curved`), `startArrowhead` and `endArrowhead` (`none`,
 `arrow`, `dot`, `triangle`, `triangleOpen`, `diamond`, `diamondOpen`, `circleOpen`, `bar`),
 `connectorRole` (`mindMapBranch`) and the mind-map fields. `strokeColor` and `fillColor` are the shared colour type `kdm.Color`: a named colour,
 `{ "preset": "purple" }` (`ink`, `gray`, `purple`, `green`, `orange`, `red`, `yellow`, `blue`,
@@ -169,7 +169,7 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `alt` | string |  | optional |
 | `card` | json | [`Card`](#card) | optional, What a card points at: a workspace file or a web address. |
 | `connectorRole` | string |  | optional |
-| `connectorType` | string |  | optional |
+| `connectorKind` | string |  | optional |
 | `dashStyle` | string |  | optional |
 | `end` | json | [`End`](#end) | optional, A connector's end. |
 | `endArrowhead` | string |  | optional |
@@ -193,7 +193,7 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `rotation` | number |  | optional, ≥ -3600, ≤ 3600, Degrees, clockwise on the screen, about the box's centre. |
 | `roundness` | number |  | optional, ≥ 0, ≤ 100000, The corner radius in board units; absent means the shape's default. |
 | `shapeStyle` | string |  | optional |
-| `shapeType` | string |  | optional |
+| `shapeKind` | string |  | optional |
 | `size` | json | members `width`, `height` | optional, The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups. |
 | `sourceRefIds` | json | array of string | optional, Ids of the sources the element was made from, at most 16; kept with the element and copied with it. |
 | `start` | json | [`End`](#end) | optional, A connector's start. |
@@ -201,7 +201,7 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `strokeColor` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The line or text colour: one of the board's named colours, { "preset": "ink" \| "gray" \| "purple" \| "green" \| "orange" \| "red" \| "yellow" \| "blue" \| "white" }, which a theme restyles, or { "rgb": "#RRGGBB" }, never restyled. |
 | `strokeSize` | string |  | optional |
 | `text` | text | rich text (marks below) |  |
-| `textAlign` | enum | one of `left`, `center`, `right` | optional |
+| `align` | enum | one of `left`, `center`, `right` | optional |
 | `textFormat` | enum | one of `plain`, `markdown` | optional |
 | `waypoints` | json | array of [`Point`](#point) | optional, A connector's bends in path order; absent for an automatic route. |
 
@@ -326,12 +326,12 @@ always `board`):
     "p1": { "$type": "Page", "name": "Page 1", "elements": ["f1", "a", "b", "c1"] },
     "f1": { "$type": "Element", "kind": "frame", "position": { "x": 0, "y": 0 }, "size": { "width": 640, "height": 320 }, "text": "Sprint" },
     "a": {
-      "$type": "Element", "kind": "shape", "parent": "f1", "shapeType": "rectangle", "shapeStyle": "flowNode",
+      "$type": "Element", "kind": "shape", "parent": "f1", "shapeKind": "rectangle", "shapeStyle": "flowNode",
       "position": { "x": 60, "y": 120 }, "size": { "width": 160, "height": 80 },
       "text": [{ "insert": "Plan", "attributes": { "bold": true } }, { "insert": " it" }]
     },
     "b": {
-      "$type": "Element", "kind": "shape", "parent": "f1", "shapeType": "ellipse", "fillColor": { "preset": "yellow" },
+      "$type": "Element", "kind": "shape", "parent": "f1", "shapeKind": "ellipse", "fillColor": { "preset": "yellow" },
       "position": { "x": 420, "y": 120 }, "size": { "width": 160, "height": 80 }, "text": "Build"
     },
     "c1": {

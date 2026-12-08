@@ -24,8 +24,8 @@ fn fails(doc: &mut BoardDocument, params: Value, code: &str) -> String {
     error
 }
 
-fn shape(doc: &mut BoardDocument, x: f64, y: f64, shape_type: &str) -> String {
-    let made = run(doc, "element.add", json!({ "elements": [{ "kind": "shape", "shapeType": shape_type, "position": [x, y], "size": [160, 100] }] }));
+fn shape(doc: &mut BoardDocument, x: f64, y: f64, shape_kind: &str) -> String {
+    let made = run(doc, "element.add", json!({ "elements": [{ "kind": "shape", "shapeKind": shape_kind, "position": [x, y], "size": [160, 100] }] }));
     made["created"][0].as_str().unwrap().to_owned()
 }
 
@@ -68,14 +68,14 @@ fn a_new_connector_is_drawn_as_connector_add_draws_it() {
         ("curved", json!({ "from": { "element": a }, "to": { "point": [700, 40] } })),
     ] {
         let mut entry = ends.clone();
-        entry["connectorType"] = json!(kind);
+        entry["connectorKind"] = json!(kind);
         entry["text"] = json!("yes");
         let (before, revision) = (state(&doc), doc.revision());
         let preview = route(&mut doc, json!({ "connectors": [entry] }))[0].clone();
         assert_eq!(state(&doc), before, "{kind}: a preview writes nothing");
         assert_eq!(doc.revision(), revision, "{kind}: a preview is no change");
         let mut add = ends.clone();
-        add["connectorType"] = json!(kind);
+        add["connectorKind"] = json!(kind);
         add["text"] = json!("yes");
         let made = run(&mut doc, "connector.add", add);
         let id = made["created"][0].as_str().unwrap().to_owned();
@@ -99,7 +99,7 @@ fn corners_and_arrowheads_are_answered() {
     let b = shape(&mut doc, 400.0, 300.0, "rectangle");
     let answer = route(
         &mut doc,
-        json!({ "connectors": [{ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] }, "connectorType": "elbow" }] }),
+        json!({ "connectors": [{ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] }, "connectorKind": "elbow" }] }),
     );
     let corners = points(&answer[0]["points"]);
     assert_eq!(corners, vec![(160.0, 50.0), (280.0, 50.0), (280.0, 350.0), (400.0, 350.0)], "an elbow turns halfway across");
@@ -129,13 +129,13 @@ fn a_move_previews_the_connectors_the_move_leaves() {
     let a = shape(&mut doc, 0.0, 0.0, "rectangle");
     let b = shape(&mut doc, 400.0, 200.0, "ellipse");
     let c = shape(&mut doc, 0.0, 400.0, "hexagon");
-    let ab = run(&mut doc, "connector.add", json!({ "from": { "element": a }, "to": { "element": b }, "connectorType": "elbow", "text": "go" }))["created"]
+    let ab = run(&mut doc, "connector.add", json!({ "from": { "element": a }, "to": { "element": b }, "connectorKind": "elbow", "text": "go" }))["created"]
         [0]
     .clone();
     let ac = run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "element": a, "anchor": [0.5, 1] }, "to": { "element": c }, "connectorType": "curved" }),
+        json!({ "from": { "element": a, "anchor": [0.5, 1] }, "to": { "element": c }, "connectorKind": "curved" }),
     )["created"][0]
         .clone();
     let free =

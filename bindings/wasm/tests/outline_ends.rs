@@ -49,7 +49,7 @@ fn board() -> (BoardDocument, String, String) {
             "element.add",
             json!({ "elements": [
                 { "kind": "shape", "position": [100, 300], "size": [100, 100], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
-                { "kind": "shape", "shapeType": "diamond", "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
+                { "kind": "shape", "shapeKind": "diamond", "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
             ] }),
         )
         .unwrap();
@@ -60,7 +60,7 @@ fn board() -> (BoardDocument, String, String) {
             json!({
                 "from": { "element": rectangle, "anchor": [1, 0.5] },
                 "to": { "element": diamond, "anchor": [1, 0] },
-                "connectorType": "straight",
+                "connectorKind": "straight",
                 "style": { "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
             }),
         )
@@ -114,7 +114,7 @@ fn a_stored_point_on_the_box_is_drawn_on_the_outline_and_never_repaired() {
 }
 
 #[test]
-fn a_new_shape_type_moves_the_cached_end_onto_the_new_outline_and_rectangles_stay_on_the_box() {
+fn a_new_shape_kind_moves_the_cached_end_onto_the_new_outline_and_rectangles_stay_on_the_box() {
     let mut doc = BoardDocument::create("Ends.kboard", 800, 600).unwrap();
     let made = doc
         .execute(
@@ -130,7 +130,7 @@ fn a_new_shape_type_moves_the_cached_end_onto_the_new_outline_and_rectangles_sta
         doc.execute("connector.add", json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [1, 0] } })).unwrap();
     let connector = made["created"][0].as_str().unwrap().to_owned();
     assert_eq!(stored_end(&doc, &connector).point, Point::new(500.0, 100.0), "a rectangle's end is its box point, exactly");
-    doc.execute("element.set", json!({ "id": b, "set": { "shapeType": "diamond" } })).unwrap();
+    doc.execute("element.set", json!({ "id": b, "set": { "shapeKind": "diamond" } })).unwrap();
     let cached = stored_end(&doc, &connector).point;
     assert!(off_diamond(cached) < 1e-9, "{cached:?}");
     let derived = doc.model().end_point(&ObjectId::from_string(&connector), &stored_end(&doc, &connector));
@@ -145,7 +145,7 @@ fn joined(shape: &str, [x, y, w, h]: [f64; 4], ends: &[([f64; 2], [f64; 2], [f64
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeType": shape, "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": shape, "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
         )
         .unwrap();
     let target = made["created"][0].as_str().unwrap().to_owned();
@@ -164,7 +164,7 @@ fn joined(shape: &str, [x, y, w, h]: [f64; 4], ends: &[([f64; 2], [f64; 2], [f64
                 json!({
                     "from": { "element": start, "anchor": from_anchor },
                     "to": { "element": target, "anchor": anchor },
-                    "connectorType": "straight",
+                    "connectorKind": "straight",
                     "style": { "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
                 }),
             )

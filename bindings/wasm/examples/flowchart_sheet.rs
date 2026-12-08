@@ -18,8 +18,8 @@ const BOARD: (u32, u32) = (1500, 1000);
 const FONTS: &[&str] = &["fonts/inter/Inter-Variable.ttf", "fonts/droid-sans-fallback/DroidSansFallbackFull.ttf"];
 
 /// One shape: its type, label, top-left and size.
-fn shape(doc: &mut BoardDocument, shape_type: &str, text: &str, at: [f64; 2], size: [f64; 2]) -> Value {
-    let element = json!({ "kind": "shape", "shapeType": shape_type, "shapeStyle": "flowNode", "position": at, "size": size, "text": text });
+fn shape(doc: &mut BoardDocument, shape_kind: &str, text: &str, at: [f64; 2], size: [f64; 2]) -> Value {
+    let element = json!({ "kind": "shape", "shapeKind": shape_kind, "shapeStyle": "flowNode", "position": at, "size": size, "text": text });
     doc.execute("element.add", json!({ "elements": [element] })).unwrap()["created"][0].clone()
 }
 
@@ -71,7 +71,7 @@ fn main() {
     let note = shape(&mut doc, "callout", "Stock is counted every night", [420.0, 190.0], [240.0, 110.0]);
 
     let flow = |label: Option<&str>| {
-        let mut extra = json!({ "connectorType": "elbow", "endArrowhead": "triangle" });
+        let mut extra = json!({ "connectorKind": "elbow", "endArrowhead": "triangle" });
         if let Some(label) = label {
             extra["text"] = json!(label);
         }

@@ -196,7 +196,7 @@ const heap = async () => {
   const flow = (x, y, text) => ({ kind: 'shape', shapeStyle: 'flowNode', position: { x, y }, size: { width: 140, height: 70 }, text })
   const ids = await fresh([flow(300, 200, 'One'), flow(350, 230, 'Two'), flow(320, 270, 'Three'), flow(280, 250, 'Four')])
   const links = []
-  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [0, 3]]) links.push(await connectorOf({ from: { element: ids[a] }, to: { element: ids[b] }, connectorType: 'elbow' }))
+  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [0, 3]]) links.push(await connectorOf({ from: { element: ids[a] }, to: { element: ids[b] }, connectorKind: 'elbow' }))
   await kit.getByTestId('board-canvas').focus()
   return { ids, links }
 }
@@ -342,7 +342,7 @@ await h.run([
   ['bar-connector', async () => {
     const pageId = await h.personPage()
     await fresh([])
-    const made = await ai([{ command: 'connector.add', params: { page: pageId, from: { point: [200, 300] }, to: { point: [600, 300] }, connectorType: 'straight' } }])
+    const made = await ai([{ command: 'connector.add', params: { page: pageId, from: { point: [200, 300] }, to: { point: [600, 300] }, connectorKind: 'straight' } }])
     const connector = made.completed[0].result.created[0]
     await until(async () => (await h.shown()).includes(connector))
     const mid = await screen(400, 300)
@@ -351,7 +351,7 @@ await h.run([
     const shown = await until(async () => (await barCount()) === 1 && (await kit.getByTestId('board-bar-route-elbow').count()) === 1, 40)
     step('a selected connector shows its route and arrowheads on the bar', shown && (await kit.getByTestId('board-bar-fill').count()) === 0 && (await kit.getByTestId('board-bar-end').count()) === 1)
     await press('board-bar-route-elbow')
-    const elbow = await until(async () => (await storedOne(connector))?.connectorType === 'elbow')
+    const elbow = await until(async () => (await storedOne(connector))?.connectorKind === 'elbow')
     step('the bar makes the connector an elbow', elbow && (await kit.getByTestId('board-bar-route-elbow').getAttribute('aria-pressed')) === 'true', JSON.stringify(await storedOne(connector))?.slice(0, 200))
     await press('board-bar-end')
     await until(async () => (await kit.getByTestId('board-bar-end-dot').count()) === 1, 20)
@@ -525,7 +525,7 @@ await h.run([
       return made != null
     })
     const drawn = made ? await storedOne(made) : null
-    step('a shape picked in the picker is the one the tool draws', drawn?.kind === 'shape' && drawn?.shapeType === 'hexagon', JSON.stringify(drawn)?.slice(0, 160))
+    step('a shape picked in the picker is the one the tool draws', drawn?.kind === 'shape' && drawn?.shapeKind === 'hexagon', JSON.stringify(drawn)?.slice(0, 160))
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await page.keyboard.press('v')
@@ -553,7 +553,7 @@ await h.run([
     const box = made ? await boxOf(made) : null
     step(
       'a library cell dragged to the canvas makes that shape centred where it was let go',
-      element?.shapeType === 'diamond' && box && near((box.x0 + box.x1) / 2, 520, 2) && near((box.y0 + box.y1) / 2, 380, 2) && preview === 1,
+      element?.shapeKind === 'diamond' && box && near((box.x0 + box.x1) / 2, 520, 2) && near((box.y0 + box.y1) / 2, 380, 2) && preview === 1,
       `${JSON.stringify(element)?.slice(0, 160)} ${fmt(box)} preview ${preview}`,
     )
     step('the new shape is selected, the tool is Select again and the picker closed', JSON.stringify(await selection()) === JSON.stringify([made]) && (await tool()) === 'select' && (await kit.getByTestId('board-shape-picker').count()) === 0, `${JSON.stringify(await selection())} ${await tool()}`)
@@ -619,7 +619,7 @@ await h.run([
   // Near a shape's edge the select tool shows its four side midpoints; the connector tool
   // over a shape outlines it with its own outline (an ellipse's, not a rectangle) and shows them too.
   ['connect-points', async () => {
-    const [shape, oval] = await fresh([RECT, { ...RECT, shapeType: 'ellipse', position: { x: 600, y: 300 } }])
+    const [shape, oval] = await fresh([RECT, { ...RECT, shapeKind: 'ellipse', position: { x: 600, y: 300 } }])
     const edge = await screen(300 + 6, 330)
     await page.mouse.move(edge.x - 40, edge.y)
     await page.mouse.move(edge.x, edge.y, { steps: 3 })
@@ -677,7 +677,7 @@ await h.run([
   // outlined, and it is the route the release commits. A connector from a shape's handle takes the
   // drawing style's route (straight by default), not a forced elbow.
   ['connect-draft', async () => {
-    const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 300 } }, { ...RECT, shapeType: 'diamond', position: { x: 600, y: 120 } }])
+    const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 300 } }, { ...RECT, shapeKind: 'diamond', position: { x: 600, y: 120 } }])
     await page.keyboard.press('a')
     const before = await h.shown()
     const held = await holdAndRelease(await centre(a), await centre(b))
@@ -696,7 +696,7 @@ await h.run([
     await drag(handle, await centre(b))
     const fromHandle = await newConnector(others)
     const stored = fromHandle ? await storedOne(fromHandle) : null
-    step('a connector from a handle takes the default route, not an elbow', stored != null && (stored.connectorType ?? 'straight') === 'straight' && stored.end?.binding?.target === b, JSON.stringify(stored)?.slice(0, 240))
+    step('a connector from a handle takes the default route, not an elbow', stored != null && (stored.connectorKind ?? 'straight') === 'straight' && stored.end?.binding?.target === b, JSON.stringify(stored)?.slice(0, 240))
   }],
   // From a handle to the empty canvas, a straight dangling end where it was let go.
   ['connect-empty', async () => {
@@ -715,7 +715,7 @@ await h.run([
   }],
   // An end moved to another shape keeps the label (shown while dragged and after).
   ['rebind-label', async () => {
-    const [a, b, c] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 200 } }, { ...RECT, shapeType: 'ellipse', position: { x: 600, y: 500 } }])
+    const [a, b, c] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 200 } }, { ...RECT, shapeKind: 'ellipse', position: { x: 600, y: 500 } }])
     const connector = await connectorOf({ from: { element: a }, to: { element: b }, text: 'yes' })
     const on = await screen(380, 250)
     await page.mouse.click(on.x - 60, on.y)
@@ -731,7 +731,7 @@ await h.run([
   // point dragged adds a bend, a double-click on the bend removes it; an elbow's segment moves sideways.
   ['bends', async () => {
     await fresh([])
-    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, connectorType: 'straight' })
+    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, connectorKind: 'straight' })
     const on = await screen(300, 300)
     await page.mouse.click(on.x, on.y)
     await until(async () => JSON.stringify(await selection()) === JSON.stringify([line]))
@@ -754,7 +754,7 @@ await h.run([
     await page.keyboard.press('Escape')
     // An elbow's inner segment moves sideways and the route keeps its right angles.
     const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
-    const elbow = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorType: 'elbow' })
+    const elbow = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorKind: 'elbow' })
     const start = await screen(300, 250)
     await page.mouse.click(start.x, start.y)
     await until(async () => JSON.stringify(await selection()) === JSON.stringify([elbow]))
@@ -783,7 +783,7 @@ await h.run([
   // with their arrowhead and label.
   ['move-live', async () => {
     const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
-    const connector = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorType: 'elbow', text: 'next' })
+    const connector = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorKind: 'elbow', text: 'next' })
     const grab = await screen(140, 230)
     const held = await holdAndRelease(grab, { x: grab.x + 90, y: grab.y + 150 }, { settled: async (now) => (now?.[0]?.start?.point?.y ?? 0) > 300 })
     const route = held.draft?.find((item) => item.id === connector)
@@ -1289,7 +1289,7 @@ await h.run([
   // sits beside the label on the segment, and dragged it still adds a bend. Before, it covered the label.
   ['mid-off-label', async () => {
     await fresh([])
-    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, connectorType: 'straight', text: 'yes' })
+    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, connectorKind: 'straight', text: 'yes' })
     await until(async () => board((id) => document.querySelector(`[data-testid="board-elements"] [data-id="${id}"]`)?.textContent?.includes('yes') ?? false, line))
     const on = await screen(250, 300)
     await page.mouse.click(on.x, on.y)

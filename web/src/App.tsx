@@ -145,7 +145,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const { doc, state, change } = session
   const [sync, setSync] = useState<BoardSync | null>(null)
   const [tool, setTool] = useState<Tool>('select')
-  const [shapeType, setShapeType] = useState('rectangle')
+  const [shapeKind, setShapeKind] = useState('rectangle')
   // The shape picker beside the rail's Shape button (panels/ShapeLibrary.tsx).
   const [picker, setPicker] = useState(false)
   // Tool lock (Q): a drawing tool stays after it made something.
@@ -506,7 +506,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   }, [host, keepPicture, onSelection, sync, t])
 
   // The Shape button shows the shape the tool draws next.
-  const tools = useMemo<RailTool[]>(() => TOOLS.map((item) => ({ id: item.id, label: t(item.label), icon: item.id === 'shape' ? shapeIcon(shapeType) : item.icon, shortcut: item.shortcut, group: item.group })), [shapeType, t])
+  const tools = useMemo<RailTool[]>(() => TOOLS.map((item) => ({ id: item.id, label: t(item.label), icon: item.id === 'shape' ? shapeIcon(shapeKind) : item.icon, shortcut: item.shortcut, group: item.group })), [shapeKind, t])
   const activeTool = tool
   /** A tool the host allows: from the rail, a letter, or the canvas after a gesture. */
   const chooseTool = useCallback(
@@ -551,7 +551,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const pickShape = useCallback(
     (shape: string) => {
       if (ui.state('tool:shape').denied) return
-      setShapeType(shape)
+      setShapeKind(shape)
       setTool('shape')
       setPicker(false)
       canvasApi.current?.focus()
@@ -637,7 +637,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       const element = sync.view.elements.get(id)
       if (!element || element.kind !== 'shape' || element.locked) return null
       if (element.shapeStyle != null && element.shapeStyle !== 'default' && element.shapeStyle !== 'flowNode') return null
-      types.add(element.shapeType ?? 'rectangle')
+      types.add(element.shapeKind ?? 'rectangle')
     }
     const groups = previews.groups.map((group) => ({ id: group.id, shapes: group.shapes.map(({ shape }) => shape) }))
     return { groups, value: types.size === 1 ? [...types][0] : null }
@@ -646,19 +646,19 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   }, [change.revision, previews, readOnly, selectedChanged, selection, sync, tool]))
   /**
    * Another shape for the selected shapes: one `element.set` per shape (the engine has no
-   * command that sets `shapeType` on several elements at once, so several shapes are as many undo
+   * command that sets `shapeKind` on several elements at once, so several shapes are as many undo
    * steps); the keys go to the canvas again.
    */
   const changeShape = useCallback(
     async (shape: string) => {
       const ids = selectionRef.current.filter(id => {
         const element = sync?.view.elements.get(id)
-        return element?.kind === 'shape' && (element.shapeType ?? 'rectangle') !== shape
+        return element?.kind === 'shape' && (element.shapeKind ?? 'rectangle') !== shape
       })
       if (!ids.length) return
       const key = boardScope(sync?.view, state?.page ?? null, 'element.style', { ids })
       await withObjectLease(host, key, async () => {
-        for (const id of ids) await editor.run('element.set', { id, set: { shapeType: shape } })
+        for (const id of ids) await editor.run('element.set', { id, set: { shapeKind: shape } })
         canvasApi.current?.focus()
       })
     },
@@ -916,7 +916,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
             run={run}
             query={editor.query}
             tool={tool}
-            shapeType={shapeType}
+            shapeKind={shapeKind}
             drawStyle={drawStyle}
             highlightStyle={highlightStyle}
             onTool={chooseTool}
@@ -949,7 +949,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       {linkDialog ? <LinkDialog initial={linkDialog} onDone={placeLink} onClose={() => setLinkDialog(null)} /> : null}
       {templates ? <TemplateGallery onPick={insertTemplate} onClose={() => setTemplates(false)} /> : null}
       {fromText && !readOnly ? <FromTextDialog preview={previewText} onInsert={insertText} onClose={closeFromText} /> : null}
-      {readOnly ? null : <ShapeLibrary previews={previews} active={tool === 'shape' ? shapeType : null} anchor={pickerAnchor} offset={pickerOffset} open={pickerAnchor != null} onClose={closePicker} onPick={pickShape} onDrag={dragShape} />}
+      {readOnly ? null : <ShapeLibrary previews={previews} active={tool === 'shape' ? shapeKind : null} anchor={pickerAnchor} offset={pickerOffset} open={pickerAnchor != null} onClose={closePicker} onPick={pickShape} onDrag={dragShape} />}
     </EditorFrame>
   )
 }

@@ -214,7 +214,7 @@ fn branch_offset(delta: f64) -> f64 {
 /// How far an elbow goes straight out of a side that faces away from the other end before it turns.
 const STUB: f64 = 24.0;
 
-/// A connector's path through its route (start, waypoints, end). `kind` is its `connectorType`;
+/// A connector's path through its route (start, waypoints, end). `kind` is its `connectorKind`;
 /// a mind-map branch (`role`) curves along `axis`.
 pub fn connector(route: &[Point], kind: Option<&str>, role: Option<&str>, axis: Option<&str>) -> Option<Path> {
     connector_from(route, kind, role, axis, [None, None])

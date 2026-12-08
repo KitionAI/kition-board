@@ -29,12 +29,12 @@ export type BoardElement = {
   start: End | null
   end: End | null
   waypoints: Point[]
-  shapeType: string | null
+  shapeKind: string | null
   shapeStyle: string | null
   fontSize: number | null
   fontFamily: string | null
-  textAlign: string | null
-  connectorType: string | null
+  align: string | null
+  connectorKind: string | null
   /** A picture's asset reference (KitModel M30): its address `kition-asset:<sha256>` and type. */
   image: { asset: string; mime: string } | null
   /** A card's target: a workspace file (`path`) or a web address (`url`). */
@@ -111,12 +111,12 @@ export function readElement(replica: Replica, id: string): BoardElement | null {
     start: end(get('start')),
     end: end(get('end')),
     waypoints: pairs(get('waypoints')),
-    shapeType: string(get('shapeType')),
+    shapeKind: string(get('shapeKind')),
     shapeStyle,
     fontSize: finite(get('fontSize')),
     fontFamily: string(get('fontFamily')),
-    textAlign: string(get('textAlign')),
-    connectorType: string(get('connectorType')),
+    align: string(get('align')),
+    connectorKind: string(get('connectorKind')),
     image: image && typeof image.asset === 'string' ? { asset: image.asset, mime: string(image.mime) ?? 'application/octet-stream' } : null,
     card: kind === 'card' ? cardOf(get('card')) : null,
     mindMapDirection: mind ? string(get('mindMapDirection')) : null,
@@ -308,7 +308,7 @@ export class BoardView {
 
   /** What a bound end on `element` meets: a shape's outline, `null` (its box) for the rest. */
   outlineOf(element: BoardElement): Outline | null {
-    return element.kind === 'shape' && element.shapeType ? (this.outlines.get(element.shapeType) ?? null) : null
+    return element.kind === 'shape' && element.shapeKind ? (this.outlines.get(element.shapeKind) ?? null) : null
   }
 
   /** Where an end bound to `target` at `anchor` is when its unrotated box is `box` (design note 1.4: on its outline). */
