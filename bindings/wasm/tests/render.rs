@@ -25,17 +25,20 @@ fn fixture() -> Fixture {
         .execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [40, 40], "size": [160, 100], "text": "Idea", "fillColor": "purple" },
+                { "kind": "shape", "position": [40, 40], "size": [160, 100], "text": "Idea", "fillColor": { "preset": "purple" } },
                 { "kind": "shape", "position": [300, 200], "size": [100, 100], "shapeType": "ellipse" },
             ] }),
         )
         .unwrap();
     let shape = made["created"][0].as_str().unwrap().to_owned();
-    let frame = doc.execute("frame.add", json!({ "box": [600, 40, 900, 240], "title": "Later" })).unwrap()["frame"].as_str().unwrap().to_owned();
+    let frame = doc.execute("frame.add", json!({ "frame": { "x": 600, "y": 40, "width": 300, "height": 200 }, "text": "Later" })).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let ideas = doc.execute("page.add", json!({ "name": "Ideas", "activate": true })).unwrap()["page"].as_str().unwrap().to_owned();
     doc.execute(
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "position": [100, 100], "size": [400, 300], "shapeType": "ellipse", "fillColor": "green" }] }),
+        json!({ "elements": [{ "kind": "shape", "position": [100, 100], "size": [400, 300], "shapeType": "ellipse", "fillColor": { "preset": "green" } }] }),
     )
     .unwrap();
     Fixture { doc, plan, ideas, frame, shape }

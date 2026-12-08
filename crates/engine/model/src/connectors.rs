@@ -104,9 +104,12 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     fields.insert("start".into(), start.to_json());
     fields.insert("end".into(), end.to_json());
     fields.insert("endArrowhead".into(), json!("arrow"));
-    for (param, field) in
-        [("type", "connectorType"), ("startArrowhead", "startArrowhead"), ("endArrowhead", "endArrowhead"), ("labelPosition", "labelPosition")]
-    {
+    for (param, field) in [
+        ("connectorType", "connectorType"),
+        ("startArrowhead", "startArrowhead"),
+        ("endArrowhead", "endArrowhead"),
+        ("labelPosition", "labelPosition"),
+    ] {
         if let Some(value) = params.get(param).filter(|value| !value.is_null()) {
             fields.insert(field.into(), fields::check(Kind::Connector, field, value)?);
         }
@@ -120,7 +123,9 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     if let Some(style) = params::object(params, "style")? {
         for (field, value) in style {
             if !["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorType", "startArrowhead", "endArrowhead"].contains(&field.as_str()) {
-                return Err(invalid(format!("a connector has no style `{field}`")));
+                return Err(invalid(format!(
+                    "a connector has no style `{field}`; its style fields are strokeColor, strokeSize, dashStyle, opacity, connectorType, startArrowhead and endArrowhead"
+                )));
             }
             fields.insert(field.clone(), fields::check(Kind::Connector, field, value)?);
         }
@@ -130,7 +135,7 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
         edit::check_key_free(model, page, key.as_str().unwrap_or_default(), None)?;
         fields.insert("key".into(), key);
     }
-    let label = params::opt_string(params, "label")?.unwrap_or_default();
+    let label = params::opt_string(params, "text")?.unwrap_or_default();
     let id = tx.create(ELEMENT, fields)?;
     if !label.is_empty() {
         tx.text_insert(&id, "text", 0, label)?;
@@ -174,11 +179,11 @@ pub fn bind(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value
     Ok(json!({ "updated": [element.id.as_str()], "point": end.point.to_pair() }))
 }
 
-/// `connector.setLabel { id, text, position? }`.
+/// `connector.setLabel { id, text, labelPosition? }`.
 pub fn set_label(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let (element, _) = connector(model, params)?;
     let text = params::string(params, "text")?;
-    if let Some(position) = params.get("position").filter(|value| !value.is_null()) {
+    if let Some(position) = params.get("labelPosition").filter(|value| !value.is_null()) {
         tx.set(&element.id, "labelPosition", fields::check(Kind::Connector, "labelPosition", position)?)?;
     }
     write_text(tx, &element.id, "text", &element.text, text)?;
@@ -215,10 +220,10 @@ pub struct Planned {
 }
 
 /// The keys one entry of `connectors` takes.
-const ROUTE_KEYS: &[&str] = &["id", "from", "to", "type", "startArrowhead", "endArrowhead", "labelPosition", "waypoints", "label", "style"];
+const ROUTE_KEYS: &[&str] = &["id", "from", "to", "connectorType", "startArrowhead", "endArrowhead", "labelPosition", "waypoints", "text", "style"];
 
-/// `connector.getRoute { connectors: [{ id?, from?, to?, type?, startArrowhead?, endArrowhead?,
-/// labelPosition?, waypoints?, label?, style? }], move?: { ids, delta } }`: each connector as it
+/// `connector.getRoute { connectors: [{ id?, from?, to?, connectorType?, startArrowhead?, endArrowhead?,
+/// labelPosition?, waypoints?, text?, style? }], move?: { ids, delta } }`: each connector as it
 /// would be drawn, without writing anything. An entry with `id` starts from that connector, and
 /// what it gives replaces what is stored (`from` or `to` alone is a `connector.bind` of that end);
 /// an entry without `id` is a new connector between `from` and `to` (as `connector.add`). With
@@ -251,7 +256,7 @@ pub fn plan(model: &BoardModel, params: &Value) -> Result<Vec<Planned>> {
 fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet<ObjectId>, delta: Point) -> Result<Planned> {
     let object = entry.as_object().ok_or_else(|| invalid("every entry of `connectors` must be an object"))?;
     if let Some(key) = object.keys().find(|key| !ROUTE_KEYS.contains(&key.as_str())) {
-        return Err(invalid(format!("a `connectors` entry has no parameter `{key}`")));
+        return Err(invalid(format!("a `connectors` entry has no parameter `{key}`; it takes {}", ROUTE_KEYS.join(", "))));
     }
     let given = |key: &str| entry.get(key).filter(|value| !value.is_null());
     let stored = match params::opt_string(entry, "id")? {
@@ -321,9 +326,12 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
         }
         (None, None) => {}
     }
-    for (param, field) in
-        [("type", "connectorType"), ("startArrowhead", "startArrowhead"), ("endArrowhead", "endArrowhead"), ("labelPosition", "labelPosition")]
-    {
+    for (param, field) in [
+        ("connectorType", "connectorType"),
+        ("startArrowhead", "startArrowhead"),
+        ("endArrowhead", "endArrowhead"),
+        ("labelPosition", "labelPosition"),
+    ] {
         if let Some(value) = given(param) {
             element.registers.insert(field.to_owned(), fields::check(Kind::Connector, field, value)?);
         }
@@ -331,7 +339,9 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
     if let Some(style) = params::object(entry, "style")? {
         for (field, value) in style {
             if !["strokeColor", "strokeSize", "dashStyle", "opacity", "connectorType", "startArrowhead", "endArrowhead"].contains(&field.as_str()) {
-                return Err(invalid(format!("a connector has no style `{field}`")));
+                return Err(invalid(format!(
+                    "a connector has no style `{field}`; its style fields are strokeColor, strokeSize, dashStyle, opacity, connectorType, startArrowhead and endArrowhead"
+                )));
             }
             element.registers.insert(field.clone(), fields::check(Kind::Connector, field, value)?);
         }
@@ -339,7 +349,7 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
     if let Some(waypoints) = given("waypoints") {
         element.waypoints = params::points(waypoints, "waypoints", 1_000)?;
     }
-    if let Some(label) = params::opt_string(entry, "label")? {
+    if let Some(label) = params::opt_string(entry, "text")? {
         label.clone_into(&mut element.text);
         element.runs.clear();
     }

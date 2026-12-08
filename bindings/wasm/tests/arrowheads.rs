@@ -79,7 +79,7 @@ fn open_heads_are_hollow_and_closed_heads_are_filled() {
         let mut doc = BoardDocument::create("Heads.kboard", 800, 600).unwrap();
         doc.execute(
             "connector.add",
-            json!({ "from": { "point": [100, 300] }, "to": { "point": [400, 300] }, "endArrowhead": head, "style": { "strokeColor": "#000000" } }),
+            json!({ "from": { "point": [100, 300] }, "to": { "point": [400, 300] }, "endArrowhead": head, "style": { "strokeColor": { "rgb": "#000000" } } }),
         )
         .unwrap();
         assert_eq!(dark(&doc, probe_x, 300.0), filled, "{head} at x {probe_x}");

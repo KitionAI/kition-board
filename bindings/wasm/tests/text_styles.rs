@@ -43,11 +43,11 @@ fn marks_and_markdown_are_drawn() {
         &doc.execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "text", "position": [0, 0], "size": [400, 100], "text": words, "strokeColor": "#000000" },
-                { "kind": "text", "position": [0, 200], "size": [400, 100], "text": words, "strokeColor": "#000000" },
-                { "kind": "text", "position": [0, 400], "size": [400, 100], "text": words, "strokeColor": "#000000" },
-                { "kind": "shape", "position": [600, 0], "size": [400, 100], "text": words, "strokeColor": "#000000" },
-                { "kind": "text", "position": [600, 200], "size": [600, 300], "textFormat": "markdown", "strokeColor": "#000000",
+                { "kind": "text", "position": [0, 0], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "text", "position": [0, 200], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "text", "position": [0, 400], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "shape", "position": [600, 0], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "text", "position": [600, 200], "size": [600, 300], "textFormat": "markdown", "strokeColor": { "rgb": "#000000" },
                   "text": "# Launch plan\nShip **on time** and *on budget*.\n- Tests pass\n- Docs `ready`\n> Keep [the list](https://example.com) short" },
             ] }),
         )

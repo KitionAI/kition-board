@@ -65,9 +65,13 @@ fn frames_and_strokes_survive_save_and_reopen() {
     let mut doc = board();
     let a = shape(&mut doc, 20.0, 20.0, "Inside");
     let stroke =
-        ids(&run(&mut doc, "stroke.add", json!({ "points": [[30, 30], [60, 90], [120, 40]], "style": { "strokeColor": "blue" } }))).remove(0);
+        ids(&run(&mut doc, "stroke.add", json!({ "points": [[30, 30], [60, 90], [120, 40]], "style": { "strokeColor": { "preset": "blue" } } })))
+            .remove(0);
     let frame =
-        run(&mut doc, "frame.add", json!({ "box": [0, 0, 400, 300], "title": "Q4", "children": [a, stroke] }))["frame"].as_str().unwrap().to_owned();
+        run(&mut doc, "frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 400, "height": 300 }, "text": "Q4", "children": [a, stroke] }))["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
     run(&mut doc, "frame.fit", json!({ "id": frame, "padding": 16 }));
     assert_eq!(element(&doc, &stroke).points.len(), 3);
     let fitted = element(&doc, &frame);
@@ -85,7 +89,7 @@ fn connectors_with_labels_and_waypoints_survive_save_and_reopen() {
     let c = shape(&mut doc, 400.0, 300.0, "Review");
     let connector = ids(&run(&mut doc, "connector.add", json!({ "from": { "element": a }, "to": { "element": b } }))).remove(0);
     run(&mut doc, "connector.bind", json!({ "id": connector, "terminal": "end", "to": { "element": c } }));
-    run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "then", "position": 0.25 }));
+    run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "then", "labelPosition": 0.25 }));
     run(&mut doc, "connector.setWaypoints", json!({ "id": connector, "waypoints": [[200, 0], [200, 300]] }));
     let edited = element(&doc, &connector);
     assert_eq!(edited.waypoints.len(), 2);
@@ -100,7 +104,7 @@ fn layout_moves_survive_save_and_reopen() {
     let a = shape(&mut doc, 0.0, 10.0, "A");
     let b = shape(&mut doc, 300.0, 80.0, "B");
     let c = shape(&mut doc, 700.0, 40.0, "C");
-    run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "edge": "top" }));
+    run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "vertical": "top" }));
     run(&mut doc, "layout.distribute", json!({ "ids": [a, b, c], "axis": "horizontal" }));
     run(&mut doc, "layout.stack", json!({ "ids": [a, b, c], "axis": "vertical", "gap": 10 }));
     let positions = |doc: &BoardDocument| [&a, &b, &c].map(|id| element(doc, id).position);
@@ -153,7 +157,7 @@ fn pages_survive_save_and_reopen() {
 #[test]
 fn pictures_and_link_cards_survive_save_and_reopen() {
     let mut doc = board();
-    let image = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "name": "logo.gif", "width": 16, "height": 32 });
+    let image = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "name": "logo.gif", "pixelWidth": 16, "pixelHeight": 32 });
     let picture = run(&mut doc, "image.insert", json!({ "image": image, "position": [0, 0], "alt": "Logo" }));
     let picture_id = ids(&picture).remove(0);
     run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Kition logo" }));

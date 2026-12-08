@@ -20,8 +20,8 @@
           "kind": "json",
           "optional": true,
           "members": {
-            "w": { "kind": "number", "unit": "px", "description": "The width, from the origin." },
-            "h": { "kind": "number", "unit": "px", "description": "The height, from the origin." }
+            "width": { "kind": "number", "unit": "px", "description": "The width, from the origin." },
+            "height": { "kind": "number", "unit": "px", "description": "The height, from the origin." }
           },
           "description": "The size the board was made as, in board units from the origin: renders, thumbnails and the area show it while the content stays inside. Absent when the board is framed by its content."
         },
@@ -44,7 +44,7 @@
       "batchOps": { "*": { "direct": true } },
       "label": "text",
       "derived": {
-        "bounds": {"description": "Own axis-aligned bounds; null for groups and connectors whose geometry reads other objects"},
+        "area": {"description": "Own axis-aligned area { x, y, width, height }; null for groups and connectors whose geometry reads other objects"},
         "frame": {"description": "Unrotated frame rectangle for destination frame picking; null for other kinds"},
         "link": {"description": "Workspace card target path, null for other elements"}
       },
@@ -64,8 +64,8 @@
           "kind": "json",
           "optional": true,
           "members": {
-            "w": { "minimum": 0, "maximum": 100000, "unit": "px" },
-            "h": { "minimum": 0, "maximum": 100000, "unit": "px" }
+            "width": { "minimum": 0, "maximum": 100000, "unit": "px" },
+            "height": { "minimum": 0, "maximum": 100000, "unit": "px" }
           },
           "description": "The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups."
         },
@@ -75,8 +75,8 @@
         "key": { "kind": "string", "optional": true, "sample": false },
         "shapeType": { "kind": "string", "optional": true },
         "shapeStyle": { "kind": "string", "optional": true },
-        "strokeColor": { "kind": "string", "optional": true },
-        "fillColor": { "kind": "string", "optional": true },
+        "strokeColor": { "kind": "json", "optional": true, "type": "kdm.Color", "description": "The line or text colour: one of the board's named colours, { \"preset\": \"ink\" | \"gray\" | \"purple\" | \"green\" | \"orange\" | \"red\" | \"yellow\" | \"blue\" | \"white\" }, which a theme restyles, or { \"rgb\": \"#RRGGBB\" }, never restyled." },
+        "fillColor": { "kind": "json", "optional": true, "type": "kdm.Color", "description": "The fill colour, as strokeColor." },
         "fillStyle": { "kind": "string", "optional": true },
         "dashStyle": { "kind": "string", "optional": true },
         "strokeSize": { "kind": "string", "optional": true },
@@ -123,8 +123,8 @@
           "members": {
             "mime": { "kind": "string", "description": "image/png, image/jpeg, image/gif, image/webp or image/svg+xml." },
             "size": { "kind": "integer", "description": "The picture's size in bytes; a board always stores it." },
-            "width": { "kind": "integer", "unit": "px", "optional": true, "description": "The picture's width in its own pixels, above 0; given with height." },
-            "height": { "kind": "integer", "unit": "px", "optional": true, "description": "The picture's height in its own pixels, above 0; given with width." }
+            "pixelWidth": { "kind": "integer", "unit": "px", "optional": true, "description": "The picture's width in its own pixels, above 0; given with pixelHeight." },
+            "pixelHeight": { "kind": "integer", "unit": "px", "optional": true, "description": "The picture's height in its own pixels, above 0; given with pixelWidth." }
           },
           "description": "A picture: the asset reference of its bytes, which the host keeps, with the picture's pixel size beside it."
         },

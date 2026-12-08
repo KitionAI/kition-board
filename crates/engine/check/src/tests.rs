@@ -58,7 +58,7 @@ fn a_healthy_board_has_nothing_to_report() {
     let a = board.shape(0.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Start" }));
     let b = board.shape(300.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "End" }));
     board.run("connector.add", json!({ "from": { "element": a }, "to": { "element": b } }));
-    board.run("frame.add", json!({ "box": [-40, -40, 500, 200], "children": [a, b] }));
+    board.run("frame.add", json!({ "frame": { "x": -40, "y": -40, "width": 540, "height": 240 }, "children": [a, b] }));
     assert_eq!(board.codes(), Vec::<String>::new());
 }
 
@@ -97,7 +97,7 @@ fn overflowing_overlapping_and_outside_text() {
         { "kind": "text", "position": [10, 305], "text": "More notes" },
     ] }),
     );
-    let frame = board.run("frame.add", json!({ "box": [500, 0, 700, 200] }))["frame"].as_str().unwrap().to_owned();
+    let frame = board.run("frame.add", json!({ "frame": { "x": 500, "y": 0, "width": 200, "height": 200 } }))["id"].as_str().unwrap().to_owned();
     let inside = board.shape(520.0, 20.0, json!({ "parent": frame, "text": "In" }));
     board.run("element.move", json!({ "ids": [inside], "delta": [150, 0] }));
     let codes = board.codes();
@@ -105,8 +105,8 @@ fn overflowing_overlapping_and_outside_text() {
     assert_eq!(count(&codes, "board.overlapping-label"), 1, "{codes:?}");
     assert_eq!(count(&codes, "board.outside-frame"), 1, "{codes:?}");
     assert_eq!(count(&codes, "board.empty-frame"), 0, "the frame has a child");
-    let empty = board.run("frame.add", json!({ "box": [900, 0, 1000, 100] }));
-    assert!(empty["frame"].is_string());
+    let empty = board.run("frame.add", json!({ "frame": { "x": 900, "y": 0, "width": 100, "height": 100 } }));
+    assert!(empty["id"].is_string());
     assert_eq!(count(&board.codes(), "board.empty-frame"), 1);
 }
 

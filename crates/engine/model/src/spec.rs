@@ -134,16 +134,38 @@ fn number(minimum: f64, maximum: f64, description: &str) -> Value {
     json!({"type":"number", "minimum":minimum, "maximum":maximum, "description":description})
 }
 
-/// A point the engine reads with `params::point`: `[x, y]` or `{ "x", "y" }` (a size, `[w, h]` or
-/// `{ "w", "h" }`, when the description starts with `[w, h]`).
+/// A number in a unit: `px` (board units), `deg` (clockwise on the screen) or `ratio` (0 to 1).
+fn measure(minimum: f64, maximum: f64, unit: &str, description: &str) -> Value {
+    json!({"type":"number", "unit":unit, "minimum":minimum, "maximum":maximum, "description":description})
+}
+
+/// A position and size `{ x, y, width, height }` in board units (`params::frame`).
+fn frame_value(description: &str) -> Value {
+    let coordinate = || required(measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "In board units"));
+    let side = || required(measure(0.0, crate::params::MAX_DIMENSION, "px", "In board units"));
+    json!({ "type": "object", "additionalProperties": false, "description": description, "properties": {
+        "x": coordinate(), "y": coordinate(), "width": side(), "height": side(),
+    } })
+}
+
+/// A rectangle a read answers `{ x, y, width, height }`, in board units.
+fn area_output(description: &str) -> Value {
+    let member = || json!({ "type": "number", "unit": "px", "required": true });
+    json!({ "type": "object", "required": true, "additionalProperties": false, "description": description, "properties": {
+        "x": member(), "y": member(), "width": member(), "height": member(),
+    } })
+}
+
+/// A point the engine reads with `params::point`: `[x, y]` or `{ "x", "y" }` (a size, `[width, height]`
+/// or `{ "width", "height" }`, when the description starts with `[width, height]`), in board units.
 fn pair(description: &str) -> Value {
-    let (a, b) = if description.starts_with("[w, h]") { ("w", "h") } else { ("x", "y") };
-    let (min, max) = if a == "w" { (0.0, crate::params::MAX_DIMENSION) } else { (-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE) };
+    let (a, b) = if description.starts_with("[width, height]") { ("width", "height") } else { ("x", "y") };
+    let (min, max) = if a == "width" { (0.0, crate::params::MAX_DIMENSION) } else { (-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE) };
     bounded_pair(a, b, min, max, description)
 }
 
 fn bounded_pair(a: &str, b: &str, min: f64, max: f64, description: &str) -> Value {
-    let item = number(min, max, "One component");
+    let item = measure(min, max, "px", "One component");
     json!({
         "oneOf": [
             { "type": "array", "items": item },
@@ -154,7 +176,7 @@ fn bounded_pair(a: &str, b: &str, min: f64, max: f64, description: &str) -> Valu
 }
 
 fn points(description: &str) -> Value {
-    json!({ "type": "array", "items": { "type": "array", "items": number(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "Coordinate") }, "description": description })
+    json!({ "type": "array", "items": { "type": "array", "items": measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "Coordinate") }, "description": description })
 }
 
 fn page() -> Value {
@@ -166,8 +188,17 @@ fn pages(description: &str) -> Value {
     text(description)
 }
 
+/// A colour field: the shared `kdm.Color`, a named colour or an RGB colour.
 fn color(description: &str) -> Value {
-    text(&format!("{description}: one of {} or #rrggbb", COLOR_TOKENS.join(", ")))
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "description": format!("{description}: {{ \"preset\": <name> }} with a name of {}, or {{ \"rgb\": \"#RRGGBB\" }}", COLOR_TOKENS.join(", ")),
+        "properties": {
+            "preset": choice(COLOR_TOKENS, "A named colour, which the theme restyles"),
+            "rgb": text("#RRGGBB, never restyled"),
+        },
+    })
 }
 
 fn style_properties() -> Value {
@@ -177,9 +208,9 @@ fn style_properties() -> Value {
         "fillStyle": choice(FILL_STYLES, "How the shape is filled"),
         "dashStyle": choice(DASH_STYLES, "Line dashes"),
         "strokeSize": choice(STROKE_SIZES, "Line weight"),
-        "opacity": number(0.0, 1.0, "0 to 1"),
-        "roundness": number(0.0, crate::params::MAX_DIMENSION, "Corner radius in board units"),
-        "fontSize": number(1.0, 1000.0, "Text size in board units"),
+        "opacity": measure(0.0, 1.0, "ratio", "0 to 1"),
+        "roundness": measure(0.0, crate::params::MAX_DIMENSION, "px", "Corner radius in board units"),
+        "fontSize": measure(1.0, 1000.0, "px", "Text size in board units"),
         "fontFamily": choice(FONT_FAMILIES, "Typeface"),
         "textAlign": choice(TEXT_ALIGNS, "Text alignment"),
         "connectorType": choice(CONNECTOR_TYPES, "Connector route"),
@@ -223,10 +254,10 @@ fn element_spec() -> Value {
     let mut properties = json!({
         "kind": required(choice(&["shape", "text", "frame", "stroke"], "What to make (connectors, pictures, cards and groups have their own commands)")),
         "position": pair("[x, y] of the top-left corner, in board units (shape, text, frame)"),
-        "size": pair("[w, h] (shape 160 × 100 and frame 640 × 400 by default; text sizes itself)"),
+        "size": pair("[width, height] (shape 160 × 100 and frame 640 × 400 by default; text sizes itself)"),
         "text": text("The label, text or frame title"),
         "points": points("A stroke's points, at least two"),
-        "rotation": number(-3600.0, 3600.0, "Degrees about the centre"),
+        "rotation": measure(-3600.0, 3600.0, "deg", "Clockwise about the centre"),
         "parent": text("A frame or group to put it in"),
         "key": text("An authoring id, unique on the page"),
         "shapeType": choice(SHAPE_TYPES, "The shape (rectangle by default); a line runs along its box's longer side (rotation turns it)"),
@@ -245,9 +276,9 @@ fn update_properties() -> Value {
     let mut properties = style_properties();
     if let Some(object) = properties.as_object_mut() {
         object.insert("position".into(), pair("[x, y] in board units"));
-        object.insert("size".into(), pair("[w, h] in board units"));
-        object.insert("rotation".into(), number(-3600.0, 3600.0, "Degrees about the centre"));
-        object.insert("labelPosition".into(), number(0.0, 1.0, "Where along the route"));
+        object.insert("size".into(), pair("[width, height] in board units"));
+        object.insert("rotation".into(), measure(-3600.0, 3600.0, "deg", "Clockwise about the centre"));
+        object.insert("labelPosition".into(), measure(0.0, 1.0, "ratio", "Where along the route"));
         object.insert("points".into(), points("Stroke points"));
         object.insert("parent".into(), text("A frame or group UUID"));
         for schema in object.values_mut() {
@@ -298,7 +329,7 @@ pub fn schema(id: &str) -> Option<Value> {
         }),
         "element.set" => json!({
             "id": required(text("The element")),
-            "set": required(json!({ "type": "object", "additionalProperties": true, "properties": update_properties(), "description": "Fields to set: position [x, y], size [w, h], rotation, parent, key, points, shapeType, shapeStyle, style fields, labelPosition, mind-map fields; null clears an optional field" })),
+            "set": required(json!({ "type": "object", "additionalProperties": true, "properties": update_properties(), "description": "Fields to set: position [x, y], size [width, height], rotation, parent, key, points, shapeType, shapeStyle, style fields, labelPosition, mind-map fields; null clears an optional field" })),
         }),
         "element.delete" => json!({ "ids": required(ids("The elements; what is inside frames and groups goes with them")) }),
         "element.move" => json!({
@@ -310,11 +341,11 @@ pub fn schema(id: &str) -> Option<Value> {
         "element.resize" => json!({
             "id": text("The element (or ids)"),
             "ids": ids("Elements to scale together (instead of id)"),
-            "box": required(json!({ "type": "array", "items": number(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "Coordinate"), "description": "The new box [x0, y0, x1, y1]: the element's unrotated box, or the selection's bounds with ids" })),
+            "frame": required(frame_value("The new position and size: the element's unrotated box, or the area the selection covers with ids")),
         }),
         "element.rotate" => json!({
             "ids": required(ids("The elements")),
-            "degrees": required(number(-3600.0, 3600.0, "Degrees, clockwise")),
+            "angle": required(measure(-3600.0, 3600.0, "deg", "How far to turn, clockwise")),
             "about": choice(&["each", "selection"], "Each about its own centre (default) or all about the selection's centre"),
         }),
         "element.style" => json!({
@@ -362,26 +393,26 @@ pub fn schema(id: &str) -> Option<Value> {
         "arrange.ungroup" => json!({ "groupIds": required(ids("The groups")) }),
         "frame.add" => json!({
             "page": page(),
-            "box": required(json!({ "type": "array", "items": number(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "Coordinate"), "description": "The frame's box [x0, y0, x1, y1]" })),
-            "title": text("The frame's title"),
+            "frame": required(frame_value("The frame's position and size")),
+            "text": text("The frame's title"),
             "children": ids("Elements to put in the frame"),
         }),
         "frame.fit" => {
-            json!({ "id": required(text("The frame")), "padding": number(0.0, 10000.0, "Space around the content (32 by default)") })
+            json!({ "id": required(text("The frame")), "padding": measure(0.0, 10000.0, "px", "Space around the content (32 by default)") })
         }
         "stroke.add" => json!({
             "page": page(),
             "points": required(points("The stroke's points, at least two")),
             "style": json!({ "type": "object", "additionalProperties": false, "properties": {
                 "strokeColor": color("Ink colour"), "strokeSize": choice(STROKE_SIZES, "Line weight"), "dashStyle": choice(DASH_STYLES, "Solid (default), dashed or dotted"),
-                "opacity": number(0.0, 1.0, "0 to 1") } }),
+                "opacity": measure(0.0, 1.0, "ratio", "0 to 1") } }),
         }),
         "connector.add" => json!({
             "page": page(),
             "from": required(end("The start")),
             "to": required(end("The end")),
-            "label": text("The label"),
-            "type": choice(CONNECTOR_TYPES, "The route"),
+            "text": text("The label"),
+            "connectorType": choice(CONNECTOR_TYPES, "The route"),
             "startArrowhead": choice(ARROWHEADS, "Arrowhead at the start (none by default)"),
             "endArrowhead": choice(ARROWHEADS, "Arrowhead at the end (arrow by default)"),
             "waypoints": points("Bends in path order"),
@@ -396,7 +427,7 @@ pub fn schema(id: &str) -> Option<Value> {
         "connector.setLabel" => json!({
             "id": required(text("The connector")),
             "text": required(text("The label; empty removes it")),
-            "position": number(0.0, 1.0, "Where along the route, 0 to 1 (0.5 by default)"),
+            "labelPosition": measure(0.0, 1.0, "ratio", "Where along the route, 0 to 1 (0.5 by default)"),
         }),
         "connector.setWaypoints" => {
             json!({ "id": required(text("The connector")), "waypoints": required(points("Bends in path order; empty for an automatic route")) })
@@ -406,12 +437,12 @@ pub fn schema(id: &str) -> Option<Value> {
                 "id": text("A connector to start from: its stored ends, fields and label, each replaced by what the entry gives (from or to alone moves that end, as connector.bind)"),
                 "from": end("The start (required without id)"),
                 "to": end("The end (required without id)"),
-                "type": choice(CONNECTOR_TYPES, "The route"),
+                "connectorType": choice(CONNECTOR_TYPES, "The route"),
                 "startArrowhead": choice(ARROWHEADS, "Arrowhead at the start"),
                 "endArrowhead": choice(ARROWHEADS, "Arrowhead at the end"),
-                "labelPosition": number(0.0, 1.0, "Where the label sits along the route, 0 to 1"),
+                "labelPosition": measure(0.0, 1.0, "ratio", "Where the label sits along the route, 0 to 1"),
                 "waypoints": points("Bends in path order"),
-                "label": text("The label"),
+                "text": text("The label"),
                 "style": connector_style(),
             } } })),
             "move": json!({ "type": "object", "additionalProperties": false, "description": "Draw as if these elements (and what is inside them) were moved by delta, as element.move would move them", "properties": {
@@ -431,8 +462,8 @@ pub fn schema(id: &str) -> Option<Value> {
                 if id == "card.add" {
                     object.insert("page".into(), page());
                     object.insert("position".into(), pair("[x, y]; right of the content when absent"));
-                    object.insert("size".into(), pair("[w, h]; 320 × 200 by default"));
-                    object.insert("caption".into(), text("A caption under the card"));
+                    object.insert("size".into(), pair("[width, height]; 320 × 200 by default"));
+                    object.insert("text".into(), text("A caption under the card"));
                 } else {
                     object.insert("id".into(), required(text("The card")));
                 }
@@ -446,17 +477,18 @@ pub fn schema(id: &str) -> Option<Value> {
                 "mime": required(choice(&kition_board_kdm::asset::PICTURE_MIMES, "The picture's type")),
                 "size": required(json!({ "type": "integer", "minimum": 0, "maximum": crate::cards::MAX_IMAGE_BYTES, "description": "The picture's size in bytes" })),
                 "name": text("The picture's file name"),
-                "width": json!({ "type": "integer", "minimum": 1, "description": "The picture's width in pixels (with height)" }),
-                "height": json!({ "type": "integer", "minimum": 1, "description": "The picture's height in pixels (with width)" }),
+                "pixelWidth": json!({ "type": "integer", "unit": "px", "minimum": 1, "description": "The picture's width in its own pixels (with pixelHeight)" }),
+                "pixelHeight": json!({ "type": "integer", "unit": "px", "minimum": 1, "description": "The picture's height in its own pixels (with pixelWidth)" }),
             } })),
             "position": pair("[x, y]; right of the content when absent"),
-            "size": pair("[w, h]; from the picture, at most 800 wide, when absent"),
+            "size": pair("[width, height]; from the picture, at most 800 wide, when absent"),
             "alt": text("Alternative text"),
         }),
         "image.setAlt" => json!({ "id": required(text("The picture")), "alt": required(text("Alternative text; empty removes it")) }),
         "layout.align" => json!({
             "ids": required(ids("The elements")),
-            "edge": required(choice(&["left", "center", "right", "top", "middle", "bottom"], "What to line up")),
+            "horizontal": choice(&["left", "center", "right"], "Line up the left edges, the centres or the right edges (with vertical, or alone)"),
+            "vertical": choice(&["top", "center", "bottom"], "Line up the top edges, the centres or the bottom edges (with horizontal, or alone)"),
         }),
         "layout.distribute" => {
             json!({ "ids": required(ids("Three or more elements")), "axis": required(choice(&["horizontal", "vertical"], "Direction")) })
@@ -464,14 +496,14 @@ pub fn schema(id: &str) -> Option<Value> {
         "layout.stack" => json!({
             "ids": required(ids("The elements")),
             "axis": required(choice(&["horizontal", "vertical"], "Direction")),
-            "gap": number(0.0, 10000.0, "Space between (24 by default)"),
+            "gap": measure(0.0, 10000.0, "px", "Space between (24 by default)"),
         }),
         "diagram.add" => json!({
             "page": page(),
             "nodes": required(json!({ "type": "array", "description": "The boxes, at most 500, laid out for you (no coordinates)", "items": { "type": "object", "additionalProperties": false, "properties": {
                 "key": required(text("A name for the node, unique in this list; edges and the answer use it")),
                 "text": text("Its label (the key by default)"),
-                "shape": choice(SHAPE_TYPES, "Its shape (rectangle by default; diamond for a decision, pill or ellipse for a start or an end)"),
+                "shapeType": choice(SHAPE_TYPES, "Its shape (rectangle by default; diamond for a decision, pill or ellipse for a start or an end)"),
             } } })),
             "edges": json!({ "type": "array", "description": "The connectors, at most 1000, each from one node's key to another's (the same key: a loop)", "items": { "type": "object", "additionalProperties": false, "properties": {
                 "from": required(text("The key of the node it starts at")),
@@ -642,8 +674,8 @@ pub fn description(id: &str) -> &'static str {
         "element.move" => {
             "Moves the elements by delta or so the selection's top-left lands at `to`; with reparent each element joins the frame its centre lands in."
         }
-        "element.resize" => "Gives one element, or several scaled together, a new box [x0, y0, x1, y1] in board units.",
-        "element.rotate" => "Rotates the elements by degrees clockwise, each about its own centre or all about the selection's centre.",
+        "element.resize" => "Gives one element, or several scaled together, a new frame { x, y, width, height } in board units.",
+        "element.rotate" => "Rotates the elements by an angle in degrees clockwise, each about its own centre or all about the selection's centre.",
         "element.style" => {
             "Sets style fields (colours, fill, stroke, dash, font, size, alignment, opacity, roundness) on the elements; each element takes only the fields its kind uses."
         }
@@ -655,7 +687,9 @@ pub fn description(id: &str) -> &'static str {
         }
         "element.setText" => "Replaces the whole text of a shape, text element, connector label, card caption or frame title.",
         "text.mark" => "Applies or removes bold, italic or a link on a character range of one element's text.",
-        "frame.add" => "Makes a frame with a box and title and moves the named elements into it; frames group content and export as one area.",
+        "frame.add" => {
+            "Makes a frame with a position, size and title and moves the named elements into it; answers its id; frames group content and export as one area."
+        }
         "stroke.add" => "Draws a freehand stroke through at least two points, with optional ink colour, weight and opacity.",
         "connector.add" => {
             "Draws a connector between two ends, each attached to an element or at a free point, with route type, arrowheads, label and bends; answers its id."
@@ -682,7 +716,7 @@ pub fn description(id: &str) -> &'static str {
         "arrange.ungroup" => "Dissolves the groups, leaving their elements in place and in the same order.",
         "element.reorder" => "Moves the elements to the front, one step forward, one step backward or to the back of the stacking order.",
         "element.lock" => "Locks or unlocks the elements; locked elements cannot be selected, moved or edited by the person until unlocked.",
-        "layout.align" => "Lines up the elements' left, centre, right, top, middle or bottom edges.",
+        "layout.align" => "Lines up the elements horizontally (left, center or right) and vertically (top, center or bottom).",
         "layout.distribute" => "Spaces three or more elements evenly between the outermost ones, horizontally or vertically.",
         "layout.stack" => "Places the elements one after another in a row or column with a fixed gap (24 by default).",
         "layout.apply" => {
@@ -754,7 +788,9 @@ pub fn output(id: &str) -> Option<Value> {
             "fields": { "type": "array", "required": true, "items": { "type": "string" }, "description": "The style fields the elements use, in element.style order" },
             "style": { "type": "object", "required": true, "additionalProperties": true, "description": "Each field's value; null where the elements differ" },
             "palette": { "type": "array", "required": true, "items": { "type": "object", "additionalProperties": false, "properties": {
-                "token": { "type": "string", "required": true }, "stroke": { "type": "string", "required": true }, "fill": { "type": "string", "required": true } } } },
+                "color": { "type": "json", "required": true, "description": "The named colour, as strokeColor and fillColor take it: { preset }" },
+                "stroke": { "type": "json", "required": true, "description": "The RGB colour a line of it is drawn in on a light board: { rgb }" },
+                "fill": { "type": "json", "required": true, "description": "The RGB colour a fill of it is drawn in on a light board: { rgb }" } } } },
         } }),
         "shape.previews" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "groups": { "type": "array", "required": true, "description": "The shape library's groups, in the order the editor shows them", "items": { "type": "object", "additionalProperties": false, "properties": {
@@ -780,7 +816,7 @@ pub fn output(id: &str) -> Option<Value> {
                     "author": { "type": "string", "required": true, "description": "The principal who wrote it" },
                     "name": { "type": "string", "description": "Their display name then" },
                     "body": { "type": "string", "required": true },
-                    "created": { "type": "string", "required": true, "description": "ISO 8601 UTC" },
+                    "created": { "type": "string", "description": "ISO 8601 UTC; absent when unknown" },
                 } } },
             } } },
         } }),
@@ -805,7 +841,7 @@ pub fn output(id: &str) -> Option<Value> {
                         "length": { "type": "number", "required": true },
                         "halfWidth": { "type": "number", "required": true } } } },
                     "svg": { "type": "string", "required": true, "description": "The connector drawn as the board draws it, in world coordinates" },
-                    "box": { "type": "array", "required": true, "items": { "type": "number" }, "description": "[x0, y0, x1, y1] the drawing covers" },
+                    "area": area_output("What the drawing covers"),
                     "text": { "type": "json", "description": "Where its label is laid out (elementSvg's text frame)" },
                 } } },
             } })
@@ -824,8 +860,8 @@ pub fn output(id: &str) -> Option<Value> {
         } }),
         "diagram.getPreview" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "format": { "type": "string", "required": true, "enum": crate::import::FORMATS },
-            "svg": { "type": "string", "required": true, "description": "The result drawn as the board draws it, as an SVG document whose viewBox is box with a margin of 32; colours are the editor's (var(--kb-…, #light))" },
-            "box": { "type": "array", "required": true, "items": { "type": "number" }, "description": "[x0, y0, x1, y1] the result covers, centred on the origin" },
+            "svg": { "type": "string", "required": true, "description": "The result drawn as the board draws it, as an SVG document whose viewBox is area with a margin of 32; colours are the editor's (var(--kb-…, #light))" },
+            "area": area_output("What the result covers, centred on the origin"),
             "width": { "type": "number", "required": true, "description": "The SVG's width in board units" },
             "height": { "type": "number", "required": true, "description": "The SVG's height in board units" },
             "nodes": { "type": "integer", "required": true, "description": "How many boxes (flow-chart or mind-map nodes) it makes" },

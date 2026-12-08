@@ -282,16 +282,16 @@ fn reshape(tx: &mut Tx<'_>, element: &Element, map: &dyn Fn(Point) -> Point, sca
     Ok(())
 }
 
-/// `element.resize { id, box: [x0, y0, x1, y1] }`: a box gets the new box (a rotated one keeps
+/// `element.resize { id, frame: { x, y, width, height } }`: a box gets the new frame (a rotated one keeps
 /// its rotation about the new box's centre); a stroke, a group or a free connector is scaled into
-/// it. `{ ids, box }` scales a selection: `box` is the new box of the elements' bounds.
+/// it. `{ ids, frame }` scales a selection: `frame` is the new area of the elements' bounds.
 pub fn resize(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     if params.get("ids").is_some_and(|ids| !ids.is_null()) {
         return resize_many(model, tx, params);
     }
     let id = params::id(params, "id")?;
     let element = params::element(model, &id)?;
-    let target = params::rect(params.get("box").unwrap_or(&Value::Null), "box")?;
+    let (target, given) = params::frame(params.get("frame").unwrap_or(&Value::Null), "frame")?;
     let page = model.page_of(&id).ok_or_else(|| not_found(format!("no element {}", id.as_str())))?;
     // A box takes the new box and what it holds stays where it is: only the box is written. A
     // stroke, a group or a free connector is scaled with everything inside it.
@@ -300,7 +300,7 @@ pub fn resize(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
     let old = model.bounds(element).ok_or_else(|| invalid(format!("a {} without geometry cannot be resized", element.kind.as_str())))?;
     if element.kind.boxed() {
         tx.set(&id, "position", Point::new(target.x0, target.y0).to_object())?;
-        tx.set(&id, "size", Size::new(target.width(), target.height()).to_json())?;
+        tx.set(&id, "size", given.to_json())?;
         // A frame's content stays where it is; only the frame changes.
     } else {
         let sx = if old.width() > 0.0 { target.width() / old.width() } else { 1.0 };
@@ -319,8 +319,8 @@ pub fn resize(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
 /// The smallest side a resized box keeps.
 const MIN_SIDE: f64 = 1.0;
 
-/// `element.resize { ids, box }`: every element of the selection (and what is inside them) mapped
-/// from the selection's bounds into `box`, as v1's `resizeWhiteboardElements`: a box keeps its
+/// `element.resize { ids, frame }`: every element of the selection (and what is inside them) mapped
+/// from the selection's bounds into `frame`, as v1's `resizeWhiteboardElements`: a box keeps its
 /// centre's place in the selection and scales its size (its rotation stays), a text's letters
 /// scale with the area, strokes and free connector ends follow their points.
 fn resize_many(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
@@ -328,7 +328,7 @@ fn resize_many(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
     if params.get("id").is_some_and(|id| !id.is_null()) {
         return Err(invalid("give `id` or `ids`, not both"));
     }
-    let target = params::rect(params.get("box").unwrap_or(&Value::Null), "box")?;
+    let (target, _) = params::frame(params.get("frame").unwrap_or(&Value::Null), "frame")?;
     let (_, page) = params::elements_on_one_page(model, &ids)?;
     let tops = roots(model, &ids);
     let moved = subtree(model, &tops);
@@ -371,12 +371,12 @@ fn resize_many(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
     Ok(json!({ "updated": id_list(&moved) }))
 }
 
-/// `element.rotate { ids, degrees, about?: "each" | "selection" }`.
+/// `element.rotate { ids, angle, about?: "each" | "selection" }`: `angle` in degrees, clockwise.
 pub fn rotate(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let ids = params::ids(params, "ids")?;
-    let degrees = params::num(params, "degrees")?;
+    let degrees = params::num(params, "angle")?;
     if degrees.abs() > 3600.0 {
-        return Err(invalid("`degrees` must be within ±3600"));
+        return Err(invalid("`angle` must be within ±3600 degrees"));
     }
     let about = params::opt_string(params, "about")?.unwrap_or("each");
     let (elements, page) = params::elements_on_one_page(model, &ids)?;
@@ -723,11 +723,11 @@ pub fn ungroup(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
     Ok(json!({ "ungrouped": id_list(&ids), "members": id_list(&freed) }))
 }
 
-/// `frame.add { page?, box, title?, children? }`: a frame behind its children.
+/// `frame.add { page?, frame, text?, children? }`: a frame behind its children; answers its `id`.
 pub fn frame_create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
-    let rect = params::rect(params.get("box").unwrap_or(&Value::Null), "box")?;
-    let title = params::opt_string(params, "title")?.unwrap_or_default();
+    let (rect, size) = params::frame(params.get("frame").unwrap_or(&Value::Null), "frame")?;
+    let title = params::opt_string(params, "text")?.unwrap_or_default();
     let children = match params.get("children") {
         None | Some(Value::Null) => Vec::new(),
         Some(_) => params::ids(params, "children")?,
@@ -743,7 +743,7 @@ pub fn frame_create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: 
     let mut fields = Map::new();
     fields.insert("kind".into(), json!("frame"));
     fields.insert("position".into(), Point::new(rect.x0, rect.y0).to_object());
-    fields.insert("size".into(), Size::new(rect.width(), rect.height()).to_json());
+    fields.insert("size".into(), size.to_json());
     let frame = tx.create(ELEMENT, fields)?;
     if !title.is_empty() {
         tx.text_insert(&frame, "text", 0, title)?;
@@ -756,7 +756,7 @@ pub fn frame_create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: 
     for id in &members {
         tx.set(id, "parent", json!(frame.as_str()))?;
     }
-    Ok(json!({ "frame": frame.as_str(), "children": id_list(&members) }))
+    Ok(json!({ "id": frame.as_str(), "children": id_list(&members) }))
 }
 
 /// `frame.fit { id, padding? }`: the frame's box around its children.

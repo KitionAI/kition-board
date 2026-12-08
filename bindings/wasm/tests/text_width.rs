@@ -105,7 +105,7 @@ fn fragments_say_where_their_text_is_laid_out() {
             { "kind": "text", "position": [0, 300], "text": "Notes", "textAlign": "center" },
         ] }),
     ));
-    let frame = run(&mut doc, "frame.add", json!({ "box": [600, 0, 900, 200], "title": "Plan" }));
+    let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 600, "y": 0, "width": 300, "height": 200 }, "text": "Plan" }));
     let shape = fragment(&doc, &ids[0])["text"].clone();
     // Inside the label box's padding (12 on each side), centred top to bottom.
     assert_eq!(shape["area"], json!([12.0, 0.0, 188.0, 100.0]), "{shape}");
@@ -125,7 +125,7 @@ fn fragments_say_where_their_text_is_laid_out() {
     assert!(title["area"][3].as_f64().unwrap() <= 0.0, "a frame's title is above it: {title}");
     // A connector's label: centred on the middle of its route, wrapping at 200, in world coordinates.
     let connector =
-        created(&run(&mut doc, "connector.add", json!({ "from": { "point": [0, 600] }, "to": { "point": [400, 600] }, "label": "Yes" })))[0].clone();
+        created(&run(&mut doc, "connector.add", json!({ "from": { "point": [0, 600] }, "to": { "point": [400, 600] }, "text": "Yes" })))[0].clone();
     let label = fragment(&doc, &connector);
     assert_eq!(label["frame"], "world");
     assert_eq!(label["text"]["area"], json!([100.0, 591.25, 300.0, 608.75]), "{label}");

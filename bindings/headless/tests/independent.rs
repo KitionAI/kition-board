@@ -58,7 +58,7 @@ async fn a_paste_rests_on_the_live_elements_its_payload_names() {
         if deleted {
             f.outside(&[("element.delete", json!({"ids":[if bound { &f.b } else { &f.a }]}))]);
         } else {
-            f.outside(&[("element.style", json!({"ids":[f.a, f.b],"style":{"fillColor":"red"}}))]);
+            f.outside(&[("element.style", json!({"ids":[f.a, f.b],"style":{"fillColor": { "preset": "red" }}}))]);
         }
         let params = if bound { json!({"page":page.as_str(),"payload":copied,"at":[0,600]}) } else { json!({"page":page.as_str(),"payload":copied}) };
         let wrote = applies(&f, basis, "edit.paste", params).await;
@@ -90,10 +90,10 @@ async fn a_lone_elements_move_does_not_rest_on_its_container() {
 #[tokio::test(flavor = "multi_thread")]
 async fn turning_in_place_and_aligning_do_not_rest_on_what_they_do_not_read() {
     for (command, params, change, wrote) in [
-        ("element.rotate", json!({"degrees":90}), ("element.move", json!({"delta":[5,0]})), true),
-        ("element.rotate", json!({"degrees":90}), ("element.rotate", json!({"degrees":10})), false),
-        ("layout.align", json!({"edge":"left"}), ("element.set", json!({"set":{"rotation":135}})), true),
-        ("layout.align", json!({"edge":"left"}), ("element.move", json!({"delta":[5,0]})), false),
+        ("element.rotate", json!({"angle":90}), ("element.move", json!({"delta":[5,0]})), true),
+        ("element.rotate", json!({"angle":90}), ("element.rotate", json!({"angle":10})), false),
+        ("layout.align", json!({"horizontal": "left"}), ("element.set", json!({"set":{"rotation":135}})), true),
+        ("layout.align", json!({"horizontal": "left"}), ("element.move", json!({"delta":[5,0]})), false),
     ] {
         let f = Fixture::new();
         f.outside(&[("element.set", json!({"id":f.a,"set":{"rotation":45}}))]);
@@ -123,7 +123,7 @@ async fn an_ungroup_does_not_rest_on_its_members_styles() {
         if left {
             f.outside(&[("element.set", json!({"id":f.a,"set":{"parent":f.frame}}))]);
         } else {
-            f.outside(&[("element.style", json!({"ids":[f.a],"style":{"fillColor":"red"}}))]);
+            f.outside(&[("element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "red" }}}))]);
         }
         let wrote = applies(&f, basis, "arrange.ungroup", json!({"groupIds":[group.as_str()]})).await;
         assert_eq!(wrote, !left, "left={left}");

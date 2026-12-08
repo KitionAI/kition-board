@@ -273,7 +273,7 @@ fn without_at_it_goes_right_of_the_content_and_on_the_page_named() {
     let mut doc = board();
     run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 0], "size": [100, 60] }] }));
     let answer = run(&mut doc, "diagram.import", json!({ "format": "mermaid", "text": "graph\nA-->B" }));
-    let b = answer["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+    let b = [answer["area"]["x"].as_f64().unwrap()];
     assert!(b[0] >= 100.0 + 80.0 - 1e-6, "{b:?}");
     let page = run(&mut doc, "page.add", json!({}))["page"].as_str().unwrap().to_owned();
     let answer = run(&mut doc, "diagram.import", json!({ "format": "outline", "text": "- one", "page": page }));
@@ -476,7 +476,8 @@ fn the_preview_is_what_the_import_makes_and_writes_nothing() {
         assert_eq!(preview["frames"].as_u64(), Some(count(Kind::Frame)));
         // The same layout: the preview's box is the import's, both centred on the origin.
         let bounds = made.iter().filter_map(|element| doc.model().bounds(element)).reduce(Rect::union).unwrap();
-        let shown: Vec<f64> = preview["box"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        let area = |key: &str| preview["area"][key].as_f64().unwrap();
+        let shown: Vec<f64> = vec![area("x"), area("y"), area("x") + area("width"), area("y") + area("height")];
         for (a, b) in shown.iter().zip([bounds.x0, bounds.y0, bounds.x1, bounds.y1]) {
             assert!((a - b).abs() < 1e-6, "{format}: preview box {shown:?} vs import {bounds:?}");
         }

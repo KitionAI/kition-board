@@ -24,6 +24,7 @@ use kition_kit::session::{BlobSink, BlobSource, Damage, KitModel, Result};
 use serde_json::{Map, json};
 
 pub mod asset;
+pub mod color;
 pub mod element;
 pub mod file;
 pub mod geometry;

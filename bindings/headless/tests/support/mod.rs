@@ -36,7 +36,10 @@ impl Fixture {
             )
             .unwrap();
         let (a, b, child) = (made["created"][0].clone(), made["created"][1].clone(), made["created"][2].clone());
-        let frame = doc.execute("frame.add", json!({"box":[0,400,500,700],"children":[child],"title":"Frame"})).unwrap()["frame"].clone();
+        let frame = doc
+            .execute("frame.add", json!({"frame": { "x": 0, "y": 400, "width": 500, "height": 300 },"children":[child],"text":"Frame"}))
+            .unwrap()["id"]
+            .clone();
         let other_page = doc.execute("page.add", json!({"name":"Other"})).unwrap()["page"].clone();
         std::fs::write(dir.path().join("Test.kboard"), doc.save(None).unwrap()).unwrap();
         let definition = KitDefinition::from_manifest_text(include_str!("../../../../kit.json")).unwrap();

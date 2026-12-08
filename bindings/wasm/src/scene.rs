@@ -188,7 +188,9 @@ impl BoardDocument {
                 style.insert(field.to_owned(), if mixed { Value::Null } else { value });
             }
         }
-        let palette: Vec<Value> = PALETTE.iter().map(|(token, stroke, fill)| json!({ "token": token, "stroke": stroke, "fill": fill })).collect();
+        let color = kition_board_kdm::color::color_json;
+        let palette: Vec<Value> =
+            PALETTE.iter().map(|(token, stroke, fill)| json!({ "color": color(token), "stroke": color(stroke), "fill": color(fill) })).collect();
         Ok(json!({ "fields": fields, "style": style, "palette": palette }))
     }
 
@@ -284,7 +286,7 @@ impl BoardDocument {
                     .collect();
                 entry.insert("heads".into(), Value::Array(heads));
                 entry.insert("svg".into(), json!(drawn.fragment.svg));
-                entry.insert("box".into(), json!([bounds.x0, bounds.y0, bounds.x1, bounds.y1]));
+                entry.insert("area".into(), bounds.to_area());
                 if let Some(text) = &drawn.fragment.text {
                     entry.insert("text".into(), text.to_json());
                 }
@@ -455,7 +457,7 @@ impl BoardDocument {
         Ok(json!({
             "format": answer.get("format").cloned().unwrap_or(Value::Null),
             "svg": svg,
-            "box": [made.x0, made.y0, made.x1, made.y1],
+            "area": made.to_area(),
             "width": view.width(),
             "height": view.height(),
             "nodes": count(Kind::Shape),

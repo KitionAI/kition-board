@@ -4,7 +4,7 @@
 //! A picture element's `image` field holds an [`ImageRef`]: the asset reference every kit stores
 //! (`KitModel` M30, kition-kdm's [`AssetRef`]: `{ "asset": "kition-asset:<sha256>", "mime",
 //! "name"?, "size" }`) with the board's own describing members beside it, the pixel size
-//! (`"width"?, "height"?`). The board never holds the bytes: the host keeps them by the SHA-256 of
+//! (`"pixelWidth"?, "pixelHeight"?`). The board never holds the bytes: the host keeps them by the SHA-256 of
 //! the bytes (on the person's machine in the workspace's `.kition/objects/`, on Kition One in its
 //! object store) and a copy sent to someone else is packed with them by the host. The board
 //! requires `size` (M30 makes it optional), so a picture's byte count is always known.
@@ -53,8 +53,8 @@ impl ImageRef {
 
     /// Reads an `image` value; `Err` names what is wrong with it.
     pub fn parse(value: &Value) -> Result<Self, String> {
-        let object = value.as_object().ok_or("`image` must be an object { asset, mime, size, name?, width?, height? }")?;
-        if let Some(unknown) = object.keys().find(|key| !matches!(key.as_str(), "asset" | "mime" | "size" | "name" | "width" | "height")) {
+        let object = value.as_object().ok_or("`image` must be an object { asset, mime, size, name?, pixelWidth?, pixelHeight? }")?;
+        if let Some(unknown) = object.keys().find(|key| !matches!(key.as_str(), "asset" | "mime" | "size" | "name" | "pixelWidth" | "pixelHeight")) {
             return Err(format!("`image` has no field `{unknown}`"));
         }
         let reference = object.get("asset").and_then(Value::as_str).ok_or("`image.asset` must be a kition-asset:<sha256> reference")?;
@@ -79,24 +79,24 @@ impl ImageRef {
                 .map(Some)
                 .ok_or_else(|| format!("`image.{field}` must be a whole number of pixels above 0")),
         };
-        let pixels = match (side("width")?, side("height")?) {
+        let pixels = match (side("pixelWidth")?, side("pixelHeight")?) {
             (Some(w), Some(h)) => Some((w, h)),
             (None, None) => None,
-            _ => return Err("`image.width` and `image.height` go together".into()),
+            _ => return Err("`image.pixelWidth` and `image.pixelHeight` go together".into()),
         };
         Ok(Self { hash: hash.to_owned(), mime: mime.to_owned(), size, name, pixels })
     }
 
     /// The stored value: the asset reference `{ asset, mime, name?, size }` (M30) with the pixel
-    /// size beside it, `width?, height?`. A member that is not set is left out (M28).
+    /// size beside it, `pixelWidth?, pixelHeight?`. A member that is not set is left out (M28).
     pub fn to_json(&self) -> Value {
         let mut out = match serde_json::to_value(self.asset_ref()) {
             Ok(Value::Object(object)) => object,
             _ => serde_json::Map::new(),
         };
         if let Some((w, h)) = self.pixels {
-            out.insert("width".into(), json!(w));
-            out.insert("height".into(), json!(h));
+            out.insert("pixelWidth".into(), json!(w));
+            out.insert("pixelHeight".into(), json!(h));
         }
         Value::Object(out)
     }
@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn an_image_value_round_trips_and_refuses_bytes_paths_and_blobs() {
-        let value = json!({ "asset": asset_ref(HASH), "mime": "image/png", "size": 67, "name": "chart.png", "width": 640, "height": 480 });
+        let value = json!({ "asset": asset_ref(HASH), "mime": "image/png", "size": 67, "name": "chart.png", "pixelWidth": 640, "pixelHeight": 480 });
         let image = ImageRef::parse(&value).unwrap();
         assert_eq!(image.hash, HASH);
         assert_eq!(image.pixels, Some((640, 480)));
@@ -136,7 +136,7 @@ mod tests {
         assert!(ImageRef::parse(&json!({ "asset": asset_ref(HASH), "mime": "image/png", "size": 1, "data": "iVBO" })).is_err());
         assert!(ImageRef::parse(&json!({ "asset": asset_ref(HASH), "mime": "text/plain", "size": 1 })).is_err());
         assert!(ImageRef::parse(&json!({ "asset": asset_ref(HASH), "mime": "image/png" })).is_err());
-        assert!(ImageRef::parse(&json!({ "asset": asset_ref(HASH), "mime": "image/png", "size": 1, "width": 3 })).is_err());
-        assert!(ImageRef::parse(&json!({ "asset": asset_ref(HASH), "mime": "image/png", "size": 1, "width": 0, "height": 3 })).is_err());
+        assert!(ImageRef::parse(&json!({ "asset": asset_ref(HASH), "mime": "image/png", "size": 1, "pixelWidth": 3 })).is_err());
+        assert!(ImageRef::parse(&json!({ "asset": asset_ref(HASH), "mime": "image/png", "size": 1, "pixelWidth": 0, "pixelHeight": 3 })).is_err());
     }
 }

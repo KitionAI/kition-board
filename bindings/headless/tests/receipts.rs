@@ -16,7 +16,7 @@ fn bytes(label: &str, receipt: &Value) {
 #[tokio::test(flavor = "multi_thread")]
 async fn property_move_parent_and_uniform_offset_receipt_sizes() {
     let f = Fixture::new();
-    let receipt = f.write(f.basis().await, "element.style", json!({"ids":[f.a],"style":{"fillColor":"blue"}})).await.unwrap();
+    let receipt = f.write(f.basis().await, "element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "blue" }}})).await.unwrap();
     bytes("one-property", &receipt);
     let receipt = f.write(f.basis().await, "element.move", json!({"ids":[f.a],"delta":[10,20]})).await.unwrap();
     bytes("one-move", &receipt);

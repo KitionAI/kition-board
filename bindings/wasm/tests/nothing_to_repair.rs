@@ -159,7 +159,7 @@ fn edit(doc: &mut BoardDocument, rng: &mut Rng, origin: &Origin) -> Option<&'sta
             let file = ["notes/plan.md", "data/table.ktable", "docs/brief.pdf", "boards/other.kboard"][rng.below(4)];
             ("card", "card.add", json!({ "file": file, "position": [value % 1200, value % 800] }))
         }
-        (17, Some(id)) => ("rotate", "element.rotate", json!({ "ids": [id], "degrees": (value % 90) as f64 })),
+        (17, Some(id)) => ("rotate", "element.rotate", json!({ "ids": [id], "angle": (value % 90) as f64 })),
         _ => return None,
     };
     doc.execute_as(command, params, origin).is_ok().then_some(label)

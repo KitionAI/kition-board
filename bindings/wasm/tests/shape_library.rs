@@ -23,7 +23,7 @@ fn shape(doc: &mut BoardDocument, shape: &str) -> String {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeType": shape, "position": [100, 100], "size": [200, 120], "strokeColor": "#000000", "fillStyle": "none" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeType": shape, "position": [100, 100], "size": [200, 120], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
         )
         .unwrap();
     made["created"][0].as_str().unwrap().to_owned()
@@ -63,7 +63,7 @@ fn open_shapes_are_not_filled() {
         let made = doc
             .execute(
                 "element.add",
-                json!({ "elements": [{ "kind": "shape", "shapeType": name, "position": [100, 100], "size": [200, 120], "fillColor": "#000000", "fillStyle": "solid" }] }),
+                json!({ "elements": [{ "kind": "shape", "shapeType": name, "position": [100, 100], "size": [200, 120], "fillColor": { "rgb": "#000000" }, "fillStyle": "solid" }] }),
             )
             .unwrap();
         let svg = fragment(&doc, made["created"][0].as_str().unwrap());

@@ -9,7 +9,7 @@ fn property_and_delta_premises_hold_only_the_facts_the_command_uses() {
     let mut doc = BoardDocument::create("Premises.kboard", 800, 600).unwrap();
     let id = doc.execute("element.add", json!({"elements":[{"kind":"shape","position":[0,0]}]})).unwrap()["created"][0].clone();
     for (command, params, expected) in [
-        ("element.style", json!({"ids":[id],"style":{"fillColor":"blue"}}), vec!["fillColor", "kind", "locked"]),
+        ("element.style", json!({"ids":[id],"style":{"fillColor": { "preset": "blue" }}}), vec!["fillColor", "kind", "locked"]),
         ("element.setText", json!({"id":id,"text":"New"}), vec!["kind", "locked", "text"]),
         ("element.set", json!({"id":id,"set":{"rotation":45}}), vec!["kind", "locked", "rotation"]),
         ("element.move", json!({"ids":[id],"delta":[10,0]}), vec!["kind", "locked", "position"]),
@@ -37,7 +37,7 @@ fn parent_moves_hold_children_and_connector_binding_holds_the_other_target() {
         )
         .unwrap();
     let (a, b) = (made["created"][0].clone(), made["created"][1].clone());
-    let frame = doc.execute("frame.add", json!({"box":[0,0,300,300],"children":[a]})).unwrap()["frame"].clone();
+    let frame = doc.execute("frame.add", json!({"frame": { "x": 0, "y": 0, "width": 300, "height": 300 },"children":[a]})).unwrap()["id"].clone();
     let connector = doc.execute("connector.add", json!({"from":{"element":a},"to":{"element":b}})).unwrap()["created"][0].clone();
     let under = doc.under("element.move", &json!({"ids":[frame],"delta":[20,0]})).unwrap().unwrap();
     assert!(under.premises.iter().any(|premise| premise.id == a && premise.fields.as_ref().unwrap().iter().any(|field| field == "position")));

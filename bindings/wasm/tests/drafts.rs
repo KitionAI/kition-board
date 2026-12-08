@@ -152,7 +152,8 @@ fn a_restored_state_is_one_step_of_the_persons_undo_and_undoes_exactly() {
 fn a_merge_the_repair_takes_back_whole_records_nothing() {
     let mut doc = board();
     let mine = shape(&mut doc, 10.0, 10.0, None);
-    let frame = doc.execute("frame.add", json!({ "box": [500, 0, 900, 300] })).unwrap()["frame"].as_str().unwrap().to_owned();
+    let frame =
+        doc.execute("frame.add", json!({ "frame": { "x": 500, "y": 0, "width": 400, "height": 300 } })).unwrap()["id"].as_str().unwrap().to_owned();
     let (mut draft, base) = draft_of(&doc);
     let agent = Origin::agent("agent:test");
     draft.execute_as("element.set", json!({ "id": mine, "set": { "parent": frame } }), &agent).unwrap();

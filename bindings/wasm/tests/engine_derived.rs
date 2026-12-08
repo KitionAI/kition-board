@@ -69,7 +69,7 @@ fn alignment_answers_only_what_it_moves() {
     let (a, b) = (made[0].clone(), made[1].clone());
     let connector = created(&run(&mut doc, "connector.add", json!({"from":{"element":a},"to":{"element":b}})))[0].clone();
     let before = doc.session().replica().get(&ObjectId::from_string(&connector), "waypoints").unwrap();
-    let answer = run(&mut doc, "layout.align", json!({"ids":[a, b, connector],"edge":"top"}));
+    let answer = run(&mut doc, "layout.align", json!({"ids":[a, b, connector],"vertical": "top"}));
     let moved: Vec<&str> = answer["moved"].as_array().unwrap().iter().map(|id| id.as_str().unwrap()).collect();
     assert_eq!(moved, vec![b.as_str()], "{answer}");
     assert_eq!(doc.session().replica().get(&ObjectId::from_string(&connector), "waypoints").unwrap(), before);

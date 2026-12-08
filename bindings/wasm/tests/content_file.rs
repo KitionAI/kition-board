@@ -63,13 +63,13 @@ fn board_with_history() -> (BoardDocument, String, Version) {
     doc.session_mut()
         .execute(&Origin::person("person:test"), |_, tx| {
             tx.text_insert(&id, "text", 4, TYPED_THEN_DELETED)?;
-            Ok(tx.set(&id, "fillColor", json!(OVERWRITTEN))?)
+            Ok(tx.set(&id, "fillColor", json!({ "preset": OVERWRITTEN }))?)
         })
         .unwrap();
     doc.session_mut()
         .execute(&Origin::person("person:test"), |_, tx| {
             tx.text_delete(&id, "text", 4, TYPED_THEN_DELETED.chars().count())?;
-            Ok(tx.set(&id, "fillColor", json!("#ffcc00"))?)
+            Ok(tx.set(&id, "fillColor", json!({ "rgb": "#FFCC00" }))?)
         })
         .unwrap();
     doc.execute("element.delete", json!({ "ids": [gone] })).unwrap();

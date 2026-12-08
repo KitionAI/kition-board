@@ -62,24 +62,30 @@ fn every_fixture_and_representative_command_reopens_as_the_exact_in_memory_state
             &mut commands,
         );
         let (a, b) = (made["created"][0].clone(), made["created"][1].clone());
-        let frame = run(&mut doc, "frame.add", json!({"box":[-10.1,-10.2,300.3,300.4],"children":[a]}), &mut commands)["frame"].clone();
+        let frame = run(
+            &mut doc,
+            "frame.add",
+            json!({"frame": { "x": -10.1, "y": -10.2, "width": 310.4, "height": 310.6 },"children":[a]}),
+            &mut commands,
+        )["id"]
+            .clone();
         for (command, params) in [
             ("element.style", json!({"ids":[a,b],"style":{"opacity":0.123456789123,"fontSize":27.123456789}})),
             ("element.move", json!({"ids":[frame],"delta":[1.0/7.0,1.0/3.0]})),
-            ("element.resize", json!({"id":a,"box":[0.123,0.456,120.789,60.012]})),
-            ("element.rotate", json!({"ids":[a],"degrees":17.123456789})),
+            ("element.resize", json!({"id":a,"frame": { "x": 0.123, "y": 0.456, "width": 120.666, "height": 59.556 }})),
+            ("element.rotate", json!({"ids":[a],"angle":17.123456789})),
             ("element.setText", json!({"id":b,"text":"Changed text"})),
             ("text.mark", json!({"id":b,"range":[0,7],"mark":"bold","value":true})),
             ("frame.fit", json!({"id":frame,"padding":12.3456789})),
-            ("layout.align", json!({"ids":[a,b],"edge":"top"})),
+            ("layout.align", json!({"ids":[a,b],"vertical": "top"})),
             ("layout.stack", json!({"ids":[a,b],"axis":"horizontal","gap":1.0/3.0})),
         ] {
             run(&mut doc, command, params, &mut commands);
         }
         let connector =
-            run(&mut doc, "connector.add", json!({"from":{"element":a},"to":{"element":b},"label":"Edge"}), &mut commands)["created"][0].clone();
+            run(&mut doc, "connector.add", json!({"from":{"element":a},"to":{"element":b},"text":"Edge"}), &mut commands)["created"][0].clone();
         for (command, params) in [
-            ("connector.setLabel", json!({"id":connector,"text":"Next","position":1.0/3.0})),
+            ("connector.setLabel", json!({"id":connector,"text":"Next","labelPosition":1.0/3.0})),
             ("connector.setWaypoints", json!({"id":connector,"waypoints":[[222.222,111.111]]})),
             ("connector.bind", json!({"id":connector,"terminal":"end","to":{"point":[500.123456789,300.987654321]}})),
         ] {

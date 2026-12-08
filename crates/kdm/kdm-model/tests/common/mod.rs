@@ -56,11 +56,11 @@ pub fn add(tx: &mut Tx<'_>, page: &ObjectId, element: Value) -> ObjectId {
 }
 
 pub fn shape(x: f64, y: f64, w: f64, h: f64) -> Value {
-    json!({ "kind": "shape", "position": { "x": x, "y": y }, "size": { "w": w, "h": h } })
+    json!({ "kind": "shape", "position": { "x": x, "y": y }, "size": { "width": w, "height": h } })
 }
 
 pub fn frame(x: f64, y: f64, w: f64, h: f64) -> Value {
-    json!({ "kind": "frame", "position": { "x": x, "y": y }, "size": { "w": w, "h": h } })
+    json!({ "kind": "frame", "position": { "x": x, "y": y }, "size": { "width": w, "height": h } })
 }
 
 /// A connector from `from` (bound at `anchor`) to a free point.

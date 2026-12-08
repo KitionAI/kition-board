@@ -92,7 +92,7 @@ fn labels_wrap_inside_the_shape_and_centre_each_line() {
 #[test]
 fn styles_fill_dash_and_opacity() {
     let mut board = Board::new();
-    let id = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [100, 100], "fillColor": "purple", "fillStyle": "pattern", "dashStyle": "dashed", "opacity": 0.5, "strokeColor": "#336699" }));
+    let id = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [100, 100], "fillColor": { "preset": "purple" }, "fillStyle": "pattern", "dashStyle": "dashed", "opacity": 0.5, "strokeColor": { "rgb": "#336699" } }));
     let svg = board.svg(&id);
     assert!(svg.contains("<pattern id=\"kb-hatch-"), "{svg}");
     assert!(svg.contains("stroke-dasharray=\"8 5.5\""));
@@ -119,7 +119,7 @@ fn text_frames_cards_and_pictures() {
     assert!(piece.svg.contains(">Sprint</tspan>"));
     assert!(piece.bounds.y0 < -10.0, "the title sits above the frame: {:?}", piece.bounds);
 
-    let card = board.run("card.add", json!({ "file": "notes/Plan.ktable", "position": [0, 0], "size": [320, 200], "caption": "Budget" }));
+    let card = board.run("card.add", json!({ "file": "notes/Plan.ktable", "position": [0, 0], "size": [320, 200], "text": "Budget" }));
     let card = card["created"][0].as_str().unwrap().to_owned();
     let piece = board.fragment(&card, Lod::Full, Pictures::Reference);
     assert!(piece.svg.contains(">Plan.ktable</tspan>") && piece.svg.contains(">notes/Plan.ktable</tspan>"), "{}", piece.svg);
@@ -159,7 +159,7 @@ fn strokes_and_connectors_are_in_world_coordinates() {
     let b = board.create(json!({ "kind": "shape", "position": [300, 0], "size": [100, 100] }));
     let link = board.run(
         "connector.add",
-        json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] }, "label": "next", "startArrowhead": "dot" }),
+        json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] }, "text": "next", "startArrowhead": "dot" }),
     );
     let link = link["created"][0].as_str().unwrap().to_owned();
     let piece = board.fragment(&link, Lod::Full, Pictures::Reference);
@@ -203,7 +203,7 @@ fn revisions_move_with_the_look_not_the_place() {
     let changed: Vec<&str> = moved["fragments"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
     assert_eq!(changed, [link.as_str()], "moving a shape keeps its fragment; its connector's route changes");
 
-    board.run("element.style", json!({ "ids": [b], "style": { "fillColor": "green" } }));
+    board.run("element.style", json!({ "ids": [b], "style": { "fillColor": { "preset": "green" } } }));
     let styled = ask(&board, &mut revisions, known);
     assert!(styled["fragments"].as_array().unwrap().iter().any(|f| f["id"] == b.as_str()));
     assert!(revisions.answer(board.model(), &json!({ "ids": vec!["x"; 501] }), &board.blobs).is_err());
@@ -219,8 +219,8 @@ fn pixel(rgba: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
 #[test]
 fn the_raster_draws_the_same_scene() {
     let mut board = Board::new();
-    board.create(json!({ "kind": "shape", "position": [100, 100], "size": [200, 100], "fillColor": "purple" }));
-    board.create(json!({ "kind": "shape", "position": [400, 100], "size": [100, 100], "fillColor": "#ff0000", "rotation": 45 }));
+    board.create(json!({ "kind": "shape", "position": [100, 100], "size": [200, 100], "fillColor": { "preset": "purple" } }));
+    board.create(json!({ "kind": "shape", "position": [400, 100], "size": [100, 100], "fillColor": { "rgb": "#FF0000" }, "rotation": 45 }));
     let page = board.model().pages()[0].clone();
     let frame = area(board.model(), Some(&page));
     assert_eq!((frame.x, frame.y, frame.unit, frame.width, frame.height), (60.0, 39.0, 1.0, 1920, 1080));
@@ -347,7 +347,7 @@ fn sticky_text_reads_on_the_stickys_own_fill_in_both_schemes() {
     }
     // A light sticky is drawn as before in the light scheme and its exports.
     let light = board.create(
-        json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": "#fff9b1" }),
+        json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": { "rgb": "#FFF9B1" } }),
     );
     let element = board.model().element(&ObjectId::from_string(&light)).unwrap();
     let svg =
@@ -358,6 +358,6 @@ fn sticky_text_reads_on_the_stickys_own_fill_in_both_schemes() {
     let token = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me" }));
     assert_eq!(label_fill(&board.svg(&token)), "var(--kb-stroke-ink, #1e1e1e)");
     // A text colour of the file's own is the file's, whatever the fill.
-    let own = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": "#fff9b1", "strokeColor": "#336699" }));
+    let own = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": { "rgb": "#FFF9B1" }, "strokeColor": { "rgb": "#336699" } }));
     assert_eq!(label_fill(&board.svg(&own)), "#336699");
 }

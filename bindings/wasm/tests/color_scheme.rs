@@ -21,7 +21,7 @@ fn board() -> BoardDocument {
                 { "kind": "shape", "position": [100, 100], "size": [400, 240], "text": "Plan the launch" },
                 { "kind": "shape", "position": [900, 100], "size": [300, 300], "shapeStyle": "sticky", "text": "Ask Ana" },
                 { "kind": "text", "position": [100, 600], "text": "Notes for the week" },
-                { "kind": "shape", "position": [900, 600], "size": [200, 200], "fillColor": "#ff0000" },
+                { "kind": "shape", "position": [900, 600], "size": [200, 200], "fillColor": { "rgb": "#FF0000" } },
             ] }),
         )
         .unwrap();

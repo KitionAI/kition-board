@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 /// A picture's asset reference, as the host's asset store answers it.
 fn picture_value() -> Value {
-    json!({ "asset": format!("kition-asset:{}", "5e".repeat(32)), "mime": "image/png", "size": 70, "width": 1, "height": 1 })
+    json!({ "asset": format!("kition-asset:{}", "5e".repeat(32)), "mime": "image/png", "size": 70, "pixelWidth": 1, "pixelHeight": 1 })
 }
 
 fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {

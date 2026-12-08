@@ -52,7 +52,7 @@ async fn page_copy_and_delete_hold_the_addressable_elements_they_consume() {
     for command in ["page.duplicate", "page.delete"] {
         let f = Fixture::new();
         let basis = f.basis().await;
-        f.outside(&[("element.style", json!({"ids":[f.a],"style":{"fillColor":"red"}}))]);
+        f.outside(&[("element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "red" }}}))]);
         let before = f.file();
         let error = f.write(basis, command, json!({"page":f.page})).await.unwrap_err();
         conflict(&error, &f.a, "changed");

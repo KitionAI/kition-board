@@ -110,11 +110,11 @@ pub fn opt_point(params: &Value, key: &str) -> Result<Option<Point>> {
     }
 }
 
-/// A size: `[w, h]` or `{ "w", "h" }`, each in [0, MAX_DIMENSION].
+/// A size: `[width, height]` or `{ "width", "height" }`, each in [0, MAX_DIMENSION].
 pub fn size(value: &Value, what: &str) -> Result<Size> {
     let (w, h) = match value {
         Value::Array(pair) if pair.len() == 2 => (pair.first(), pair.get(1)),
-        Value::Object(map) => (map.get("w"), map.get("h")),
+        Value::Object(map) => (map.get("width"), map.get("height")),
         _ => (None, None),
     };
     let w = number(w.unwrap_or(&Value::Null), what)?;
@@ -134,19 +134,21 @@ pub fn points(value: &Value, what: &str, max: usize) -> Result<Vec<Point>> {
     list.iter().map(|item| point(item, what)).collect()
 }
 
-/// A box `[x0, y0, x1, y1]` with a positive size.
-pub fn rect(value: &Value, what: &str) -> Result<kition_board_kdm::Rect> {
-    let list = value.as_array().filter(|list| list.len() == 4).ok_or_else(|| invalid(format!("`{what}` must be [x0, y0, x1, y1]")))?;
-    let mut numbers = [0.0; 4];
-    for (slot, item) in numbers.iter_mut().zip(list) {
-        *slot = coordinate(number(item, what)?, what)?;
+/// A position and size `{ x, y, width, height }` in board units: the box it spans, and the size as
+/// written (so a stored size reads back as it was given).
+pub fn frame(value: &Value, what: &str) -> Result<(kition_board_kdm::Rect, Size)> {
+    let shape = || invalid(format!("`{what}` must be {{ x, y, width, height }} in board units"));
+    let object = value.as_object().ok_or_else(shape)?;
+    if let Some(unknown) = object.keys().find(|key| !matches!(key.as_str(), "x" | "y" | "width" | "height")) {
+        return Err(invalid(format!("`{what}.{unknown}` is not a member of a frame; write {{ x, y, width, height }}")));
     }
-    let [x0, y0, x1, y1] = numbers;
-    let rect = kition_board_kdm::Rect::new(x0, y0, x1, y1);
-    if rect.width() > MAX_DIMENSION || rect.height() > MAX_DIMENSION {
-        return Err(invalid(format!("`{what}` is larger than {MAX_DIMENSION} on a side")));
+    let member = |key: &str| -> Result<f64> { number(object.get(key).ok_or_else(shape)?, &format!("{what}.{key}")) };
+    let (x, y) = (coordinate(member("x")?, what)?, coordinate(member("y")?, what)?);
+    let (width, height) = (member("width")?, member("height")?);
+    if !(0.0..=MAX_DIMENSION).contains(&width) || !(0.0..=MAX_DIMENSION).contains(&height) {
+        return Err(invalid(format!("`{what}.width` and `{what}.height` must be between 0 and {MAX_DIMENSION}")));
     }
-    Ok(rect)
+    Ok((kition_board_kdm::Rect::new(x, y, coordinate(x + width, what)?, coordinate(y + height, what)?), Size::new(width, height)))
 }
 
 /// The page a command works on: `page` when given, else the active page.

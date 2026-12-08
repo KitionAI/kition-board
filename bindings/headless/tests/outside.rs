@@ -60,7 +60,7 @@ async fn destination_frame_moved_away_refuses_the_point_addressed_reparent() {
 #[tokio::test(flavor = "multi_thread")]
 async fn equal_area_frame_order_changes_are_not_replayed_as_if_unchanged() {
     let f = Fixture::new();
-    f.outside(&[("frame.add", json!({"page":f.page,"box":[0,400,500,700],"title":"Second"}))]);
+    f.outside(&[("frame.add", json!({"page":f.page,"frame": { "x": 0, "y": 400, "width": 500, "height": 300 },"text":"Second"}))]);
     let basis = f.basis().await;
     f.outside(&[("element.reorder", json!({"ids":[f.frame],"placement":"front"}))]);
     let before = f.file();
@@ -103,7 +103,10 @@ async fn a_move_allows_a_field_write_by_id_and_refuses_a_point_dependent_move() 
             assert_eq!(f.file(), bytes);
         } else {
             f.write(basis, "element.style", fill(&f.a, "blue")).await.unwrap();
-            assert_eq!(f.doc().model().element(&ObjectId::from_string(f.a.as_str().unwrap())).unwrap().register("fillColor"), Some(&json!("blue")));
+            assert_eq!(
+                f.doc().model().element(&ObjectId::from_string(f.a.as_str().unwrap())).unwrap().register("fillColor"),
+                Some(&json!({ "preset": "blue" }))
+            );
         }
         f.shutdown().await;
     }

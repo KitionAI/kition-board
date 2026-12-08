@@ -43,7 +43,7 @@ fn a_connectors_route_holds_the_outline_of_the_shapes_it_ends_on() {
     let text = doc.execute("connector.add", json!({"from":{"element":c},"to":{"element":t}})).unwrap()["created"][0].clone();
     // Aligning the connectors moves them by their bounds, whose ends are on A's, B's and C's
     // outlines and on T's box.
-    let params = json!({"ids":[k, text],"edge":"left"});
+    let params = json!({"ids":[k, text],"horizontal": "left"});
     for (id, name) in [(&a, "A"), (&b, "B"), (&c, "C")] {
         let fields = held(&doc, "layout.align", &params, id);
         assert!(holds(&fields, "shapeType") && holds(&fields, "~bounds"), "{name}: {fields:?}");
@@ -51,7 +51,7 @@ fn a_connectors_route_holds_the_outline_of_the_shapes_it_ends_on() {
     let fields = held(&doc, "layout.align", &params, &t);
     assert!(!holds(&fields, "shapeType") && holds(&fields, "~bounds"), "T ends on its box: {fields:?}");
     // Aligning the shapes themselves reads their boxes, not their outlines.
-    let fields = held(&doc, "layout.align", &json!({"ids":[a, c],"edge":"left"}), &a);
+    let fields = held(&doc, "layout.align", &json!({"ids":[a, c],"horizontal": "left"}), &a);
     assert!(!holds(&fields, "shapeType"), "{fields:?}");
 }
 

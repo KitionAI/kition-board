@@ -107,7 +107,7 @@ fn a_run_sets_each_steps_page_and_puts_the_editor_back() {
     // By number, as the agent's tools pass a run's `target`: Later is page 3.
     assert_eq!(pages(&mut kit, &id)[2].0, later);
     kit.context_set(&id, &params(json!({ "part": { "page": 3 } }))).unwrap();
-    run(&mut kit, &id, "frame.add", json!({ "box": [0, 0, 300, 200], "title": "Q4" }), Origin::Agent);
+    run(&mut kit, &id, "frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 300, "height": 200 }, "text": "Q4" }), Origin::Agent);
     kit.context_restore(&id, &saved).unwrap();
     assert_eq!(kit.context_get(&id).unwrap(), saved, "the editor shows the person's page again");
     assert_eq!(counts(&mut kit, &id), [("Plan".to_owned(), 1), ("Ideas".to_owned(), 2), ("Later".to_owned(), 1)]);

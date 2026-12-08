@@ -135,8 +135,8 @@ pub fn sprint(doc: &mut BoardDocument, page: Option<&str>) -> Result<Vec<String>
         }
         params
     };
-    let frame = doc.execute("frame.add", on(json!({ "box": [0, 0, 640, 320], "title": "Sprint" })))?;
-    let frame = frame.get("frame").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let frame = doc.execute("frame.add", on(json!({ "frame": { "x": 0, "y": 0, "width": 640, "height": 320 }, "text": "Sprint" })))?;
+    let frame = frame.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
     let node = |doc: &mut BoardDocument, x: f64, text: &str| {
         let element = json!({ "kind": "shape", "position": [x, 120.0], "size": [160, 80], "parent": frame, "shapeStyle": "flowNode", "text": text });
         doc.execute("element.add", on(json!({ "elements": [element] }))).map(|answer| created(&answer))
@@ -299,8 +299,8 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     elements: &["01a16848-e64e-745b-b4c7-e7b7fab47290", "01a16848-e64e-745b-b4c7-e7b8a9e4dced"],
                 },
                 |doc| {
-                    let frame = doc.execute("frame.add", json!({ "box": [0, 0, 300, 200], "title": "Sprint" }))?;
-                    let frame = frame.get("frame").and_then(Value::as_str).unwrap_or_default().to_owned();
+                    let frame = doc.execute("frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 300, "height": 200 }, "text": "Sprint" }))?;
+                    let frame = frame.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
                     let late = shape(doc, 250.0, 150.0, json!({ "parent": frame, "text": "Late" }))?;
                     Ok(vec![frame, late])
                 },
@@ -385,8 +385,8 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     elements: &["01a16848-e64f-70b4-bee6-7d8d7d5bdd75"],
                 },
                 |doc| {
-                    let frame = doc.execute("frame.add", json!({ "box": [0, 0, 300, 200], "title": "Later" }))?;
-                    Ok(vec![frame.get("frame").and_then(Value::as_str).unwrap_or_default().to_owned()])
+                    let frame = doc.execute("frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 300, "height": 200 }, "text": "Later" }))?;
+                    Ok(vec![frame.get("id").and_then(Value::as_str).unwrap_or_default().to_owned()])
                 },
             )?,
         ),

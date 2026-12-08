@@ -104,16 +104,16 @@ fn clean(doc: &mut BoardDocument, ids: &[String], connectors: &[String]) {
 fn flowchart() -> Value {
     json!({
         "nodes": [
-            { "key": "start", "text": "Start", "shape": "pill" },
+            { "key": "start", "text": "Start", "shapeType": "pill" },
             { "key": "collect", "text": "Collect requirements" },
             { "key": "review", "text": "Review with the team" },
-            { "key": "approved", "text": "Approved?", "shape": "diamond" },
+            { "key": "approved", "text": "Approved?", "shapeType": "diamond" },
             { "key": "revise", "text": "Revise the plan" },
             { "key": "build", "text": "Build it" },
             { "key": "test", "text": "Test" },
-            { "key": "pass", "text": "Do the tests pass?", "shape": "diamond" },
+            { "key": "pass", "text": "Do the tests pass?", "shapeType": "diamond" },
             { "key": "fix", "text": "Fix the bugs" },
-            { "key": "release", "text": "Release", "shape": "pill" }
+            { "key": "release", "text": "Release", "shapeType": "pill" }
         ],
         "edges": [
             { "from": "start", "to": "collect" },
@@ -305,7 +305,7 @@ fn bad_and_hostile_diagrams_are_refused_with_typed_errors() {
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "edges": [{ "from": "a" }] }), "edge 0 needs `to`");
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "edges": [{ "from": "a", "to": "b", "weight": 3 }] }), "has no `weight`");
     refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "x": 1 }] }), "node `a` has no `x`");
-    refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "shape": "blob" }] }), "`shape` must be one of");
+    refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "shapeType": "blob" }] }), "`shapeType` must be one of");
     refused(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "a", "text": 12 }] }), "`text` must be a string");
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "edges": "a-b" }), "`edges`");
     refused(&mut doc, "diagram.add", json!({ "nodes": two(), "direction": "sideways" }), "`direction`");
@@ -338,7 +338,7 @@ fn messy(doc: &mut BoardDocument) -> (Vec<String>, Vec<String>) {
     let mut connectors = Vec::new();
     for (a, b, label) in [(0, 1, ""), (1, 2, "then"), (2, 3, ""), (0, 3, ""), (3, 4, "done"), (4, 0, "")] {
         let answer =
-            run(doc, "connector.add", json!({ "from": { "element": ids[a] }, "to": { "element": ids[b] }, "label": label, "type": "elbow" }));
+            run(doc, "connector.add", json!({ "from": { "element": ids[a] }, "to": { "element": ids[b] }, "text": label, "connectorType": "elbow" }));
         connectors.push(id_list(&answer["created"]).remove(0));
     }
     (ids, connectors)
@@ -402,7 +402,7 @@ fn tidy_leaves_locked_grouped_turned_and_mind_map_elements_where_they_are() {
     run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Child" }));
     run(&mut doc, "element.lock", json!({ "ids": [locked], "locked": true }));
     run(&mut doc, "arrange.group", json!({ "ids": [g1, g2] }));
-    run(&mut doc, "element.rotate", json!({ "ids": [turned], "degrees": 30 }));
+    run(&mut doc, "element.rotate", json!({ "ids": [turned], "angle": 30 }));
     let kept: Vec<(String, Rect)> = [locked, g1, g2, turned, loose, root].iter().map(|id| ((*id).clone(), rect(&doc, id))).collect();
     // The whole page: the connected boxes, without a selection.
     let answer = run(&mut doc, "layout.apply", json!({}));
@@ -433,7 +433,10 @@ fn tidy_keeps_a_frame_s_elements_in_it_and_grows_the_frame() {
     let mut doc = board();
     let (ids, connectors) = messy(&mut doc);
     let frame =
-        run(&mut doc, "frame.add", json!({ "box": [60, 60, 400, 300], "children": ids, "title": "Flow" }))["frame"].as_str().unwrap().to_owned();
+        run(&mut doc, "frame.add", json!({ "frame": { "x": 60, "y": 60, "width": 340, "height": 240 }, "children": ids, "text": "Flow" }))["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
     let answer = run(&mut doc, "layout.apply", json!({ "ids": [frame] }));
     assert_eq!(layout_codes(&doc), Vec::<String>::new(), "{answer}");
     clean(&mut doc, &ids, &connectors);

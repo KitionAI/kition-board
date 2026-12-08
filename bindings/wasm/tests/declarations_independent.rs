@@ -106,7 +106,10 @@ pub fn fixture() -> (BoardDocument, Vec<(String, String)>) {
     let (a, b, c, g1, g2, l, m) = (&made[0], &made[1], &made[3], &made[4], &made[5], &made[6], &made[7]);
     let k = created(&doc.execute("connector.add", json!({"page":page,"from":{"element":a},"to":{"element":b}})).unwrap())[0].clone();
     role("$K", k);
-    let f = text_of(&doc.execute("frame.add", json!({"page":page,"box":[0,400,500,700],"children":[c],"title":"Frame"})).unwrap()["frame"]);
+    let f = text_of(
+        &doc.execute("frame.add", json!({"page":page,"frame": { "x": 0, "y": 400, "width": 500, "height": 300 },"children":[c],"text":"Frame"}))
+            .unwrap()["id"],
+    );
     role("$F", f);
     let g = doc.execute("arrange.group", json!({"ids":[g1,g2]})).unwrap();
     role("$G", text_of(&g["group"]));
@@ -414,7 +417,10 @@ fn nested_fixture() -> (BoardDocument, Vec<(String, String)>) {
     let (mut doc, mut roles) = fixture();
     let ids: BTreeMap<_, _> = roles.iter().cloned().collect();
     let fg = doc.execute("arrange.group", json!({"ids":[ids["$F"]]})).unwrap()["group"].clone();
-    let gf = doc.execute("frame.add", json!({"page":ids["$P"],"box":[650,250,1150,650],"children":[ids["$G"]]})).unwrap()["frame"].clone();
+    let gf = doc
+        .execute("frame.add", json!({"page":ids["$P"],"frame": { "x": 650, "y": 250, "width": 500, "height": 400 },"children":[ids["$G"]]}))
+        .unwrap()["id"]
+        .clone();
     for (child, parent) in [("$T", "$F"), ("$A", "$F"), ("$B", "$G")] {
         doc.execute("element.set", json!({"id":ids[child],"set":{"parent":ids[parent]}})).unwrap();
     }
@@ -562,10 +568,15 @@ const ROWS: &[Row] = &[
     ),
     // frame.add: as create; with `children`, each one's lock, its place (the frame goes in at
     // the first member's index) and its `parent`, replaced.
-    r("frame.add", r#"{"page":"$P","box":[0,0,100,100],"title":"New"}"#, "part", &[("$P", "-", "-")]),
+    r("frame.add", r#"{"page":"$P","frame": { "x": 0, "y": 0, "width": 100, "height": 100 },"text":"New"}"#, "part", &[("$P", "-", "-")]),
     // pinned from the declaration after review: the frame goes in at its first member's index
     // wherever that is, so the member's index is no premise (the reading held `elements`).
-    r("frame.add", r#"{"page":"$P","box":[0,0,400,400],"children":["$A"]}"#, "part", &[("$P", "-", "-"), ("$A", "locked", "parent")]),
+    r(
+        "frame.add",
+        r#"{"page":"$P","frame": { "x": 0, "y": 0, "width": 400, "height": 400 },"children":["$A"]}"#,
+        "part",
+        &[("$P", "-", "-"), ("$A", "locked", "parent")],
+    ),
     // stroke.add: the page, the points given.
     r("stroke.add", r#"{"page":"$P","points":[[0,0],[10,10]]}"#, "part", &[("$P", "-", "-")]),
     // connector.add: an `element` end by id, on the page, bindable; its box (position, size,
@@ -619,7 +630,7 @@ const ROWS: &[Row] = &[
     // own data (keys, texts, shapes; an edge's ends name keys of the list, not elements); `at` is the
     // centre, without it right of the content; without `page` the shown page.
     r("diagram.add", r#"{"page":"$P","nodes":[{"key":"a"},{"key":"b"}],"edges":[{"from":"a","to":"b"}],"at":[0,0]}"#, "part", &[("$P", "-", "-")]),
-    r("diagram.add", r#"{"nodes":[{"key":"a","text":"A","shape":"diamond"}],"direction":"right"}"#, "part", &[("$P", "~geometry", "-")]),
+    r("diagram.add", r#"{"nodes":[{"key":"a","text":"A","shapeType":"diamond"}],"direction":"right"}"#, "part", &[("$P", "~geometry", "-")]),
     // diagram.import: the text is the diagram's own data, parsed and laid out as
     // diagram.add's (an outline as a new mind map); `at` is the centre, without it right of the
     // content; without `page` the shown page.
@@ -638,7 +649,7 @@ const ROWS: &[Row] = &[
     // was: $A not held (the payload's refs were read as source identities only).
     r(
         "edit.paste",
-        r#"{"page":"$P","payload":{"type":"application/x-kition-board+json","version":1,"elements":[{"ref":"$A","kind":"shape","position":{"x":0,"y":0},"size":{"w":10,"h":10}}]}}"#,
+        r#"{"page":"$P","payload":{"type":"application/x-kition-board+json","version":1,"elements":[{"ref":"$A","kind":"shape","position":{"x":0,"y":0},"size": { "width": 10, "height": 10 }}]}}"#,
         "part",
         &[("$P", "-", "-"), ("$A", "-", "-")],
     ),
@@ -657,7 +668,7 @@ const ROWS: &[Row] = &[
     // ---- Fields of one element. element.set (elements.rs update): the target's kind and lock,
     // the fields set; `position`/`size`/`rotation` refresh bound connector ends (a consequence);
     // `parent` checks the new container's kind and page; `key` every key on the page.
-    r("element.set", r#"{"id":"$A","set":{"fillColor":"red"}}"#, "", &[("$A", "fillColor,locked", "-")]),
+    r("element.set", r#"{"id":"$A","set":{"fillColor": { "preset": "red" }}}"#, "", &[("$A", "fillColor,locked", "-")]),
     r("element.set", r#"{"id":"$A","set":{"position":[10,10]}}"#, "", &[("$A", "locked", "position")]),
     // was: $F ("-", "parent") and the board's ~structure: a shape holds nothing the new container
     // could be inside.
@@ -665,7 +676,7 @@ const ROWS: &[Row] = &[
     r("element.set", r#"{"id":"$A","set":{"key":"k3"}}"#, "", &[("$A", "key,locked", "-"), ("board", "~keys", "-")]),
     r("element.set", r#"{"id":"$T","set":{"fontSize":30}}"#, "", &[("$T", "fontSize,locked", "-")]),
     // element.style: per element its kind (which fields it takes) and lock; the fields written.
-    r("element.style", r#"{"ids":["$A"],"style":{"fillColor":"red"}}"#, "", &[("$A", "fillColor,locked", "-")]),
+    r("element.style", r#"{"ids":["$A"],"style":{"fillColor": { "preset": "red" }}}"#, "", &[("$A", "fillColor,locked", "-")]),
     // element.setText: kind, lock, the text (diffed).
     r("element.setText", r#"{"id":"$A","text":"New"}"#, "", &[("$A", "locked,text", "-")]),
     // text.mark: kind and the text (its length, UTF-16 widths). The reading found no lock check
@@ -677,7 +688,7 @@ const ROWS: &[Row] = &[
     r("element.lock", r#"{"ids":["$A"],"locked":true}"#, "", &[("$A", "locked", "-")]),
     // connector.setLabel / setWaypoints: kind and lock of the connector, the field written.
     r("connector.setLabel", r#"{"id":"$K","text":"L"}"#, "", &[("$K", "locked,text", "-")]),
-    r("connector.setLabel", r#"{"id":"$K","text":"L","position":0.3}"#, "", &[("$K", "labelPosition,locked,text", "-")]),
+    r("connector.setLabel", r#"{"id":"$K","text":"L","labelPosition":0.3}"#, "", &[("$K", "labelPosition,locked,text", "-")]),
     r("connector.setWaypoints", r#"{"id":"$K","waypoints":[[10,10]]}"#, "", &[("$K", "locked,waypoints", "-")]),
     // connector.bind: the connector's lock, the end replaced and the other end (its point, derived
     // from its target's box when bound: no two ends on one target, the edge faced); an `element`
@@ -749,16 +760,16 @@ const ROWS: &[Row] = &[
     // Only the box is written, so only its lock is checked (a frame's content
     // stays where it is and is not read).
     // was: ("fontSize,locked,rotation,size,~bounds", "parent,position").
-    r("element.resize", r#"{"id":"$A","box":[0,0,200,100]}"#, "", &[("$A", "locked,size", "position")]),
+    r("element.resize", r#"{"id":"$A","frame": { "x": 0, "y": 0, "width": 200, "height": 100 }}"#, "", &[("$A", "locked,size", "position")]),
     // Was $C ("locked", "parent,position") beside the frame.
-    r("element.resize", r#"{"id":"$F","box":[0,400,600,800]}"#, "", &[("$F", "locked,size", "position")]),
+    r("element.resize", r#"{"id":"$F","frame": { "x": 0, "y": 400, "width": 600, "height": 400 }}"#, "", &[("$F", "locked,size", "position")]),
     // A group: its bounds (its members'), each member mapped and scaled.
     // pinned from the declaration after review: the old box is the members' `~bounds` (the
     // reading had their rotation and size); a lone group's container is not read.
     // was: $G ("fontSize,locked,rotation,size", "parent"), members ("fontSize,locked,rotation,size,~bounds", "parent,position").
     r(
         "element.resize",
-        r#"{"id":"$G","box":[700,300,1200,500]}"#,
+        r#"{"id":"$G","frame": { "x": 700, "y": 300, "width": 500, "height": 200 }}"#,
         "",
         &[
             ("$G", "locked", "-"),
@@ -773,21 +784,21 @@ const ROWS: &[Row] = &[
     // was: ("fontSize,locked,rotation,size,~bounds", "parent,position").
     r(
         "element.resize",
-        r#"{"ids":["$A","$B"],"box":[0,0,800,200]}"#,
+        r#"{"ids":["$A","$B"],"frame": { "x": 0, "y": 0, "width": 800, "height": 200 }}"#,
         "",
         &[("$A", "locked,size,~bounds", "position"), ("$B", "locked,size,~bounds", "position")],
     ),
     // element.rotate: each about its own centre: a box's rotation; a stroke's points.
     // was: ("locked,rotation,size,~bounds", "parent,position").
-    r("element.rotate", r#"{"ids":["$A"],"degrees":90}"#, "", &[("$A", "locked,rotation", "-")]),
+    r("element.rotate", r#"{"ids":["$A"],"angle":90}"#, "", &[("$A", "locked,rotation", "-")]),
     // was: ("locked,points,rotation,size,~bounds", "parent,position").
-    r("element.rotate", r#"{"ids":["$S"],"degrees":45}"#, "", &[("$S", "locked,points", "-")]),
+    r("element.rotate", r#"{"ids":["$S"],"angle":45}"#, "", &[("$S", "locked,points", "-")]),
     // was: $G ("locked,rotation,size", "parent"), members ("locked,rotation,size,~bounds", "parent,position").
     // A group turns as one about its centre (its members' bounds), each member's
     // box moved about it; was members ("locked,rotation", "parent").
     r(
         "element.rotate",
-        r#"{"ids":["$G"],"degrees":90}"#,
+        r#"{"ids":["$G"],"angle":90}"#,
         "",
         &[
             ("$G", "locked", "-"),
@@ -800,7 +811,7 @@ const ROWS: &[Row] = &[
     // pinned from the declaration after review: `~bounds` and the roots' parents.
     r(
         "element.rotate",
-        r#"{"ids":["$A","$B"],"degrees":90,"about":"selection"}"#,
+        r#"{"ids":["$A","$B"],"angle":90,"about":"selection"}"#,
         "",
         &[("$A", "locked,rotation,size,~bounds", "position"), ("$B", "locked,rotation,size,~bounds", "position")],
     ),
@@ -811,7 +822,12 @@ const ROWS: &[Row] = &[
     // kind and lock, its position shifted; which are roots (their parents).
     // pinned from the declaration after review: the roots' parents (the reading missed `roots`).
     // was: ("locked,rotation,size,~bounds", "parent,position"): rotation and size beside the bounds.
-    r("layout.align", r#"{"ids":["$A","$B"],"edge":"left"}"#, "", &[("$A", "locked,~bounds", "position"), ("$B", "locked,~bounds", "position")]),
+    r(
+        "layout.align",
+        r#"{"ids":["$A","$B"],"horizontal": "left"}"#,
+        "",
+        &[("$A", "locked,~bounds", "position"), ("$B", "locked,~bounds", "position")],
+    ),
     r(
         "layout.distribute",
         r#"{"ids":["$A","$B","$T"],"axis":"horizontal"}"#,
@@ -841,7 +857,7 @@ const ROWS: &[Row] = &[
     // was: $F and $A ("locked,rotation,size,~bounds", "parent,position"), $C ("locked,rotation,size", "parent,position").
     r(
         "layout.align",
-        r#"{"ids":["$F","$A"],"edge":"left"}"#,
+        r#"{"ids":["$F","$A"],"horizontal": "left"}"#,
         "",
         &[
             ("$F", "locked,~bounds", "parent,position"),

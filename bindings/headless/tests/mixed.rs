@@ -49,7 +49,7 @@ fn necessary(form: usize, change: usize) -> bool {
 fn colleague(f: &Fixture, change: usize, round: usize) {
     let step = match change {
         0 => ("element.setText", json!({"id":f.b,"text":format!("Other {round}")})),
-        1 => ("element.style", json!({"ids":[f.a],"style":{"fillColor":"red"}})),
+        1 => ("element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "red" }}})),
         2 => ("element.move", json!({"ids":[f.a],"delta":[800,0]})),
         3 => ("element.delete", json!({"ids":[f.a]})),
         4 => ("element.move", json!({"ids":[f.frame],"delta":[800,0]})),
@@ -65,7 +65,7 @@ fn colleague(f: &Fixture, change: usize, round: usize) {
 
 fn write(f: &Fixture, form: usize) -> (&'static str, Value) {
     match form {
-        0 => ("element.style", json!({"ids":[f.a],"style":{"fillColor":"blue"}})),
+        0 => ("element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "blue" }}})),
         1 => ("page.add", json!({"name":"Agent","at":1})),
         2 => ("element.move", json!({"ids":[f.a],"delta":[50,400],"reparent":true})),
         3 => ("arrange.group", json!({"ids":[f.a,f.b]})),
@@ -78,7 +78,7 @@ fn correct(f: &Fixture, form: usize) -> bool {
     let model = doc.model();
     let a = model.element(&ObjectId::from_string(f.a.as_str().unwrap()));
     match form {
-        0 => a.is_some_and(|a| a.register("fillColor") == Some(&json!("blue"))),
+        0 => a.is_some_and(|a| a.register("fillColor") == Some(&json!({ "preset": "blue" }))),
         1 => model.pages()[1].name == "Agent" && model.pages()[2].id.as_str() == f.other_page.as_str().unwrap(),
         2 => {
             a.is_some_and(|a| a.parent.as_ref().map(ObjectId::as_str) == f.frame.as_str() && a.position.is_some_and(|p| p.x == 50.0 && p.y == 400.0))

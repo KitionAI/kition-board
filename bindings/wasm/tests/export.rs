@@ -13,12 +13,15 @@ fn board() -> (BoardDocument, String) {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "position": [0, 0], "size": [160, 100], "text": "Idea", "fillColor": "purple" },
+            { "kind": "shape", "position": [0, 0], "size": [160, 100], "text": "Idea", "fillColor": { "preset": "purple" } },
             { "kind": "shape", "position": [300, 200], "size": [100, 100], "shapeType": "ellipse" },
         ] }),
     )
     .unwrap();
-    let frame = doc.execute("frame.add", json!({ "box": [600, 0, 900, 200], "title": "Later" })).unwrap()["frame"].as_str().unwrap().to_owned();
+    let frame = doc.execute("frame.add", json!({ "frame": { "x": 600, "y": 0, "width": 300, "height": 200 }, "text": "Later" })).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     (doc, frame)
 }
 
@@ -87,7 +90,7 @@ fn a_damaged_picture_is_drawn_as_missing_in_a_pdf() {
     let damaged = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8DwnwEIGBkZGBgAGEoCAWFhc/YAAAAASUVORK5CYII=";
     let damaged = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, damaged).unwrap();
     let reference = format!("kition-asset:{}", kition_kit::session::sha256_hex(&damaged));
-    let image = json!({ "asset": reference, "mime": "image/png", "size": damaged.len(), "width": 2, "height": 2 });
+    let image = json!({ "asset": reference, "mime": "image/png", "size": damaged.len(), "pixelWidth": 2, "pixelHeight": 2 });
     doc.execute("image.insert", json!({ "image": image, "position": [0, 400] })).unwrap();
     // The editor hands the engine the bytes it read from the host's store.
     assert!(doc.add_picture(&reference, &damaged).unwrap());

@@ -1,4 +1,4 @@
-//! An element's look: colours (a theme token or `#rrggbb`), fill, dashes, line weight, opacity,
+//! An element's look: colours (a named colour or an RGB colour, named here by its token or `#rrggbb`), fill, dashes, line weight, opacity,
 //! with each kind's defaults (design note 1.2; v1's `whiteboardStyle.ts` and the semantic styles of
 //! `boardElementDefinitions.ts`).
 //!
@@ -195,12 +195,12 @@ pub fn text_on(value: Option<&str>, fallback: &str, fill: &str) -> Option<String
     Some((*best).to_owned())
 }
 
-/// A line weight in board units (`s`, `m`, `l`, `xl`; `m` by default).
+/// A line weight in board units (`small`, `medium`, `large`, `extraLarge`; `medium` by default).
 pub fn stroke_width(size: Option<&str>) -> f64 {
     match size {
-        Some("s") => 1.5,
-        Some("l") => 4.0,
-        Some("xl") => 7.0,
+        Some("small") => 1.5,
+        Some("large") => 4.0,
+        Some("extraLarge") => 7.0,
         _ => 2.5,
     }
 }
@@ -236,6 +236,11 @@ fn text_of<'a>(element: &'a Element, field: &str) -> Option<&'a str> {
     element.register(field).and_then(Value::as_str)
 }
 
+/// A colour field as the scene names it: a token or `#rrggbb` ([`kition_board_kdm::color`]).
+pub fn color_of(element: &Element, field: &str) -> Option<String> {
+    element.register(field).and_then(kition_board_kdm::color::color_name)
+}
+
 /// A kind's colours and fill before any style is set: (line colour, fill colour, fill style,
 /// dashes), by `kind` and, for shapes, `shapeStyle`.
 pub fn kind_defaults(kind: Kind, shape_style: Option<&str>) -> (&'static str, &'static str, &'static str, &'static str) {
@@ -257,11 +262,11 @@ pub fn kind_defaults(kind: Kind, shape_style: Option<&str>) -> (&'static str, &'
 pub fn field_default(kind: Kind, shape_style: Option<&str>, field: &str) -> Option<Value> {
     let (stroke, fill, fill_style, dash) = kind_defaults(kind, shape_style);
     let value = match field {
-        "strokeColor" => Value::from(stroke),
-        "fillColor" => Value::from(fill),
+        "strokeColor" => kition_board_kdm::color::color_json(stroke),
+        "fillColor" => kition_board_kdm::color::color_json(fill),
         "fillStyle" => Value::from(fill_style),
         "dashStyle" => Value::from(dash),
-        "strokeSize" => Value::from("m"),
+        "strokeSize" => Value::from("medium"),
         "opacity" => Value::from(1.0),
         "fontSize" => Value::from(if kind == Kind::Text { kition_board_text::TEXT_SIZE } else { kition_board_text::LABEL_SIZE }),
         "fontFamily" => Value::from("sans"),
@@ -279,17 +284,18 @@ pub fn look(element: &Element, colors: Colors) -> Look {
     let (stroke_default, fill_default, fill_style_default, dash_default) = kind_defaults(element.kind, text_of(element, "shapeStyle"));
     // A frame fills only when it was given a fill colour.
     let fill_style = match element.kind {
-        Kind::Frame if text_of(element, "fillColor").is_some() => "solid".to_owned(),
+        Kind::Frame if color_of(element, "fillColor").is_some() => "solid".to_owned(),
         _ => text_of(element, "fillStyle").unwrap_or(fill_style_default).to_owned(),
     };
     let width = match element.kind {
         Kind::Frame | Kind::Card => 1.5,
         _ => stroke_width(text_of(element, "strokeSize")),
     };
-    let fill = (fill_style != "none").then(|| paint(text_of(element, "fillColor"), Role::Fill, fill_default, colors));
-    let stroke = paint(text_of(element, "strokeColor"), Role::Stroke, stroke_default, colors);
+    let fill = (fill_style != "none").then(|| paint(color_of(element, "fillColor").as_deref(), Role::Fill, fill_default, colors));
+    let stroke_color = color_of(element, "strokeColor");
+    let stroke = paint(stroke_color.as_deref(), Role::Stroke, stroke_default, colors);
     let text = match fill.as_deref() {
-        Some(fill) if fill_style == "solid" => text_on(text_of(element, "strokeColor"), stroke_default, fill).unwrap_or_else(|| stroke.clone()),
+        Some(fill) if fill_style == "solid" => text_on(stroke_color.as_deref(), stroke_default, fill).unwrap_or_else(|| stroke.clone()),
         _ => stroke.clone(),
     };
     Look {
@@ -384,7 +390,7 @@ mod tests {
     #[test]
     fn weights_and_dashes() {
         assert_eq!(stroke_width(None), 2.5);
-        assert_eq!(stroke_width(Some("xl")), 7.0);
+        assert_eq!(stroke_width(Some("extraLarge")), 7.0);
         assert_eq!(dash_array(Some("dashed"), 2.5).as_deref(), Some("8 5.5"));
         assert_eq!(dash_array(Some("solid"), 2.5), None);
     }

@@ -28,8 +28,8 @@ fn a_tall_line_is_vertical() {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "shapeType": "line", "position": [100, 100], "size": [20, 300], "strokeColor": "#000000", "strokeSize": "l" },
-            { "kind": "shape", "shapeType": "line", "position": [300, 100], "size": [300, 20], "strokeColor": "#000000", "strokeSize": "l" },
+            { "kind": "shape", "shapeType": "line", "position": [100, 100], "size": [20, 300], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
+            { "kind": "shape", "shapeType": "line", "position": [300, 100], "size": [300, 20], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
         ] }),
     )
     .unwrap();
@@ -49,8 +49,11 @@ fn strokes_take_a_dash_style() {
     let mut doc = BoardDocument::create("Strokes.kboard", 800, 600).unwrap();
     let points: Vec<[f64; 2]> = (0..=40).map(|i| [100.0 + f64::from(i) * 10.0, 300.0]).collect();
     let id = created(
-        &doc.execute("stroke.add", json!({ "points": points, "style": { "strokeColor": "#000000", "strokeSize": "l", "dashStyle": "dashed" } }))
-            .unwrap(),
+        &doc.execute(
+            "stroke.add",
+            json!({ "points": points, "style": { "strokeColor": { "rgb": "#000000" }, "strokeSize": "large", "dashStyle": "dashed" } }),
+        )
+        .unwrap(),
     )
     .remove(0);
     assert!(fragment(&doc, &id).contains("stroke-dasharray"), "{}", fragment(&doc, &id));

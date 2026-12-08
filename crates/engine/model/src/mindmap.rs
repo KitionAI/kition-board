@@ -86,7 +86,7 @@ impl Graph {
                     rotation: element.rotation,
                     collapsed: collapsed(element),
                     side: text_of(element, "mindMapBranchSide"),
-                    stroke: text_of(element, "strokeColor"),
+                    stroke: element.register("strokeColor").and_then(kition_board_kdm::color::color_name),
                     direction: text_of(element, "mindMapDirection"),
                 },
             );
@@ -420,9 +420,9 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     fields.insert("position".into(), start.to_object());
     fields.insert("size".into(), NODE_SIZE.to_json());
     for (field, value) in
-        [("dashStyle", "solid"), ("fillColor", "white"), ("fillStyle", "solid"), ("strokeColor", color.as_str()), ("strokeSize", "s")]
+        [("dashStyle", "solid"), ("fillColor", "white"), ("fillStyle", "solid"), ("strokeColor", color.as_str()), ("strokeSize", "small")]
     {
-        fields.insert(field.into(), json!(value));
+        fields.insert(field.into(), if field.ends_with("Color") { kition_board_kdm::color::color_json(value) } else { json!(value) });
     }
     let both_root = *parent == graph.root && graph.direction == "both";
     if both_root {
@@ -446,9 +446,9 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
         ("mindMapBranchAxis", axis(&graph.direction)),
         ("endArrowhead", "none"),
         ("strokeColor", color.as_str()),
-        ("strokeSize", "s"),
+        ("strokeSize", "small"),
     ] {
-        branch.insert(field.into(), json!(value));
+        branch.insert(field.into(), if field.ends_with("Color") { kition_board_kdm::color::color_json(value) } else { json!(value) });
     }
     if let Some(frame) = &frame {
         branch.insert("parent".into(), json!(frame.as_str()));
@@ -750,9 +750,9 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
                 ("mindMapBranchAxis", axis(direction)),
                 ("endArrowhead", "none"),
                 ("strokeColor", color.as_str()),
-                ("strokeSize", "s"),
+                ("strokeSize", "small"),
             ] {
-                branch.insert(field.into(), json!(value));
+                branch.insert(field.into(), if field.ends_with("Color") { kition_board_kdm::color::color_json(value) } else { json!(value) });
             }
             let connector = crate::elements::create_one(tx, &mut list, branch, "")?;
             branches.push(connector.clone());
@@ -766,9 +766,9 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
         fields.insert("size".into(), size.to_json());
         let fill = if root { "gray" } else { "white" };
         for (field, value) in
-            [("dashStyle", "solid"), ("fillColor", fill), ("fillStyle", "solid"), ("strokeColor", color.as_str()), ("strokeSize", "s")]
+            [("dashStyle", "solid"), ("fillColor", fill), ("fillStyle", "solid"), ("strokeColor", color.as_str()), ("strokeSize", "small")]
         {
-            fields.insert(field.into(), json!(value));
+            fields.insert(field.into(), if field.ends_with("Color") { kition_board_kdm::color::color_json(value) } else { json!(value) });
         }
         if root {
             fields.insert("mindMapDirection".into(), json!(direction));

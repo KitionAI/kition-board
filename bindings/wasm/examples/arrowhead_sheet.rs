@@ -41,14 +41,14 @@ fn main() {
     }
 
     let mut doc = BoardDocument::create("Arrowheads.kboard", BOARD.0, BOARD.1).unwrap();
-    for (block, size) in ["m", "xl"].iter().enumerate() {
+    for (block, size) in ["medium", "extraLarge"].iter().enumerate() {
         let x0 = 40.0 + block as f64 * BLOCK;
         for (index, head) in ARROWHEADS.iter().enumerate() {
             let y = 60.0 + index as f64 * ROW;
             for (from, to) in [([x0 + 30.0, y + 20.0], [x0 + 360.0, y + 20.0]), ([x0 + 470.0, y - 25.0], [x0 + 680.0, y + 70.0])] {
                 doc.execute(
                     "connector.add",
-                    json!({ "from": { "point": from }, "to": { "point": to }, "label": head, "startArrowhead": head, "endArrowhead": head, "style": { "strokeSize": size } }),
+                    json!({ "from": { "point": from }, "to": { "point": to }, "text": head, "startArrowhead": head, "endArrowhead": head, "style": { "strokeSize": size } }),
                 )
                 .unwrap();
             }

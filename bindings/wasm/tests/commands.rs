@@ -59,7 +59,7 @@ fn every_command_survives_empty_params() {
     let junk = [
         json!({}),
         json!({ "ids": 5, "id": [], "page": 3, "elements": "x", "set": [], "box": "x", "from": 1, "to": "y", "payload": [] }),
-        json!({ "ids": [a], "id": a, "page": "no-page", "elements": [{}], "set": { "nothing": 1 }, "box": [0, 0, "x", 1], "degrees": "x" }),
+        json!({ "ids": [a], "id": a, "page": "no-page", "elements": [{}], "set": { "nothing": 1 }, "box": [0, 0, "x", 1], "angle": "x" }),
         json!({ "ids": [], "elements": [], "points": [[0, 0]], "range": [5, 2], "mark": "underline", "data": "!!", "file": "" }),
         json!({ "ids": ["missing"], "id": "missing", "from": { "element": "missing" }, "to": { "point": [1e300, 0] }, "waypoints": [[0]] }),
     ];
@@ -111,9 +111,9 @@ fn element_create_makes_shapes_text_frames_and_strokes() {
         "element.add",
         json!({ "elements": [
             { "kind": "frame", "position": [0, 0], "text": "Q4" },
-            { "kind": "shape", "position": { "x": 10, "y": 20 }, "text": "Ship", "fillColor": "#5645D4", "key": "ship" },
+            { "kind": "shape", "position": { "x": 10, "y": 20 }, "text": "Ship", "fillColor": { "rgb": "#5645D4" }, "key": "ship" },
             { "kind": "text", "position": [0, 300], "text": "Notes", "fontSize": 24 },
-            { "kind": "stroke", "points": [[0, 0], [10, 10], [20, 0]], "strokeColor": "red" },
+            { "kind": "stroke", "points": [[0, 0], [10, 10], [20, 0]], "strokeColor": { "preset": "red" } },
         ] }),
     );
     let made = ids(&made);
@@ -122,7 +122,7 @@ fn element_create_makes_shapes_text_frames_and_strokes() {
     assert_eq!((frame.kind, frame.size.unwrap().w, frame.text.as_str()), (Kind::Frame, 640.0, "Q4"));
     let ship = element(&doc, &made[1]);
     assert_eq!(ship.register("shapeType"), Some(&json!("rectangle")));
-    assert_eq!(ship.register("fillColor"), Some(&json!("#5645d4")));
+    assert_eq!(ship.register("fillColor"), Some(&json!({ "rgb": "#5645D4" })));
     assert_eq!(ship.key.as_deref(), Some("ship"));
     assert_eq!(element(&doc, &made[3]).points.len(), 3);
     assert_eq!(doc.model().pages()[0].elements.len(), 4, "appended in order");
@@ -142,7 +142,12 @@ fn element_create_makes_shapes_text_frames_and_strokes() {
         json!({ "elements": [{ "kind": "shape", "position": [0, 0], "key": "ship" }] }),
         "invalid-params: key `ship` is already used",
     );
-    fails(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 0], "fillColor": "violet" }] }), "invalid-params");
+    fails(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "position": [0, 0], "fillColor": { "preset": "violet" } }] }),
+        "invalid-params",
+    );
     fails(
         &mut doc,
         "element.add",
@@ -168,9 +173,9 @@ fn moving_and_updating_a_target_recomputes_bound_ends_in_the_command() {
     assert!(close(stored_end(&doc, &connector, "end").point, Point::new(400.0, 225.0)));
     run(&mut doc, "element.set", json!({ "id": a, "set": { "position": [0, 100] } }));
     assert!(close(stored_end(&doc, &connector, "start").point, Point::new(100.0, 125.0)));
-    run(&mut doc, "element.resize", json!({ "id": a, "box": [0, 100, 200, 150] }));
+    run(&mut doc, "element.resize", json!({ "id": a, "frame": { "x": 0, "y": 100, "width": 200, "height": 50 } }));
     assert!(close(stored_end(&doc, &connector, "start").point, Point::new(200.0, 125.0)));
-    run(&mut doc, "element.rotate", json!({ "ids": [a], "degrees": 90 }));
+    run(&mut doc, "element.rotate", json!({ "ids": [a], "angle": 90 }));
     let model = doc.model();
     let derived = model.end_point(&ObjectId::from_string(&connector), &stored_end(&doc, &connector, "start"));
     assert!(close(stored_end(&doc, &connector, "start").point, derived), "the cache matches the derived end");
@@ -200,7 +205,10 @@ fn deleting_a_frame_deletes_its_content_and_frees_connectors_bound_to_it() {
     let child = shape(&mut doc, 20.0, 20.0, 100.0, 50.0);
     let outside = shape(&mut doc, 800.0, 20.0, 100.0, 50.0);
     let frame =
-        run(&mut doc, "frame.add", json!({ "box": [0, 0, 400, 300], "title": "Q4", "children": [child] }))["frame"].as_str().unwrap().to_owned();
+        run(&mut doc, "frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 400, "height": 300 }, "text": "Q4", "children": [child] }))["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
     assert_eq!(doc.model().pages()[0].elements[0].as_str(), frame, "the frame goes behind its children");
     let connector = ids(&run(&mut doc, "connector.add", json!({ "from": { "element": child }, "to": { "element": outside } }))).remove(0);
     let before = stored_end(&doc, &connector, "start").point;
@@ -217,8 +225,12 @@ fn deleting_a_frame_deletes_its_content_and_frees_connectors_bound_to_it() {
 fn moving_a_frame_moves_its_content() {
     let mut doc = board();
     let child = shape(&mut doc, 20.0, 20.0, 100.0, 50.0);
-    let stroke = ids(&run(&mut doc, "stroke.add", json!({ "points": [[30, 30], [60, 60]], "style": { "strokeColor": "blue" } }))).remove(0);
-    let frame = run(&mut doc, "frame.add", json!({ "box": [0, 0, 400, 300], "children": [child, stroke] }))["frame"].as_str().unwrap().to_owned();
+    let stroke =
+        ids(&run(&mut doc, "stroke.add", json!({ "points": [[30, 30], [60, 60]], "style": { "strokeColor": { "preset": "blue" } } }))).remove(0);
+    let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 400, "height": 300 }, "children": [child, stroke] }))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     run(&mut doc, "element.move", json!({ "ids": [frame, child], "delta": [10, 5] }));
     assert_eq!(element(&doc, &child).position, Some(Point::new(30.0, 25.0)), "moved once, as part of the frame");
     assert_eq!(element(&doc, &stroke).points[0], Point::new(40.0, 35.0));
@@ -230,8 +242,8 @@ fn moving_a_frame_moves_its_content() {
 #[test]
 fn a_drop_into_a_frame_makes_a_child_and_a_drop_outside_frees_it() {
     let mut doc = board();
-    let frame = run(&mut doc, "frame.add", json!({ "box": [500, 0, 900, 300] }))["frame"].as_str().unwrap().to_owned();
-    let inner = run(&mut doc, "frame.add", json!({ "box": [520, 20, 640, 140] }))["frame"].as_str().unwrap().to_owned();
+    let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 500, "y": 0, "width": 400, "height": 300 } }))["id"].as_str().unwrap().to_owned();
+    let inner = run(&mut doc, "frame.add", json!({ "frame": { "x": 520, "y": 20, "width": 120, "height": 120 } }))["id"].as_str().unwrap().to_owned();
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 50.0);
     let b = shape(&mut doc, 0.0, 100.0, 100.0, 50.0);
     let order = |doc: &BoardDocument| doc.model().pages()[0].elements.clone();
@@ -266,12 +278,12 @@ fn a_drop_into_a_frame_makes_a_child_and_a_drop_outside_frees_it() {
 fn resize_scales_strokes_and_groups_into_the_box() {
     let mut doc = board();
     let stroke = ids(&run(&mut doc, "stroke.add", json!({ "points": [[0, 0], [100, 50]] }))).remove(0);
-    run(&mut doc, "element.resize", json!({ "id": stroke, "box": [0, 0, 200, 200] }));
+    run(&mut doc, "element.resize", json!({ "id": stroke, "frame": { "x": 0, "y": 0, "width": 200, "height": 200 } }));
     assert_eq!(element(&doc, &stroke).points, vec![Point::new(0.0, 0.0), Point::new(200.0, 200.0)]);
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 100.0);
     let b = shape(&mut doc, 100.0, 0.0, 100.0, 100.0);
     let group = run(&mut doc, "arrange.group", json!({ "ids": [a, b] }))["group"].as_str().unwrap().to_owned();
-    run(&mut doc, "element.resize", json!({ "id": group, "box": [0, 0, 400, 100] }));
+    run(&mut doc, "element.resize", json!({ "id": group, "frame": { "x": 0, "y": 0, "width": 400, "height": 100 } }));
     assert_eq!(element(&doc, &b).position, Some(Point::new(200.0, 0.0)));
     assert_eq!(element(&doc, &b).size.unwrap().w, 200.0);
 }
@@ -281,7 +293,7 @@ fn resize_scales_a_selection_into_its_new_bounds() {
     let mut doc = board();
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 100.0);
     let b = shape(&mut doc, 200.0, 0.0, 100.0, 100.0);
-    run(&mut doc, "element.rotate", json!({ "ids": [b], "degrees": 90 }));
+    run(&mut doc, "element.rotate", json!({ "ids": [b], "angle": 90 }));
     let stroke = ids(&run(&mut doc, "stroke.add", json!({ "points": [[0, 100], [300, 100]] }))).remove(0);
     let text = ids(&run(&mut doc, "element.add", json!({ "elements": [{ "kind": "text", "position": [0, 150], "text": "Note", "fontSize": 20 }] })))
         .remove(0);
@@ -306,8 +318,8 @@ fn resize_scales_a_selection_into_its_new_bounds() {
     assert_eq!(element(&doc, &a).size.unwrap().w, 100.0, "one undo step");
     assert_eq!(element(&doc, &stroke).points, vec![Point::new(0.0, 100.0), Point::new(300.0, 100.0)]);
     run(&mut doc, "element.lock", json!({ "ids": [a], "locked": true }));
-    fails(&mut doc, "element.resize", json!({ "ids": [a, b], "box": [0, 0, 10, 10] }), "locked");
-    fails(&mut doc, "element.resize", json!({ "ids": [b], "id": b, "box": [0, 0, 10, 10] }), "invalid-params");
+    fails(&mut doc, "element.resize", json!({ "ids": [a, b], "frame": { "x": 0, "y": 0, "width": 10, "height": 10 } }), "locked");
+    fails(&mut doc, "element.resize", json!({ "ids": [b], "id": b, "frame": { "x": 0, "y": 0, "width": 10, "height": 10 } }), "invalid-params");
 }
 
 #[test]
@@ -315,14 +327,14 @@ fn rotation_about_each_centre_or_the_selection() {
     let mut doc = board();
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 100.0);
     let b = shape(&mut doc, 200.0, 0.0, 100.0, 100.0);
-    run(&mut doc, "element.rotate", json!({ "ids": [a, b], "degrees": 180, "about": "selection" }));
+    run(&mut doc, "element.rotate", json!({ "ids": [a, b], "angle": 180, "about": "selection" }));
     let moved = element(&doc, &a).position.unwrap();
     assert!(close(moved, Point::new(200.0, 0.0)), "{moved:?}");
     assert_eq!(element(&doc, &a).rotation, 180.0);
-    run(&mut doc, "element.rotate", json!({ "ids": [a], "degrees": 45 }));
+    run(&mut doc, "element.rotate", json!({ "ids": [a], "angle": 45 }));
     assert_eq!(element(&doc, &a).rotation, 225.0);
     assert!(close(element(&doc, &a).position.unwrap(), moved), "about its own centre the box stays");
-    fails(&mut doc, "element.rotate", json!({ "ids": [a], "degrees": 1, "about": "page" }), "invalid-params");
+    fails(&mut doc, "element.rotate", json!({ "ids": [a], "angle": 1, "about": "page" }), "invalid-params");
 }
 
 #[test]
@@ -333,16 +345,16 @@ fn style_applies_the_fields_each_kind_uses() {
     let updated = run(
         &mut doc,
         "element.style",
-        json!({ "ids": [a, stroke], "style": { "fillColor": "yellow", "strokeColor": "#00FF00", "dashStyle": "dashed" } }),
+        json!({ "ids": [a, stroke], "style": { "fillColor": { "preset": "yellow" }, "strokeColor": { "rgb": "#00FF00" }, "dashStyle": "dashed" } }),
     );
     assert_eq!(updated["updated"].as_array().unwrap().len(), 2);
-    assert_eq!(element(&doc, &a).register("fillColor"), Some(&json!("yellow")));
+    assert_eq!(element(&doc, &a).register("fillColor"), Some(&json!({ "preset": "yellow" })));
     assert_eq!(element(&doc, &stroke).register("fillColor"), None, "a stroke has no fill");
-    assert_eq!(element(&doc, &stroke).register("strokeColor"), Some(&json!("#00ff00")));
+    assert_eq!(element(&doc, &stroke).register("strokeColor"), Some(&json!({ "rgb": "#00FF00" })));
     fails(
         &mut doc,
         "element.style",
-        json!({ "ids": [stroke], "style": { "fillColor": "red" } }),
+        json!({ "ids": [stroke], "style": { "fillColor": { "preset": "red" } } }),
         "invalid-params: none of the elements uses `fillColor`",
     );
     fails(&mut doc, "element.style", json!({ "ids": [a], "style": { "shapeType": "star" } }), "invalid-params");
@@ -365,21 +377,21 @@ fn get_style_answers_values_defaults_and_mixed_fields() {
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 100.0);
     let b = shape(&mut doc, 200.0, 0.0, 100.0, 100.0);
     let stroke = ids(&run(&mut doc, "stroke.add", json!({ "points": [[0, 0], [1, 1]] }))).remove(0);
-    run(&mut doc, "element.style", json!({ "ids": [a], "style": { "fillColor": "yellow", "strokeSize": "l" } }));
+    run(&mut doc, "element.style", json!({ "ids": [a], "style": { "fillColor": { "preset": "yellow" }, "strokeSize": "large" } }));
     let revision = doc.revision();
     let both = run(&mut doc, "element.getStyle", json!({ "ids": [a, b] }));
     assert_eq!(both["style"]["fillColor"], Value::Null, "the two shapes differ");
-    assert_eq!(both["style"]["strokeColor"], json!("ink"), "both draw the default line colour");
+    assert_eq!(both["style"]["strokeColor"], json!({ "preset": "ink" }), "both draw the default line colour");
     assert_eq!(both["style"]["fontSize"], json!(16.0));
     assert!(both["fields"].as_array().unwrap().iter().any(|field| field == "fillStyle"));
     assert!(!both["fields"].as_array().unwrap().iter().any(|field| field == "endArrowhead"), "shapes have no arrowheads");
     let one = run(&mut doc, "element.getStyle", json!({ "ids": [a] }));
-    assert_eq!(one["style"]["fillColor"], json!("yellow"));
+    assert_eq!(one["style"]["fillColor"], json!({ "preset": "yellow" }));
     assert_eq!(one["style"]["strokeSize"], json!("l"));
     let line = run(&mut doc, "element.getStyle", json!({ "ids": [stroke] }));
     assert_eq!(line["fields"], json!(["strokeColor", "dashStyle", "strokeSize", "opacity"]));
     let sticky = run(&mut doc, "element.getStyle", json!({ "kind": "shape", "shapeStyle": "sticky" }));
-    assert_eq!(sticky["style"]["fillColor"], json!("yellow"), "a new sticky note's default fill");
+    assert_eq!(sticky["style"]["fillColor"], json!({ "preset": "yellow" }), "a new sticky note's default fill");
     let connector = run(&mut doc, "element.getStyle", json!({ "kind": "connector" }));
     assert_eq!((connector["style"]["startArrowhead"].clone(), connector["style"]["endArrowhead"].clone()), (json!("none"), json!("arrow")));
     assert_eq!(connector["palette"].as_array().unwrap().len(), 9);
@@ -427,7 +439,10 @@ fn duplicate_copies_trees_with_their_references() {
     run(&mut doc, "text.mark", json!({ "id": a, "range": [0, 4], "mark": "bold" }));
     let connector = ids(&run(&mut doc, "connector.add", json!({ "from": { "element": a }, "to": { "element": b } }))).remove(0);
     let frame =
-        run(&mut doc, "frame.add", json!({ "box": [-20, -20, 500, 100], "children": [a, b, connector] }))["frame"].as_str().unwrap().to_owned();
+        run(&mut doc, "frame.add", json!({ "frame": { "x": -20, "y": -20, "width": 520, "height": 120 }, "children": [a, b, connector] }))["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
     let copy = run(&mut doc, "element.duplicate", json!({ "ids": [frame] }));
     assert_eq!(copy["created"].as_array().unwrap().len(), 4);
     let copies = &copy["copies"];
@@ -468,7 +483,10 @@ fn group_and_ungroup_keep_the_hierarchy() {
     let mut doc = board();
     let a = shape(&mut doc, 0.0, 0.0, 10.0, 10.0);
     let b = shape(&mut doc, 50.0, 0.0, 10.0, 10.0);
-    let frame = run(&mut doc, "frame.add", json!({ "box": [-10, -10, 100, 100], "children": [a, b] }))["frame"].as_str().unwrap().to_owned();
+    let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": -10, "y": -10, "width": 110, "height": 110 }, "children": [a, b] }))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let group = run(&mut doc, "arrange.group", json!({ "ids": [a, b] }))["group"].as_str().unwrap().to_owned();
     assert_eq!(element(&doc, &group).parent.unwrap().as_str(), frame, "the group stays inside the common parent");
     assert_eq!(element(&doc, &a).parent.unwrap().as_str(), group);
@@ -483,11 +501,14 @@ fn group_and_ungroup_keep_the_hierarchy() {
 fn frames_fit_their_content() {
     let mut doc = board();
     let a = shape(&mut doc, 100.0, 100.0, 50.0, 50.0);
-    let frame = run(&mut doc, "frame.add", json!({ "box": [0, 0, 10, 10], "children": [a] }))["frame"].as_str().unwrap().to_owned();
+    let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 10, "height": 10 }, "children": [a] }))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     run(&mut doc, "frame.fit", json!({ "id": frame, "padding": 10 }));
     assert_eq!(element(&doc, &frame).position, Some(Point::new(90.0, 90.0)));
     assert_eq!(element(&doc, &frame).size.unwrap().w, 70.0);
-    let empty = run(&mut doc, "frame.add", json!({ "box": [0, 0, 10, 10] }))["frame"].as_str().unwrap().to_owned();
+    let empty = run(&mut doc, "frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 10, "height": 10 } }))["id"].as_str().unwrap().to_owned();
     fails(&mut doc, "frame.fit", json!({ "id": empty }), "invalid-params: the frame has no children");
     fails(&mut doc, "frame.fit", json!({ "id": a }), "invalid-params");
 }
@@ -500,7 +521,7 @@ fn connectors_bind_label_and_bend() {
     let made = run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "element": a, "anchor": [0.5, 1] }, "to": { "point": [500, 500] }, "label": "yes", "type": "elbow" }),
+        json!({ "from": { "element": a, "anchor": [0.5, 1] }, "to": { "point": [500, 500] }, "text": "yes", "connectorType": "elbow" }),
     );
     let connector = ids(&made).remove(0);
     let element_c = element(&doc, &connector);
@@ -510,7 +531,7 @@ fn connectors_bind_label_and_bend() {
     assert_eq!(stored_end(&doc, &connector, "end").binding.unwrap().anchor, [0.5, 0.0], "binds to b's top edge, facing a");
     run(&mut doc, "connector.bind", json!({ "id": connector, "terminal": "start", "to": { "point": [-50, -50] } }));
     assert!(stored_end(&doc, &connector, "start").binding.is_none());
-    run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "no", "position": 0.25 }));
+    run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "no", "labelPosition": 0.25 }));
     assert_eq!(element(&doc, &connector).register("labelPosition"), Some(&json!(0.25)));
     run(&mut doc, "connector.setWaypoints", json!({ "id": connector, "waypoints": [[0, 100], [50, 100]] }));
     assert_eq!(element(&doc, &connector).waypoints.len(), 2);
@@ -545,7 +566,7 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     kition_kit::host::set_root(Some(root.clone()));
     kition_kit::host::set_folder("");
 
-    let note = run(&mut doc, "card.add", json!({ "file": "plans/Roadmap.md", "view": { "heading": ["Plan"] }, "caption": "The plan" }));
+    let note = run(&mut doc, "card.add", json!({ "file": "plans/Roadmap.md", "view": { "heading": ["Plan"] }, "text": "The plan" }));
     assert_eq!(note["card"], json!({ "kind": "note", "target": { "path": "plans/Roadmap.md" }, "view": { "heading": ["Plan"] } }));
     let note_id = ids(&note).remove(0);
     assert_eq!(element(&doc, &note_id).text, "The plan");
@@ -566,7 +587,7 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     assert!(again["retargeted"].as_array().unwrap().is_empty(), "idempotent");
 
     // A picture names an asset the host keeps; the engine reads no picture file, lent or not.
-    let chart = json!({ "asset": format!("kition-asset:{}", "c4".repeat(32)), "mime": "image/png", "size": 1234, "name": "chart.png", "width": 1600, "height": 400 });
+    let chart = json!({ "asset": format!("kition-asset:{}", "c4".repeat(32)), "mime": "image/png", "size": 1234, "name": "chart.png", "pixelWidth": 1600, "pixelHeight": 400 });
     let picture = run(&mut doc, "image.insert", json!({ "image": chart, "alt": "Sales" }));
     assert_eq!(picture["asset"], chart["asset"]);
     let picture_id = ids(&picture).remove(0);
@@ -576,7 +597,7 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     assert_eq!(image.image.as_ref().unwrap().to_json(), chart, "the reference and its properties, as given");
     run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Sales by month" }));
     assert_eq!(element(&doc, &picture_id).register("alt"), Some(&json!("Sales by month")));
-    let gif = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "width": 16, "height": 32 });
+    let gif = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "pixelWidth": 16, "pixelHeight": 32 });
     let pasted = run(&mut doc, "image.insert", json!({ "image": gif, "position": [0, 0] }));
     assert_eq!(element(&doc, &ids(&pasted)[0]).size.unwrap().h, 32.0);
     let plain = run(&mut doc, "image.insert", json!({ "image": { "asset": gif["asset"], "mime": "image/gif", "size": 14 }, "position": [0, 0] }));
@@ -612,14 +633,14 @@ fn layout_aligns_distributes_and_stacks() {
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 50.0);
     let b = shape(&mut doc, 150.0, 40.0, 100.0, 50.0);
     let c = shape(&mut doc, 500.0, 80.0, 100.0, 50.0);
-    run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "edge": "top" }));
+    run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "vertical": "top" }));
     assert!([&a, &b, &c].iter().all(|id| element(&doc, id).position.unwrap().y == 0.0));
     run(&mut doc, "layout.distribute", json!({ "ids": [a, b, c], "axis": "horizontal" }));
     assert_eq!(element(&doc, &b).position.unwrap().x, 250.0, "equal gaps between a and c");
     run(&mut doc, "layout.stack", json!({ "ids": [a, b, c], "axis": "vertical", "gap": 10 }));
     assert_eq!(element(&doc, &b).position.unwrap().y, 60.0);
     assert_eq!(element(&doc, &c).position.unwrap().y, 120.0);
-    run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "edge": "center" }));
+    run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "horizontal": "center" }));
     assert_eq!(element(&doc, &a).position.unwrap().x, 250.0);
     fails(&mut doc, "layout.align", json!({ "ids": [a], "edge": "diagonal" }), "invalid-params");
     fails(&mut doc, "layout.stack", json!({ "ids": [a], "axis": "z" }), "invalid-params");
@@ -704,12 +725,12 @@ fn each_command_is_one_undo_step() {
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 50.0);
     let b = shape(&mut doc, 300.0, 0.0, 100.0, 50.0);
     let steps = [
-        ("connector.add", json!({ "from": { "element": a }, "to": { "element": b }, "label": "x" })),
+        ("connector.add", json!({ "from": { "element": a }, "to": { "element": b }, "text": "x" })),
         ("element.move", json!({ "ids": [a, b], "delta": [10, 10] })),
-        ("element.style", json!({ "ids": [a], "style": { "fillColor": "red" } })),
+        ("element.style", json!({ "ids": [a], "style": { "fillColor": { "preset": "red" } } })),
         ("arrange.group", json!({ "ids": [a, b] })),
         ("element.duplicate", json!({ "ids": [a] })),
-        ("frame.add", json!({ "box": [0, 0, 500, 500], "children": [b] })),
+        ("frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 500, "height": 500 }, "children": [b] })),
         ("page.add", json!({ "name": "Two" })),
         ("layout.stack", json!({ "ids": [a, b], "axis": "horizontal" })),
     ];
@@ -742,8 +763,8 @@ fn mind_maps_grow_collapse_and_turn_in_one_command_each() {
     assert!(close(center(&doc, &a), Point::new(rc.x + 250.0, rc.y - 48.0)), "{:?}", center(&doc, &a));
     assert!(close(center(&doc, &b), Point::new(rc.x + 250.0, rc.y + 48.0)), "{:?}", center(&doc, &b));
     assert_eq!(element(&doc, &a).text, "Goals");
-    assert_eq!(element(&doc, &a).register("strokeColor"), Some(&json!("purple")), "the root's first branch colour");
-    assert_eq!(element(&doc, &b).register("strokeColor"), Some(&json!("blue")));
+    assert_eq!(element(&doc, &a).register("strokeColor"), Some(&json!({ "preset": "purple" })), "the root's first branch colour");
+    assert_eq!(element(&doc, &b).register("strokeColor"), Some(&json!({ "preset": "blue" })));
     // The branch is bound from the root's right side to the child's left side.
     let page = doc.model().pages()[0].clone();
     let topology = kition_board_kdm::mindmap::Topology::read(doc.model(), &page);
@@ -754,7 +775,7 @@ fn mind_maps_grow_collapse_and_turn_in_one_command_each() {
     assert_eq!(branch.end.as_ref().unwrap().binding.as_ref().unwrap().anchor, [0.0, 0.5]);
     let deeper = run(&mut doc, "mindmap.addChild", json!({ "node": a, "text": "Q4" }))["node"].as_str().unwrap().to_owned();
     assert!((center(&doc, &deeper).x - (rc.x + 500.0)).abs() < 1e-6);
-    assert_eq!(element(&doc, &deeper).register("strokeColor"), Some(&json!("purple")), "a branch keeps its colour");
+    assert_eq!(element(&doc, &deeper).register("strokeColor"), Some(&json!({ "preset": "purple" })), "a branch keeps its colour");
     let sibling = run(&mut doc, "mindmap.addSibling", json!({ "node": b, "text": "Team" }))["node"].as_str().unwrap().to_owned();
     assert_eq!(topology_parent(&doc, &sibling).as_deref(), Some(root.as_str()));
     // One undo step takes a node and its branch away.
@@ -877,7 +898,8 @@ fn a_local_edit_that_empties_a_group_leaves_nothing_to_repair() {
     let b = shape(&mut doc, 240.0, 40.0, 120.0, 80.0);
     let c = shape(&mut doc, 440.0, 40.0, 120.0, 80.0);
     let group = run(&mut doc, "arrange.group", json!({ "ids": [b, c] }))["group"].as_str().unwrap().to_owned();
-    let frame = run(&mut doc, "frame.add", json!({ "box": [600, 500, 1000, 800] }))["frame"].as_str().unwrap().to_owned();
+    let frame =
+        run(&mut doc, "frame.add", json!({ "frame": { "x": 600, "y": 500, "width": 400, "height": 300 } }))["id"].as_str().unwrap().to_owned();
     run(&mut doc, "element.set", json!({ "id": b, "set": { "parent": frame } }));
     run(&mut doc, "element.set", json!({ "id": c, "set": { "parent": frame } }));
     assert!(doc.model().element(&ObjectId::from_string(&group)).is_none(), "the emptied group stayed");

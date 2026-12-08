@@ -71,9 +71,9 @@ fn main() {
     let note = shape(&mut doc, "callout", "Stock is counted every night", [420.0, 190.0], [240.0, 110.0]);
 
     let flow = |label: Option<&str>| {
-        let mut extra = json!({ "type": "elbow", "endArrowhead": "triangle" });
+        let mut extra = json!({ "connectorType": "elbow", "endArrowhead": "triangle" });
         if let Some(label) = label {
-            extra["label"] = json!(label);
+            extra["text"] = json!(label);
         }
         extra
     };

@@ -42,7 +42,8 @@ fn board() -> Vec<u8> {
     let (plan, build) = (made["created"][0].clone(), made["created"][1].clone());
     doc.execute("connector.add", json!({ "from": { "element": plan }, "to": { "element": build } })).unwrap();
     let inside = doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [40, 440], "text": "Inside" }] })).unwrap();
-    doc.execute("frame.add", json!({ "box": [0, 400, 400, 640], "title": "Sprint", "children": inside["created"] })).unwrap();
+    doc.execute("frame.add", json!({ "frame": { "x": 0, "y": 400, "width": 400, "height": 240 }, "text": "Sprint", "children": inside["created"] }))
+        .unwrap();
     let ideas = doc.execute("page.add", json!({ "name": "Ideas" })).unwrap()["page"].clone();
     doc.execute("element.add", json!({ "page": ideas, "elements": [{ "kind": "shape", "position": [0, 0], "text": "Idea" }] })).unwrap();
     doc.save(None).unwrap()
@@ -169,7 +170,7 @@ async fn a_receipt_names_exactly_the_changed_element_by_its_id_with_before_and_a
     let ran = f.ok("run", json!({ "steps": [style(&ship, "red")] })).await;
     assert_eq!(
         ran["changes"]["changed"],
-        json!([{ "id": ship, "type": "Element", "fields": ["fillColor"], "edits": [{ "field": "fillColor", "before": null, "after": "red" }] }]),
+        json!([{ "id": ship, "type": "Element", "fields": ["fillColor"], "edits": [{ "field": "fillColor", "before": null, "after": { "preset": "red" } }] }]),
         "{ran}"
     );
     // A new element: `created` names it by the id the command answered and board_query lists.
@@ -226,9 +227,9 @@ async fn a_run_acts_on_two_pages_and_leaves_the_shown_page_alone() {
             "run",
             json!({ "target": { "page": 2 }, "steps": [
                 { "command": "element.add", "params": shape("On Ideas") },
-                { "command": "element.style", "on": [idea], "params": { "style": { "fillColor": "green" } } },
+                { "command": "element.style", "on": [idea], "params": { "style": { "fillColor": { "preset": "green" } } } },
                 { "command": "element.add", "at": { "part": { "page": 1 } }, "params": shape("On Plan") },
-                { "command": "frame.add", "params": { "box": [0, 600, 300, 800], "title": "Also Ideas" } }
+                { "command": "frame.add", "params": { "frame": { "x": 0, "y": 600, "width": 300, "height": 200 }, "text": "Also Ideas" } }
             ] }),
         )
         .await;
@@ -289,7 +290,10 @@ async fn a_page_the_board_lacks_a_time_or_a_stray_on_is_refused() {
         (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "names no part"),
         (json!({ "steps": [{ "command": "element.add", "at": { "time": 2 }, "params": shape }] }), "no timeline"),
         (json!({ "steps": [{ "command": "page.rename", "on": [ship], "params": { "page": page, "name": "X" } }] }), "on"),
-        (json!({ "steps": [{ "command": "element.style", "on": [ship], "params": { "ids": [ship], "style": { "fillColor": "red" } } }] }), "ids"),
+        (
+            json!({ "steps": [{ "command": "element.style", "on": [ship], "params": { "ids": [ship], "style": { "fillColor": { "preset": "red" } } } }] }),
+            "ids",
+        ),
         (json!({ "steps": [{ "command": "element.setText", "on": ["nothing"], "params": { "text": "x" } }] }), "nothing"),
     ] {
         let refused = f.refused("run", input.clone()).await;

@@ -44,7 +44,7 @@ fn keys_commands_read_are_in_their_schemas() {
     board
         .execute(
             "connector.add",
-            serde_json::json!({ "from": { "element": ids[0] }, "to": { "element": ids[1] }, "style": { "strokeColor": "#5645d4" } }),
+            serde_json::json!({ "from": { "element": ids[0] }, "to": { "element": ids[1] }, "style": { "strokeColor": { "rgb": "#5645D4" } } }),
         )
         .unwrap();
 }

@@ -48,8 +48,8 @@ fn board() -> (BoardDocument, String, String) {
         .execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [100, 300], "size": [100, 100], "strokeColor": "#000000", "fillStyle": "none" },
-                { "kind": "shape", "shapeType": "diamond", "position": [x, y], "size": [w, h], "strokeColor": "#000000", "fillStyle": "none" },
+                { "kind": "shape", "position": [100, 300], "size": [100, 100], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
+                { "kind": "shape", "shapeType": "diamond", "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
             ] }),
         )
         .unwrap();
@@ -60,8 +60,8 @@ fn board() -> (BoardDocument, String, String) {
             json!({
                 "from": { "element": rectangle, "anchor": [1, 0.5] },
                 "to": { "element": diamond, "anchor": [1, 0] },
-                "type": "straight",
-                "style": { "strokeColor": "#000000", "strokeSize": "xl" },
+                "connectorType": "straight",
+                "style": { "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
             }),
         )
         .unwrap();
@@ -145,7 +145,7 @@ fn joined(shape: &str, [x, y, w, h]: [f64; 4], ends: &[([f64; 2], [f64; 2], [f64
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeType": shape, "position": [x, y], "size": [w, h], "strokeColor": "#000000", "fillStyle": "none" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeType": shape, "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
         )
         .unwrap();
     let target = made["created"][0].as_str().unwrap().to_owned();
@@ -154,7 +154,7 @@ fn joined(shape: &str, [x, y, w, h]: [f64; 4], ends: &[([f64; 2], [f64; 2], [f64
         let made = doc
             .execute(
                 "element.add",
-                json!({ "elements": [{ "kind": "shape", "position": from, "size": [40, 40], "strokeColor": "#000000", "fillStyle": "none" }] }),
+                json!({ "elements": [{ "kind": "shape", "position": from, "size": [40, 40], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
             )
             .unwrap();
         let start = made["created"][0].as_str().unwrap().to_owned();
@@ -164,8 +164,8 @@ fn joined(shape: &str, [x, y, w, h]: [f64; 4], ends: &[([f64; 2], [f64; 2], [f64
                 json!({
                     "from": { "element": start, "anchor": from_anchor },
                     "to": { "element": target, "anchor": anchor },
-                    "type": "straight",
-                    "style": { "strokeColor": "#000000", "strokeSize": "xl" },
+                    "connectorType": "straight",
+                    "style": { "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
                 }),
             )
             .unwrap();

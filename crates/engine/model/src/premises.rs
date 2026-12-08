@@ -216,7 +216,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 "card.setTarget" => &["kind", "locked", "card"],
                 "image.setAlt" => &["kind", "locked", "alt"],
                 "element.lock" => &["locked"],
-                "connector.setLabel" if params.get("position").is_some_and(|v| !v.is_null()) => &["kind", "locked", "text", "labelPosition"],
+                "connector.setLabel" if params.get("labelPosition").is_some_and(|v| !v.is_null()) => &["kind", "locked", "text", "labelPosition"],
                 _ => &["kind", "locked", "text"],
             };
             for id in &targets {
@@ -787,13 +787,13 @@ pub fn derived(model: &BoardModel, ids: &[Value], names: &[String]) -> Vec<Deriv
                 }
             } else {
                 let element = model.element(&object)?;
-                if wanted("bounds") {
+                if wanted("area") {
                     values.insert(
-                        "bounds".into(),
+                        "area".into(),
                         if matches!(element.kind, Kind::Group | Kind::Connector) {
                             Value::Null
                         } else {
-                            model.bounds(element).map_or(Value::Null, |bounds| bounds.to_json())
+                            model.bounds(element).map_or(Value::Null, |bounds| bounds.to_area())
                         },
                     );
                 }
@@ -961,7 +961,7 @@ pub fn covered(model: &BoardModel, command: &str, params: &Value, objects: &[Cov
         if let Some(before) = ask.before.get("~frame") {
             if before.is_null() {
                 frames.retain(|(frame, _)| frame != &id);
-            } else if let Ok(rect) = crate::params::rect(before, "~frame") {
+            } else if let Some(rect) = derived_rect(before) {
                 if let Some((_, current)) = frames.iter_mut().find(|(frame, _)| frame == &id) {
                     *current = rect;
                 } else {
@@ -1009,4 +1009,12 @@ pub fn covered(model: &BoardModel, command: &str, params: &Value, objects: &[Cov
         })
         .collect();
     Some(CoveredAt { under, covered })
+}
+
+/// A derived frame value `[x0, y0, x1, y1]`.
+fn derived_rect(value: &Value) -> Option<Rect> {
+    match value.as_array().map(Vec::as_slice) {
+        Some([x0, y0, x1, y1]) => Some(Rect::new(x0.as_f64()?, y0.as_f64()?, x1.as_f64()?, y1.as_f64()?)),
+        _ => None,
+    }
 }

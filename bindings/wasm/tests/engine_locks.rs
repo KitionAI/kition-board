@@ -36,7 +36,10 @@ fn shape(doc: &mut BoardDocument, x: f64, y: f64) -> String {
 
 fn frame_with_child(doc: &mut BoardDocument) -> (String, String) {
     let child = shape(doc, 30.0, 30.0);
-    let frame = run(doc, "frame.add", json!({"box":[0,0,400,300],"children":[child]}))["frame"].as_str().unwrap().to_owned();
+    let frame = run(doc, "frame.add", json!({"frame": { "x": 0, "y": 0, "width": 400, "height": 300 },"children":[child]}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     (frame, child)
 }
 
@@ -93,15 +96,15 @@ fn resizing_one_box_checks_the_box_it_writes() {
     let (frame, child) = frame_with_child(&mut doc);
     run(&mut doc, "element.lock", json!({"ids":[child],"locked":true}));
     let before = doc.model().element(&ObjectId::from_string(&child)).cloned().unwrap();
-    run(&mut doc, "element.resize", json!({"id":frame,"box":[0,0,500,400]}));
+    run(&mut doc, "element.resize", json!({"id":frame,"frame": { "x": 0, "y": 0, "width": 500, "height": 400 }}));
     assert_eq!(doc.model().element(&ObjectId::from_string(&child)).cloned().unwrap(), before, "the locked child stays as it was");
     refused(&mut doc, "element.move", json!({"ids":[frame],"delta":[10,0]}));
-    refused(&mut doc, "element.rotate", json!({"ids":[frame],"degrees":90}));
+    refused(&mut doc, "element.rotate", json!({"ids":[frame],"angle":90}));
     run(&mut doc, "element.lock", json!({"ids":[frame],"locked":true}));
-    refused(&mut doc, "element.resize", json!({"id":frame,"box":[0,0,300,300]}));
+    refused(&mut doc, "element.resize", json!({"id":frame,"frame": { "x": 0, "y": 0, "width": 300, "height": 300 }}));
     let a = shape(&mut doc, 600.0, 0.0);
     let b = shape(&mut doc, 800.0, 0.0);
     let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["group"].as_str().unwrap().to_owned();
     run(&mut doc, "element.lock", json!({"ids":[a],"locked":true}));
-    refused(&mut doc, "element.resize", json!({"id":group,"box":[600,0,1000,100]}));
+    refused(&mut doc, "element.resize", json!({"id":group,"frame": { "x": 600, "y": 0, "width": 400, "height": 100 }}));
 }

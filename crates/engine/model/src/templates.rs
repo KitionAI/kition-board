@@ -41,7 +41,7 @@ impl Builder {
         let mut builder = Builder { items: Vec::new(), nodes: HashMap::new(), root: None, next: 0 };
         if framed {
             let root = builder.reference();
-            builder.items.push(json!({ "ref": root, "kind": "frame", "position": { "x": 0, "y": 0 }, "size": { "w": w, "h": h } }));
+            builder.items.push(json!({ "ref": root, "kind": "frame", "position": { "x": 0, "y": 0 }, "size": { "width": w, "height": h } }));
             builder.root = Some(root);
         }
         builder
@@ -67,7 +67,7 @@ impl Builder {
         let mut item = Map::new();
         item.insert("kind".into(), json!("frame"));
         item.insert("position".into(), json!({ "x": x, "y": y }));
-        item.insert("size".into(), json!({ "w": w, "h": h }));
+        item.insert("size".into(), json!({ "width": w, "height": h }));
         self.push(item, None)
     }
 
@@ -77,7 +77,7 @@ impl Builder {
         let mut item = Map::new();
         item.insert("kind".into(), json!("shape"));
         item.insert("position".into(), json!({ "x": x, "y": y }));
-        item.insert("size".into(), json!({ "w": w, "h": h }));
+        item.insert("size".into(), json!({ "width": w, "height": h }));
         item.insert("text".into(), json!(text));
         for (field, value) in [
             ("shapeType", json!("rectangle")),
@@ -85,7 +85,7 @@ impl Builder {
             ("fillColor", json!("white")),
             ("fillStyle", json!("solid")),
             ("strokeColor", json!("ink")),
-            ("strokeSize", json!("s")),
+            ("strokeSize", json!("small")),
         ] {
             item.insert(field.into(), value);
         }
@@ -129,7 +129,7 @@ impl Builder {
         item.insert("start".into(), json!({ "point": point(a_box, sa), "binding": { "target": a, "anchor": sa } }));
         item.insert("end".into(), json!({ "point": point(b_box, ea), "binding": { "target": b, "anchor": ea } }));
         for (field, value) in
-            [("connectorType", json!("straight")), ("endArrowhead", json!("arrow")), ("strokeColor", json!("gray")), ("strokeSize", json!("s"))]
+            [("connectorType", json!("straight")), ("endArrowhead", json!("arrow")), ("strokeColor", json!("gray")), ("strokeSize", json!("small"))]
         {
             item.insert(field.into(), value);
         }
@@ -324,6 +324,20 @@ pub fn payload(template: &str) -> Option<Value> {
         "storyboard" => storyboard(),
         _ => return None,
     };
+    // The templates name colours by the scene's names (a token); the board stores them as `kdm.Color`.
+    let items: Vec<Value> = items
+        .into_iter()
+        .map(|mut item| {
+            if let Some(fields) = item.as_object_mut() {
+                for field in ["fillColor", "strokeColor"] {
+                    if let Some(name) = fields.get(field).and_then(Value::as_str).map(str::to_owned) {
+                        fields.insert(field.into(), kition_board_kdm::color::color_json(&name));
+                    }
+                }
+            }
+            item
+        })
+        .collect();
     Some(json!({ "type": PAYLOAD_TYPE, "version": PAYLOAD_VERSION, "elements": items }))
 }
 

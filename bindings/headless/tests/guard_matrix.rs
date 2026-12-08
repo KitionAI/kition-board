@@ -77,8 +77,11 @@ impl Board {
             "text" => ("element.setText", json!({"id":id,"text":"Colleague"})),
             "delete" => ("element.delete", json!({"ids":[id]})),
             "move" => ("element.move", json!({"ids":[id],"delta":[17,11]})),
-            "resize" => ("element.resize", json!({"id":id,"box":if role == "f" {json!([600,450,820,580])} else {json!([40,450,260,580])}})),
-            "rotate" => ("element.rotate", json!({"ids":[id],"degrees":37})),
+            "resize" => (
+                "element.resize",
+                json!({"id":id,"frame":if role == "f" {json!({"x":600,"y":450,"width":220,"height":130})} else {json!({"x":40,"y":450,"width":220,"height":130})}}),
+            ),
+            "rotate" => ("element.rotate", json!({"ids":[id],"angle":37})),
             "reorder" => ("element.reorder", json!({"ids":[id],"placement":"front"})),
             "out" => ("element.set", json!({"id":id,"set":{"parent":null}})),
             "in" => ("element.set", json!({"id":id,"set":{"parent":self.ids[match role { "u" => "uf", "g" | "g1" => "f", _ => "g" }]}})),
@@ -120,13 +123,13 @@ const ADDRESS: &[Row] = &[
 fn params(b: &Board, row: &Row) -> Value {
     let i = &b.ids;
     match row.name {
-        "id-fill" => json!({"ids":[i["c"]],"style":{"fillColor":"blue"}}),
+        "id-fill" => json!({"ids":[i["c"]],"style":{"fillColor": { "preset": "blue" }}}),
         "id-delta" => json!({"ids":[i["c"]],"delta":[10,0]}),
         "frame-child" | "group-child" => {
             json!({"page":i["p"],"elements":[{"kind":"shape","position":[50,450],"text":"Agent","parent":i[if row.name == "frame-child" {"f"} else {"g"}]}]})
         }
         "bound-end" => json!({"id":i["k"],"terminal":"start","to":{"element":i["c"],"anchor":[1,0.5]}}),
-        "mind-node" => json!({"ids":[i["n"]],"style":{"fillColor":"blue"}}),
+        "mind-node" => json!({"ids":[i["n"]],"style":{"fillColor": { "preset": "blue" }}}),
         "page-id" => json!({"page":i["q"],"elements":[{"kind":"shape","position":[50,50],"text":"Agent"}]}),
         "page-index" | "active-page" => json!({"elements":[{"kind":"shape","position":[50,50],"text":"Agent"}]}),
         "page-gap" => json!({"name":"Agent","at":1}),
@@ -140,7 +143,7 @@ fn params(b: &Board, row: &Row) -> Value {
             p
         }
         "point-frame" => json!({"ids":[i["a"]],"delta":[50,400],"reparent":true}),
-        "align" => json!({"ids":[i["a"],i["c"],i["b"]],"edge":"left"}),
+        "align" => json!({"ids":[i["a"],i["c"],i["b"]],"horizontal": "left"}),
         "distribute" => json!({"ids":[i["a"],i["c"],i["b"]],"axis":"horizontal"}),
         "stack" => json!({"ids":[i["a"],i["c"],i["b"]],"axis":"horizontal","gap":20}),
         "fit" => json!({"id":i["f"],"padding":20}),
@@ -169,7 +172,7 @@ fn params(b: &Board, row: &Row) -> Value {
             }
             p
         }
-        "frame-scale" => json!({"ids":[i["f"]],"box":[0,400,1000,1000]}),
+        "frame-scale" => json!({"ids":[i["f"]],"frame": { "x": 0, "y": 400, "width": 1000, "height": 600 }}),
         _ => panic!("unknown row {}", row.name),
     }
 }

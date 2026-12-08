@@ -42,20 +42,20 @@ fn every_kind() -> BoardDocument {
     let (start, end) = (made[0].clone(), made[1].clone());
     run(&mut doc, "text.mark", json!({ "id": start, "range": [0, 5], "mark": "bold" }));
     run(&mut doc, "text.mark", json!({ "id": made[2], "range": [0, 1], "mark": "link", "value": { "href": "https://kition.ai" } }));
-    run(&mut doc, "stroke.add", json!({ "points": [[0, 300], [40, 340], [80, 300]], "style": { "strokeColor": "blue" } }));
+    run(&mut doc, "stroke.add", json!({ "points": [[0, 300], [40, 340], [80, 300]], "style": { "strokeColor": { "preset": "blue" } } }));
     let connector = created(&run(&mut doc, "connector.add", json!({ "from": { "element": start }, "to": { "element": end } }))).remove(0);
     run(&mut doc, "connector.setWaypoints", json!({ "id": connector, "waypoints": [[280, 120]] }));
-    run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "next", "position": 0.25 }));
+    run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "next", "labelPosition": 0.25 }));
     let free = created(&run(&mut doc, "connector.add", json!({ "from": { "point": [0, 500] }, "to": { "point": [200, 500] } }))).remove(0);
     run(&mut doc, "element.lock", json!({ "ids": [free], "locked": true }));
-    let image = json!({ "asset": format!("kition-asset:{}", "ab".repeat(32)), "mime": "image/png", "size": 70, "name": "chart.png", "width": 4, "height": 2 });
+    let image = json!({ "asset": format!("kition-asset:{}", "ab".repeat(32)), "mime": "image/png", "size": 70, "name": "chart.png", "pixelWidth": 4, "pixelHeight": 2 });
     run(&mut doc, "image.insert", json!({ "image": image, "position": [600, 0], "alt": "A chart" }));
     run(
         &mut doc,
         "image.insert",
         json!({ "image": { "asset": format!("kition-asset:{}", "cd".repeat(32)), "mime": "image/gif", "size": 14 }, "position": [600, 300] }),
     );
-    run(&mut doc, "card.add", json!({ "file": "notes/Plan.md", "position": [900, 0], "caption": "The plan" }));
+    run(&mut doc, "card.add", json!({ "file": "notes/Plan.md", "position": [900, 0], "text": "The plan" }));
     run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition", "position": [900, 300] }));
     let grouped = created(&run(
         &mut doc,
@@ -63,7 +63,7 @@ fn every_kind() -> BoardDocument {
         json!({ "elements": [{ "kind": "shape", "position": [0, 700], "size": [80, 80] }, { "kind": "shape", "position": [100, 700], "size": [80, 80] }] }),
     ));
     run(&mut doc, "arrange.group", json!({ "ids": grouped }));
-    run(&mut doc, "frame.add", json!({ "box": [-40, -40, 700, 420], "title": "Flow" }));
+    run(&mut doc, "frame.add", json!({ "frame": { "x": -40, "y": -40, "width": 740, "height": 460 }, "text": "Flow" }));
     let root = created(&run(
         &mut doc,
         "element.add",
@@ -124,7 +124,7 @@ fn a_board_of_every_kind_stores_no_null_no_snake_case_and_shared_asset_reference
     let named = objects.values().find(|object| object["image"]["name"] == "chart.png").unwrap();
     assert_eq!(
         named["image"],
-        json!({ "asset": format!("kition-asset:{}", "ab".repeat(32)), "mime": "image/png", "name": "chart.png", "size": 70, "width": 4, "height": 2 })
+        json!({ "asset": format!("kition-asset:{}", "ab".repeat(32)), "mime": "image/png", "name": "chart.png", "size": 70, "pixelWidth": 4, "pixelHeight": 2 })
     );
 }
 
@@ -307,7 +307,7 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
     let connector = created(&run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "point": [0, 400] }, "to": { "point": [200, 400] }, "type": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen" }),
+        json!({ "from": { "point": [0, 400] }, "to": { "point": [200, 400] }, "connectorType": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen" }),
     ))
     .remove(0);
     let root = created(&run(
@@ -325,7 +325,7 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
     assert_eq!(
         *object(&content, &shape),
         json!({
-            "$type": "Element", "kind": "shape", "position": { "x": 0, "y": 200 }, "size": { "w": 160, "h": 80 },
+            "$type": "Element", "kind": "shape", "position": { "x": 0, "y": 200 }, "size": { "width": 160, "height": 80 },
             "shapeStyle": "flowNode", "shapeType": "storedData", "text": "Store",
         })
     );
@@ -341,8 +341,8 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
         *object(&content, &node),
         json!({
             "$type": "Element", "kind": "shape", "shapeStyle": "mindNode", "shapeType": "rectangle",
-            "position": { "x": 259, "y": 2 }, "size": { "w": 142, "h": 56 }, "text": "Goals",
-            "dashStyle": "solid", "fillColor": "white", "fillStyle": "solid", "strokeColor": "purple", "strokeSize": "s",
+            "position": { "x": 259, "y": 2 }, "size": { "width": 142, "height": 56 }, "text": "Goals",
+            "dashStyle": "solid", "fillColor": { "preset": "white" }, "fillStyle": "solid", "strokeColor": { "preset": "purple" }, "strokeSize": "small",
         })
     );
     assert_eq!(
@@ -352,7 +352,7 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
             "start": { "point": [160, 30], "binding": { "target": root, "anchor": [1, 0.5] } },
             "end": { "point": [259, 30], "binding": { "target": node, "anchor": [0, 0.5] } },
             "connectorRole": "mindMapBranch", "connectorType": "curved", "mindMapBranchAxis": "horizontal", "endArrowhead": "none",
-            "strokeColor": "purple", "strokeSize": "s",
+            "strokeColor": { "preset": "purple" }, "strokeSize": "small",
         })
     );
 }

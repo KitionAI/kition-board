@@ -82,8 +82,11 @@ fn text_metrics_and_picture_bytes_for_the_editor() {
 fn render_draws_the_scene_in_the_document_frame() {
     let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
     assert_eq!((doc.width(), doc.height()), (1920, 1080));
-    doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [-300, -200], "size": [200, 100], "fillColor": "#ff0000" }] }))
-        .unwrap();
+    doc.execute(
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "position": [-300, -200], "size": [200, 100], "fillColor": { "rgb": "#FF0000" } }] }),
+    )
+    .unwrap();
     let area = doc.inspect().unwrap()["area"].clone();
     assert_eq!((area["x"].as_f64(), area["y"].as_f64(), area["unit"].as_f64()), (Some(-340.0), Some(-240.0), Some(1.0)));
     // World (-200, -150) is the shape's middle: document pixel (140, 90).
@@ -105,7 +108,7 @@ fn big_payload() -> Value {
             (7..=9, _) => elements.push(json!({ "ref": format!("e{i}"), "kind": "stroke", "points": (0..12).map(|j| json!([x + 10.0 + f64::from(j) * 13.0, y + 30.0 + f64::from(j % 2) * 40.0])).collect::<Vec<_>>() })),
             _ => {
                 let text = if i % 3 == 0 { format!("Review step {i}") } else { format!("Node {i}") };
-                elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "w": 160, "h": 80 }, "text": text }));
+                elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "width": 160, "height": 80 }, "text": text }));
                 last = Some(format!("e{i}"));
             }
         }
@@ -164,8 +167,8 @@ fn issue_1_create_sets_the_document_size_at_the_origin() {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "position": [0, 0], "size": [100, 100], "fillColor": "#ff0000" },
-            { "kind": "shape", "position": [1100, 700], "size": [100, 100], "fillColor": "#0000ff" },
+            { "kind": "shape", "position": [0, 0], "size": [100, 100], "fillColor": { "rgb": "#FF0000" } },
+            { "kind": "shape", "position": [1100, 700], "size": [100, 100], "fillColor": { "rgb": "#0000FF" } },
         ] }),
     )
     .unwrap();

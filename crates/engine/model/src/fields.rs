@@ -1,5 +1,6 @@
 //! Which fields each kind of element uses (design note 1.2), and the values a command accepts for
-//! them: colours as one of nine tokens or `#rrggbb`, style enums, the 44 shapes.
+//! them: colours as `kdm.Color` (one of nine named colours or an RGB colour), style enums, the 44
+//! shapes.
 //!
 //! Ported from Kition's `packages/board-editor/src/lib/whiteboardTypes.ts`, `whiteboardStyle.ts`
 //! and `boardElementDefinitions.ts`.
@@ -9,8 +10,7 @@ use serde_json::{Value, json};
 
 use crate::params::{MAX_DIMENSION, Result, invalid, point, size};
 
-/// The colour tokens a theme restyles.
-pub const COLOR_TOKENS: &[&str] = &["ink", "gray", "purple", "green", "orange", "red", "yellow", "blue", "white"];
+pub use kition_board_kdm::color::COLOR_TOKENS;
 /// The 44 shapes of `shapeType`: v1's 19 without `frame` (which is a kind now), then 26 more
 /// (basic shapes, the flowchart set and an actor).
 pub const SHAPE_TYPES: &[&str] = &[
@@ -107,7 +107,7 @@ pub const SHAPE_GROUPS: &[(&str, &[&str])] = &[
 pub const SHAPE_STYLES: &[&str] = &["default", "sticky", "mindNode", "flowNode", "imagePlaceholder"];
 pub const FILL_STYLES: &[&str] = &["none", "solid", "semi", "pattern"];
 pub const DASH_STYLES: &[&str] = &["solid", "dashed", "dotted"];
-pub const STROKE_SIZES: &[&str] = &["s", "m", "l", "xl"];
+pub const STROKE_SIZES: &[&str] = &["small", "medium", "large", "extraLarge"];
 pub const CONNECTOR_TYPES: &[&str] = &["straight", "elbow", "curved"];
 pub const ARROWHEADS: &[&str] = &["none", "arrow", "dot", "triangle", "triangleOpen", "diamond", "diamondOpen", "circleOpen", "bar"];
 pub const FONT_FAMILIES: &[&str] = &["sans", "serif", "mono"];
@@ -232,17 +232,17 @@ fn one_of(value: &Value, field: &str, choices: &[&str]) -> Result<Value> {
     }
 }
 
-/// A colour: a token, or `#rrggbb` (stored in lower case).
+/// A colour, the shared `kdm.Color`: one of the board's named colours, `{ "preset": token }`, or a
+/// fixed colour, `{ "rgb": "#RRGGBB" }` (stored in upper case). The board has no other bases, and
+/// its opacity is the element's `opacity`, not the colour's `alpha`.
 pub fn color(value: &Value, field: &str) -> Result<Value> {
-    let text = value.as_str().ok_or_else(|| invalid(format!("`{field}` must be a colour token or #rrggbb")))?;
-    if COLOR_TOKENS.contains(&text) {
-        return Ok(json!(text));
-    }
-    let hex = text.strip_prefix('#').filter(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    match hex {
-        Some(hex) => Ok(json!(format!("#{}", hex.to_ascii_lowercase()))),
-        None => Err(invalid(format!("`{field}` must be one of {} or #rrggbb", COLOR_TOKENS.join(", ")))),
-    }
+    let name = kition_board_kdm::color::color_name(value).ok_or_else(|| {
+        invalid(format!(
+            "`{field}` must be a colour object, {{ \"preset\": <name> }} with a name of {} or {{ \"rgb\": \"#RRGGBB\" }}, not {value}",
+            COLOR_TOKENS.join(", ")
+        ))
+    })?;
+    kition_board_kdm::color::color_value(&name).ok_or_else(|| invalid(format!("`{field}` is not a board colour: {value}")))
 }
 
 /// Whether `key` is an authoring key: a Mermaid node id, or a connector's `<from>><to>#<n>`.
@@ -345,18 +345,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colours_are_tokens_or_lower_case_hex() {
-        assert_eq!(color(&json!("purple"), "c").unwrap(), json!("purple"));
-        assert_eq!(color(&json!("#5645D4"), "c").unwrap(), json!("#5645d4"));
-        assert!(color(&json!("#5645d"), "c").is_err());
-        assert!(color(&json!("violet"), "c").is_err());
+    fn colours_are_named_or_rgb_colour_objects() {
+        assert_eq!(color(&json!({ "preset": "purple" }), "c").unwrap(), json!({ "preset": "purple" }));
+        assert_eq!(color(&json!({ "rgb": "#5645d4" }), "c").unwrap(), json!({ "rgb": "#5645D4" }));
+        assert!(color(&json!({ "rgb": "#5645d" }), "c").is_err());
+        assert!(color(&json!({ "preset": "violet" }), "c").is_err());
+        assert!(color(&json!({ "rgb": "#5645D4", "alpha": 0.5 }), "c").is_err(), "a board colour has no alpha; opacity is the element's");
+        assert!(color(&json!("purple"), "c").is_err(), "a bare string is no colour");
         assert!(color(&json!(3), "c").is_err());
     }
 
     #[test]
     fn fields_follow_the_kind_table() {
-        assert!(check(Kind::Shape, "fillColor", &json!("red")).is_ok());
-        assert!(check(Kind::Stroke, "fillColor", &json!("red")).is_err(), "a stroke has no fill");
+        assert!(check(Kind::Shape, "fillColor", &json!({ "preset": "red" })).is_ok());
+        assert!(check(Kind::Stroke, "fillColor", &json!({ "preset": "red" })).is_err(), "a stroke has no fill");
         assert!(check(Kind::Group, "position", &json!([0, 0])).is_err(), "a group's box is derived");
         assert_eq!(check(Kind::Shape, "position", &json!([1, 2])).unwrap(), json!({ "x": 1.0, "y": 2.0 }));
         assert_eq!(check(Kind::Shape, "opacity", &Value::Null).unwrap(), Value::Null);

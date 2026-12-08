@@ -80,8 +80,8 @@ async fn equal_area_reorder_and_deletion_hold_the_winner_only() {
         for winner in [false, true] {
             let f = Fixture::new();
             f.outside(&[
-                ("frame.add", json!({"page":f.page,"box":[0,400,500,700],"title":"Second"})),
-                ("frame.add", json!({"page":f.page,"box":[900,400,1400,700],"title":"Third"})),
+                ("frame.add", json!({"page":f.page,"frame": { "x": 0, "y": 400, "width": 500, "height": 300 },"text":"Second"})),
+                ("frame.add", json!({"page":f.page,"frame": { "x": 900, "y": 400, "width": 500, "height": 300 },"text":"Third"})),
             ]);
             let doc = f.doc();
             let second = doc.model().elements_of(&doc.model().pages()[0]).find(|e| e.text == "Second").unwrap().id.clone();

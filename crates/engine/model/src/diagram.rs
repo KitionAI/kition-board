@@ -62,7 +62,7 @@ pub(crate) const EMPTY_CORNER: f64 = 40.0;
 const FRAME_PAD: f64 = 32.0;
 
 /// The keys a node and an edge take.
-const NODE_KEYS: &[&str] = &["key", "text", "shape"];
+const NODE_KEYS: &[&str] = &["key", "text", "shapeType"];
 const EDGE_KEYS: &[&str] = &["from", "to", "text"];
 /// Shapes whose label uses only part of the box (scene `shapes::label_box`): sized with more room.
 const PART_LABEL: &[&str] = &[
@@ -104,7 +104,7 @@ pub struct EdgeSpec {
     pub look: EdgeLook,
 }
 
-/// How an edge's line is drawn: its dashes (`None`: solid), whether it is heavy (`strokeSize` `l`)
+/// How an edge's line is drawn: its dashes (`None`: solid), whether it is heavy (`strokeSize` `large`)
 /// and its arrowheads (`None`: none). `diagram.add` draws the default: solid, an arrow at the end.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EdgeLook {
@@ -141,11 +141,11 @@ pub struct Added {
 
 impl Added {
     /// The command's answer: `created` (nodes, then edges), `nodes` (each key's id), `edges` (in
-    /// order) and `box`.
+    /// order) and `area`.
     pub fn receipt(&self, spec: &Spec) -> Value {
         let keys: Map<String, Value> = spec.nodes.iter().zip(&self.nodes).map(|(node, id)| (node.key.clone(), json!(id.as_str()))).collect();
         let created: Vec<ObjectId> = self.nodes.iter().chain(&self.edges).cloned().collect();
-        json!({ "created": edit::id_list(&created), "nodes": keys, "edges": edit::id_list(&self.edges), "box": self.bounds.to_json() })
+        json!({ "created": edit::id_list(&created), "nodes": keys, "edges": edit::id_list(&self.edges), "area": self.bounds.to_area() })
     }
 }
 
@@ -197,13 +197,13 @@ impl Spec {
                 return Err(invalid(format!("{owner}: its key is longer than {MAX_KEY} characters")));
             }
             if let Some(other) = object.keys().find(|field| !NODE_KEYS.contains(&field.as_str())) {
-                return Err(invalid(format!("{owner} has no `{}` (a node is {{ key, text?, shape? }})", quoted(other).trim_matches('`'))));
+                return Err(invalid(format!("{owner} has no `{}` (a node is {{ key, text?, shapeType? }})", quoted(other).trim_matches('`'))));
             }
             let text = text_param(object, "text", &owner)?.unwrap_or_else(|| key.to_owned());
-            let shape = match object.get("shape") {
+            let shape = match object.get("shapeType") {
                 None | Some(Value::Null) => "rectangle".to_owned(),
                 Some(Value::String(shape)) if SHAPE_TYPES.contains(&shape.as_str()) => shape.clone(),
-                Some(_) => return Err(invalid(format!("{owner}: `shape` must be one of {}", SHAPE_TYPES.join(", ")))),
+                Some(_) => return Err(invalid(format!("{owner}: `shapeType` must be one of {}", SHAPE_TYPES.join(", ")))),
             };
             if keys.insert(key.to_owned(), index).is_some() {
                 return Err(invalid(format!("node key {} is given twice", quoted(key))));
@@ -307,8 +307,8 @@ pub(crate) fn node_fields(node: &NodeSpec, rect: Rect) -> Map<String, Value> {
     fields.insert("shapeStyle".into(), json!("flowNode"));
     fields.insert("position".into(), Point::new(rect.x0, rect.y0).to_object());
     fields.insert("size".into(), Size::new(rect.width(), rect.height()).to_json());
-    fields.insert("fillColor".into(), json!(fill));
-    fields.insert("strokeColor".into(), json!(stroke));
+    fields.insert("fillColor".into(), kition_board_kdm::color::color_json(fill));
+    fields.insert("strokeColor".into(), kition_board_kdm::color::color_json(stroke));
     if let Some(radius) = node.roundness {
         fields.insert("roundness".into(), json!(radius));
     }
@@ -328,7 +328,7 @@ pub(crate) fn edge_fields(edge: &EdgeSpec) -> Map<String, Value> {
         fields.insert("dashStyle".into(), json!(dash));
     }
     if edge.look.heavy {
-        fields.insert("strokeSize".into(), json!("l"));
+        fields.insert("strokeSize".into(), json!("large"));
     }
     fields
 }

@@ -94,7 +94,7 @@ pub fn place(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, parsed: &Pars
                 "root": made.nodes.first().map(ObjectId::as_str),
                 "nodes": edit::id_list(&made.nodes),
                 "branches": edit::id_list(&made.branches),
-                "box": made.bounds.to_json(),
+                "area": made.bounds.to_area(),
                 "ignored": 0,
             }))
         }
@@ -391,7 +391,7 @@ fn place_flow(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, flow: &Flow,
         "nodes": nodes,
         "edges": edit::id_list(&edges),
         "frames": frames,
-        "box": bounds.to_json(),
+        "area": bounds.to_area(),
         "ignored": flow.ignored,
     }))
 }

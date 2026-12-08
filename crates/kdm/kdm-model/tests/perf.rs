@@ -27,7 +27,7 @@ fn big_board() -> Replica {
             let (x, y) = ((index % 100) as f64 * 40.0, (index / 100) as f64 * 40.0);
             let id = tx.create(
                 ELEMENT,
-                fields(json!({ "kind": "shape", "position": { "x": x, "y": y }, "size": { "w": 30, "h": 30 }, "fillColor": "purple" })),
+                fields(json!({ "kind": "shape", "position": { "x": x, "y": y }, "size": { "width": 30, "height": 30 }, "fillColor": { "preset": "purple" } })),
             )?;
             tx.list_insert(&page, "elements", index, &id)?;
         }

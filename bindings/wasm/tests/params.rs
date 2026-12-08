@@ -19,7 +19,7 @@ fn points_and_sizes_are_lists_or_objects() {
     let check = |params: Value| check_params(&schema, params.as_object().unwrap());
     for element in [
         json!({ "kind": "shape", "position": [300, 200], "size": [240, 120] }),
-        json!({ "kind": "shape", "position": { "x": 300, "y": 200 }, "size": { "w": 240, "h": 120 } }),
+        json!({ "kind": "shape", "position": { "x": 300, "y": 200 }, "size": { "width": 240, "height": 120 } }),
     ] {
         check(json!({ "elements": [element.clone()] })).unwrap_or_else(|error| panic!("{element}: {error}"));
         let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();

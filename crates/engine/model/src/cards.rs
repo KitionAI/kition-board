@@ -144,7 +144,7 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     fields.insert("size".into(), size.to_json());
     fields.insert("card".into(), card.clone());
     let id = tx.create(ELEMENT, fields)?;
-    if let Some(caption) = params::opt_string(params, "caption")?.filter(|caption| !caption.is_empty()) {
+    if let Some(caption) = params::opt_string(params, "text")?.filter(|caption| !caption.is_empty()) {
         tx.text_insert(&id, "text", 0, caption)?;
     }
     edit::append(tx, &page.id, &id)?;

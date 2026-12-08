@@ -38,25 +38,36 @@ fn apply(model: &BoardModel, tx: &mut Tx<'_>, page: &kition_board_kdm::PageView,
     Ok(json!({ "moved": id_list(&moved) }))
 }
 
-/// `layout.align { ids, edge: left | center | right | top | middle | bottom }`: to the selection's
-/// box.
+/// `layout.align { ids, horizontal?: left | center | right, vertical?: top | center | bottom }`:
+/// to the selection's box, in one direction or both.
 pub fn align(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
-    let edge = params::string(params, "edge")?;
-    if !["left", "center", "right", "top", "middle", "bottom"].contains(&edge) {
-        return Err(invalid("`edge` must be left, center, right, top, middle or bottom"));
+    let horizontal = params::opt_string(params, "horizontal")?;
+    let vertical = params::opt_string(params, "vertical")?;
+    if let Some(given) = horizontal.filter(|given| !["left", "center", "right"].contains(given)) {
+        return Err(invalid(format!("`horizontal` must be left, center or right, not {given:?}")));
+    }
+    if let Some(given) = vertical.filter(|given| !["top", "center", "bottom"].contains(given)) {
+        return Err(invalid(format!("`vertical` must be top, center or bottom, not {given:?}")));
+    }
+    if horizontal.is_none() && vertical.is_none() {
+        return Err(invalid("give `horizontal` (left, center or right), `vertical` (top, center or bottom), or both"));
     }
     let (items, page) = boxed_roots(model, params)?;
     let Some(all) = items.iter().map(|(_, bounds)| *bounds).reduce(Rect::union) else { return Ok(json!({ "moved": [] })) };
     let moves = items
         .into_iter()
         .map(|(id, b)| {
-            let (dx, dy) = match edge {
-                "left" => (all.x0 - b.x0, 0.0),
-                "center" => (all.center().x - b.center().x, 0.0),
-                "right" => (all.x1 - b.x1, 0.0),
-                "top" => (0.0, all.y0 - b.y0),
-                "middle" => (0.0, all.center().y - b.center().y),
-                _ => (0.0, all.y1 - b.y1),
+            let dx = match horizontal {
+                Some("left") => all.x0 - b.x0,
+                Some("center") => all.center().x - b.center().x,
+                Some(_) => all.x1 - b.x1,
+                None => 0.0,
+            };
+            let dy = match vertical {
+                Some("top") => all.y0 - b.y0,
+                Some("center") => all.center().y - b.center().y,
+                Some(_) => all.y1 - b.y1,
+                None => 0.0,
             };
             (id, dx, dy)
         })

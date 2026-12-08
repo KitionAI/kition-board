@@ -90,13 +90,13 @@ impl Size {
         Self { w, h }
     }
 
-    /// `{ "w": n, "h": n }` (the `size` register); negative sizes read as 0.
+    /// `{ "width": n, "height": n }` (the `size` register); negative sizes read as 0.
     pub fn parse(value: &Value) -> Option<Size> {
-        Some(Size { w: finite(value.get("w")?)?.max(0.0), h: finite(value.get("h")?)?.max(0.0) })
+        Some(Size { w: finite(value.get("width")?)?.max(0.0), h: finite(value.get("height")?)?.max(0.0) })
     }
 
     pub fn to_json(self) -> Value {
-        json!({ "w": self.w, "h": self.h })
+        json!({ "width": self.w, "height": self.h })
     }
 }
 
@@ -172,6 +172,12 @@ impl Rect {
 
     pub fn to_json(self) -> Value {
         json!([self.x0, self.y0, self.x1, self.y1])
+    }
+
+    /// A rectangle a read answers that is no element's writable position and size:
+    /// `{ "x", "y", "width", "height" }`.
+    pub fn to_area(self) -> Value {
+        json!({ "x": self.x0, "y": self.y0, "width": self.width(), "height": self.height() })
     }
 }
 
@@ -364,6 +370,6 @@ mod tests {
         assert_eq!(Point::parse_pair(&json!([1])), None);
         assert_eq!(Point::parse_object(&json!({ "x": 1 })), None);
         assert_eq!(Point::parse_list(&json!([[1, 2], "x", [3, 4, 5], [5, 6]])), vec![Point::new(1.0, 2.0), Point::new(5.0, 6.0)]);
-        assert_eq!(Size::parse(&json!({ "w": -4, "h": 3 })), Some(Size::new(0.0, 3.0)));
+        assert_eq!(Size::parse(&json!({ "width": -4, "height": 3 })), Some(Size::new(0.0, 3.0)));
     }
 }
