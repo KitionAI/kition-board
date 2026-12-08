@@ -116,7 +116,8 @@ pub fn size(value: &Value, what: &str) -> Result<Size> {
     let (w, h) = match value {
         Value::Array(pair) if pair.len() == 2 => (pair.first(), pair.get(1)),
         Value::Object(map) => {
-            if let Some(unknown) = map.keys().find(|key| !matches!(key.as_str(), "width" | "height")) {
+            // The first unknown member in key order, so the refusal does not depend on how the map keeps keys.
+            if let Some(unknown) = map.keys().filter(|key| !matches!(key.as_str(), "width" | "height")).min() {
                 return Err(invalid(format!("`{what}.{unknown}` is not a member of a size; write [width, height] or {{ width, height }}")));
             }
             (map.get("width"), map.get("height"))
@@ -145,7 +146,7 @@ pub fn points(value: &Value, what: &str, max: usize) -> Result<Vec<Point>> {
 pub fn frame(value: &Value, what: &str) -> Result<(kition_board_kdm::Rect, Size)> {
     let shape = || invalid(format!("`{what}` must be {{ x, y, width, height }} in board units"));
     let object = value.as_object().ok_or_else(shape)?;
-    if let Some(unknown) = object.keys().find(|key| !matches!(key.as_str(), "x" | "y" | "width" | "height")) {
+    if let Some(unknown) = object.keys().filter(|key| !matches!(key.as_str(), "x" | "y" | "width" | "height")).min() {
         return Err(invalid(format!("`{what}.{unknown}` is not a member of a frame; write {{ x, y, width, height }}")));
     }
     let member = |key: &str| -> Result<f64> { number(object.get(key).ok_or_else(shape)?, &format!("{what}.{key}")) };

@@ -369,7 +369,7 @@ mod tests {
     fn a_size_is_width_and_height_and_a_wrong_shape_is_named() {
         assert_eq!(check(Kind::Shape, "size", &json!({ "width": 3, "height": 4 })).unwrap(), check(Kind::Shape, "size", &json!([3, 4])).unwrap());
         for (wrong, says) in [
-            (json!({ "w": 3, "h": 4 }), "`size.w` is not a member of a size"),
+            (json!({ "w": 3, "h": 4 }), "`size.h` is not a member of a size; write [width, height] or { width, height }"),
             (json!({ "width": 3 }), "[width, height] or { width, height }"),
             (json!([3]), "[width, height] or { width, height }"),
             (json!("3x4"), "[width, height] or { width, height }"),
