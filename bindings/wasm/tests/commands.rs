@@ -912,3 +912,23 @@ fn a_local_edit_that_empties_a_group_leaves_nothing_to_repair() {
     KitSessionDocument::undo(&mut doc).unwrap();
     assert_eq!(element(&doc, &c).parent.as_ref().map(ObjectId::as_str), Some(group.as_str()));
 }
+
+/// The style fields `element.getStyle` reads go back to `element.style` as they are, and the element
+/// reads the same afterwards: colours are colour objects both ways.
+#[test]
+fn a_style_read_writes_back_unchanged() {
+    let mut doc = board();
+    let a = shape(&mut doc, 0.0, 0.0, 100.0, 100.0);
+    let style = json!({ "fillColor": { "rgb": "#5645D4" }, "strokeColor": { "preset": "red" }, "strokeSize": "extraLarge", "dashStyle": "dotted", "opacity": 0.4 });
+    run(&mut doc, "element.style", json!({ "ids": [a], "style": style }));
+    let read = run(&mut doc, "element.getStyle", json!({ "ids": [a] }))["style"].clone();
+    for (field, value) in style.as_object().unwrap() {
+        assert_eq!(&read[field], value, "{field} reads as written");
+    }
+    // The fields that were set (the read also gives the defaults of the others).
+    let set: serde_json::Map<String, Value> = style.as_object().unwrap().keys().map(|field| (field.clone(), read[field].clone())).collect();
+    let stored = element(&doc, &a).registers;
+    run(&mut doc, "element.style", json!({ "ids": [a], "style": set }));
+    assert_eq!(element(&doc, &a).registers, stored, "writing back what was read changes nothing");
+    assert_eq!(run(&mut doc, "element.getStyle", json!({ "ids": [a] }))["style"], read);
+}
