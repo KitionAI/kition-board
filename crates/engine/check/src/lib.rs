@@ -49,11 +49,8 @@ const CELL: f64 = 512.0;
 const MAX_CELLS: i64 = 256;
 
 fn diagnostic(code: &str, severity: Severity, message: String, page: usize, id: &str, fix: Option<(&str, Value)>) -> Diagnostic {
-    let mut found = Diagnostic::new(code, severity, message).on(Target {
-        object_id: Some(id.to_owned()),
-        page: u32::try_from(page + 1).ok(),
-        ..Target::default()
-    });
+    let mut found =
+        Diagnostic::new(code, severity, message).on(Target { object_id: Some(id.into()), page: u32::try_from(page + 1).ok(), ..Target::default() });
     if let Some((command, params)) = fix {
         found.fix = Some(Fix { command: command.to_owned(), params: Some(params) });
     }

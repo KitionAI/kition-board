@@ -694,10 +694,14 @@ impl BoardDocument {
                     .comments
                     .iter()
                     .map(|comment| {
-                        let mut out =
-                            json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body, "created": comment.created });
-                        if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
-                            fields.insert("name".into(), json!(name));
+                        let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                        if let Some(fields) = out.as_object_mut() {
+                            if let Some(created) = &comment.created {
+                                fields.insert("created".into(), json!(created));
+                            }
+                            if let Some(name) = &comment.name {
+                                fields.insert("name".into(), json!(name));
+                            }
                         }
                         out
                     })

@@ -73,7 +73,10 @@ fn flow_chart_rules() {
     assert_eq!(count(&codes, "board.missing-label"), 2, "{codes:?}");
     assert_eq!(count(&codes, "board.disconnected-node"), 2, "two flow nodes, neither connected");
     assert_eq!(count(&codes, "board.overlap"), 1, "the two flow nodes overlap");
-    let missing = found.iter().find(|found| found.code == "board.missing-label" && found.target.object_id.as_deref() == Some(c.as_str())).unwrap();
+    let missing = found
+        .iter()
+        .find(|found| found.code == "board.missing-label" && found.target.object_id.as_ref().and_then(|id| id.as_str()) == Some(c.as_str()))
+        .unwrap();
     assert_eq!(missing.fix.as_ref().unwrap().command, "element.setText");
     assert_eq!(missing.target.page, Some(1));
     let _ = (a, b);
@@ -121,7 +124,7 @@ fn connectors_through_nodes_and_dangling_bindings() {
     let found = board.check();
     let crossing = found.iter().find(|found| found.code == "board.connector-crosses-node").unwrap();
     assert_eq!(crossing.severity, Severity::Info);
-    assert_eq!(crossing.target.object_id.as_deref(), Some(link.as_str()));
+    assert_eq!(crossing.target.object_id.as_ref().and_then(|id| id.as_str()), Some(link.as_str()));
     // A target deleted without the repair (an unrepaired import, a read-only reader).
     let target = ObjectId::from_string(&b);
     board.session.execute(&Origin::person("person:test"), |_, tx| Ok(tx.delete(&target)?)).unwrap();

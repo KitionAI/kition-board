@@ -147,7 +147,7 @@ fn new_comment(params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
         _ => None,
     };
-    let created = params::opt_string(params, "created")?.unwrap_or(caller.now).to_owned();
+    let created = Some(params::opt_string(params, "created")?.unwrap_or(caller.now).to_owned());
     Ok(NewComment { author, name, body, created })
 }
 
