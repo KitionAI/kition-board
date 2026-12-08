@@ -77,7 +77,7 @@ function bigPayload() {
     if ((k === 7 || k === 8) && last) elements.push({ ref: `e${i}`, kind: 'connector', start: { point: [0, 0], binding: { target: last, anchor: [1, 0.5] } }, end: { point: [x + 160, y + 100] } })
     else if (k >= 7) elements.push({ ref: `e${i}`, kind: 'stroke', points: Array.from({ length: 12 }, (_, j) => [x + 10 + j * 13, y + 30 + (j % 2) * 40]) })
     else {
-      elements.push({ ref: `e${i}`, kind: 'shape', shapeStyle: 'flowNode', position: { x: x + 30, y: y + 30 }, size: { w: 160, h: 80 }, text: i % 3 ? `Node ${i}` : `Review step ${i}` })
+      elements.push({ ref: `e${i}`, kind: 'shape', shapeStyle: 'flowNode', position: { x: x + 30, y: y + 30 }, size: { width: 160, height: 80 }, text: i % 3 ? `Node ${i}` : `Review step ${i}` })
       last = `e${i}`
     }
   }
@@ -290,7 +290,7 @@ try {
   const pageBefore = await personPage()
   const agentRun = await ai([
     { command: 'page.add', params: { name: 'Agent', activate: true } },
-    { command: 'element.add', params: { elements: [{ kind: 'shape', position: { x: 0, y: 0 }, size: { w: 40, h: 40 } }] } },
+    { command: 'element.add', params: { elements: [{ kind: 'shape', position: { x: 0, y: 0 }, size: { width: 40, height: 40 } }] } },
   ])
   const agentPage = agentRun.completed[0].result.page
   const agentMade = agentRun.completed[1].result.created[0]
@@ -417,7 +417,7 @@ try {
   await kit.getByTestId('board-style-textAlign-left').click()
   await until(async () => (await storedOf([star]))[0]?.textAlign === 'left')
   const styled = (await storedOf([star]))[0]
-  step('weight, dashes, fill, opacity, text size and alignment', styled.strokeSize === 'l' && styled.dashStyle === 'dotted' && styled.fillStyle === 'pattern' && Math.abs(styled.opacity - 0.5) < 1e-9 && styled.fontSize === 24 && styled.textAlign === 'left', JSON.stringify(styled))
+  step('weight, dashes, fill, opacity, text size and alignment', styled.strokeSize === 'large' && styled.dashStyle === 'dotted' && styled.fillStyle === 'pattern' && Math.abs(styled.opacity - 0.5) < 1e-9 && styled.fontSize === 24 && styled.textAlign === 'left', JSON.stringify(styled))
 
   // A connector's route and arrowheads.
   // A shape is selected, and a letter would type into it: clear the selection first.

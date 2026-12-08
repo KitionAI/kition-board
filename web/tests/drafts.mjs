@@ -69,7 +69,7 @@ try {
   // The agent drafts a shape on the first page; the board does not show it.
   const ran = await page.evaluate(
     async (first) =>
-      (await window.devHost.connection().ai.run([{ command: 'element.add', params: { page: first, elements: [{ kind: 'shape', position: { x: 40, y: 40 }, size: { w: 240, h: 100 }, text: 'From the draft' }] } }], false, { draft: true })).completed[0].result,
+      (await window.devHost.connection().ai.run([{ command: 'element.add', params: { page: first, elements: [{ kind: 'shape', position: { x: 40, y: 40 }, size: { width: 240, height: 100 }, text: 'From the draft' }] } }], false, { draft: true })).completed[0].result,
     first,
   )
   const drafted = ran.created?.[0]

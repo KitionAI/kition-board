@@ -152,10 +152,10 @@ try {
       params: {
         page: shownPage,
         elements: [
-          { kind: 'shape', position: { x: 60, y: 60 }, size: { w: 140, h: 90 }, text: 'A' },
-          { kind: 'shape', position: { x: 60, y: 300 }, size: { w: 120, h: 80 }, text: 'B' },
-          { kind: 'shape', position: { x: 300, y: 300 }, size: { w: 120, h: 80 }, text: 'C' },
-          { kind: 'shape', position: { x: 60, y: 480 }, size: { w: 120, h: 80 }, text: 'D' },
+          { kind: 'shape', position: { x: 60, y: 60 }, size: { width: 140, height: 90 }, text: 'A' },
+          { kind: 'shape', position: { x: 60, y: 300 }, size: { width: 120, height: 80 }, text: 'B' },
+          { kind: 'shape', position: { x: 300, y: 300 }, size: { width: 120, height: 80 }, text: 'C' },
+          { kind: 'shape', position: { x: 60, y: 480 }, size: { width: 120, height: 80 }, text: 'D' },
         ],
       },
     },
@@ -374,7 +374,7 @@ try {
   const pastedImage = pictureStored?.image ?? null
   step(
     'a pasted PNG becomes one picture naming its asset (kition-asset:<sha256>), drawn from the host',
-    (await elementCount()) === count + 1 && pictureStored?.kind === 'image' && pastedImage?.asset === PNG_REF && pastedImage?.mime === 'image/png' && pastedImage?.size === 74 && pastedImage?.width === 2 && pastedImage?.height === 2 && !('hash' in (pastedImage ?? {})) && drawn,
+    (await elementCount()) === count + 1 && pictureStored?.kind === 'image' && pastedImage?.asset === PNG_REF && pastedImage?.mime === 'image/png' && pastedImage?.size === 74 && pastedImage?.pixelWidth === 2 && pastedImage?.pixelHeight === 2 && !('hash' in (pastedImage ?? {})) && drawn,
     `through ${pasteWay}; ${picture} ${JSON.stringify(pictureStored ?? null).slice(0, 300)} drawn ${drawn} ${warnings.slice(-3).join(' | ')}`,
   )
   // The bytes are in the host's asset store, read through the editor's one resolver.
@@ -498,10 +498,10 @@ try {
       params: {
         page: marksPage,
         elements: [
-          { kind: 'shape', position: { x: 80, y: 120 }, size: { w: 200, h: 120 }, text: 'Report' },
-          { kind: 'shape', position: { x: 480, y: 120 }, size: { w: 160, h: 100 }, text: 'Archive' },
-          { kind: 'shape', position: { x: 80, y: 400 }, size: { w: 360, h: 120 }, text: 'Ship the plan' },
-          { kind: 'shape', position: { x: 520, y: 400 }, size: { w: 240, h: 120 }, text: '**Notes**', textFormat: 'markdown' },
+          { kind: 'shape', position: { x: 80, y: 120 }, size: { width: 200, height: 120 }, text: 'Report' },
+          { kind: 'shape', position: { x: 480, y: 120 }, size: { width: 160, height: 100 }, text: 'Archive' },
+          { kind: 'shape', position: { x: 80, y: 400 }, size: { width: 360, height: 120 }, text: 'Ship the plan' },
+          { kind: 'shape', position: { x: 520, y: 400 }, size: { width: 240, height: 120 }, text: '**Notes**', textFormat: 'markdown' },
         ],
       },
     },
@@ -648,9 +648,9 @@ try {
       params: {
         page: fixesPage,
         elements: [
-          { kind: 'shape', position: { x: 60, y: 80 }, size: { w: 200, h: 100 }, text: 'xx' },
-          { kind: 'shape', position: { x: 320, y: 80 }, size: { w: 200, h: 100 }, text: 'yy' },
-          { kind: 'shape', position: { x: 580, y: 80 }, size: { w: 200, h: 100 }, text: '😀😀' },
+          { kind: 'shape', position: { x: 60, y: 80 }, size: { width: 200, height: 100 }, text: 'xx' },
+          { kind: 'shape', position: { x: 320, y: 80 }, size: { width: 200, height: 100 }, text: 'yy' },
+          { kind: 'shape', position: { x: 580, y: 80 }, size: { width: 200, height: 100 }, text: '😀😀' },
         ],
       },
     },
@@ -723,7 +723,7 @@ try {
   // 16. A link address with its scheme in capitals (regressions/issue-link-scheme): "docs" in "Read
   // the docs" linked to HTTPS://Example.com/Docs, then "Read" made bold, one commit: the link is
   // stored with https in lower case and the bold made after it is stored too, with no notice.
-  const madeForScheme = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 60, y: 260 }, size: { w: 300, h: 100 }, text: 'Read the docs' }] } }])
+  const madeForScheme = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 60, y: 260 }, size: { width: 300, height: 100 }, text: 'Read the docs' }] } }])
   const [schemed] = madeForScheme.completed[0].result.created
   await until(async () => (await shown()).includes(schemed))
   const schemeOpened = await openLabel(210, 280)
@@ -765,7 +765,7 @@ try {
   // focus to the field; a click on the empty canvas then commits and closes the box (nothing linked,
   // the text kept), and the canvas takes presses again (the empty canvas clears the selection, the
   // shape is selected).
-  const madeForField = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 420, y: 260 }, size: { w: 300, h: 100 }, text: 'Close the box' }] } }])
+  const madeForField = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 420, y: 260 }, size: { width: 300, height: 100 }, text: 'Close the box' }] } }])
   const [closing] = madeForField.completed[0].result.created
   await until(async () => (await shown()).includes(closing))
   const fieldOpened = await openLabel(570, 280)
@@ -796,7 +796,7 @@ try {
   // 18. Cmd/Ctrl+X and Delete on a locked shape (regressions/issue-locked-cut-key): as the canvas
   // menu has Cut and Delete off, the keys do nothing: the shape stays and stays selected.
   await page.keyboard.press('Escape')
-  const madeLocked = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 60, y: 420 }, size: { w: 160, h: 80 }, text: 'Kept' }] } }])
+  const madeLocked = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 60, y: 420 }, size: { width: 160, height: 80 }, text: 'Kept' }] } }])
   const [kept] = madeLocked.completed[0].result.created
   await until(async () => (await shown()).includes(kept))
   await ai([{ command: 'element.lock', params: { ids: [kept], locked: true } }])

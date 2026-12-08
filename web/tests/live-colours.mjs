@@ -5,7 +5,7 @@ import { open } from './hand/harness.mjs'
 const h = await open(process.argv[2], 'modes=classic&locale=en-US&replica=1&live=1&leases=1&presence=1')
 const { page, kit, board, until } = h
 const ada = { principal: 'peer-ada', name: 'Ada', color: '#bd4776' }
-const shape = x => ({ kind: 'shape', text: 'Team', position: { x, y: 200 }, size: { w: 150, h: 80 } })
+const shape = x => ({ kind: 'shape', text: 'Team', position: { x, y: 200 }, size: { width: 150, height: 80 } })
 const scopes = (page, id) => JSON.stringify({ type: 'object', page, id })
 const held = scope => ({ scope, holder: { principalId: ada.principal, name: ada.name, color: ada.color, self: false } })
 const setPeers = (peers, leases) => page.evaluate(([peers, leases]) => window.devHost.setPeers(peers, leases), [peers, leases])

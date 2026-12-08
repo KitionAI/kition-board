@@ -134,7 +134,7 @@ try {
   // 1. Export (case board.export/editor): a cylinder alone on a page of its own, exported from the
   // export dialog as PNG, SVG and PDF; each file is written next to the board through the host.
   const exportPage = await ownPage()
-  const cylinder = (await ai([{ command: 'element.add', params: { page: exportPage, elements: [{ kind: 'shape', shapeType: 'cylinder', position: { x: 100, y: 100 }, size: { w: 200, h: 150 } }] } }]))
+  const cylinder = (await ai([{ command: 'element.add', params: { page: exportPage, elements: [{ kind: 'shape', shapeType: 'cylinder', position: { x: 100, y: 100 }, size: { width: 200, height: 150 } }] } }]))
     .completed[0].result.created[0]
   await until(async () => JSON.stringify(await shown()) === JSON.stringify([cylinder]))
   await page.keyboard.press('Escape')

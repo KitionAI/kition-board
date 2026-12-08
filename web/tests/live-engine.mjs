@@ -6,7 +6,7 @@ import init, { BoardDocument } from '../public/engine/kition_board_kit.js'
 await init({ module_or_path: await readFile(new URL('../public/engine/kition_board_kit_bg.wasm', import.meta.url)) })
 const name = 'Together.kboard'
 const run = (doc, command, params) => JSON.parse(doc.execute(command, JSON.stringify(params)))
-const shape = x => ({ kind: 'shape', position: { x, y: 50 }, size: { w: 80, h: 50 }, text: '🪁' })
+const shape = x => ({ kind: 'shape', position: { x, y: 50 }, size: { width: 80, height: 50 }, text: '🪁' })
 const copy = (doc, id) => run(doc, 'edit.copy', { ids: [id] }).elements[0]
 const label = (doc, id, text) => run(doc, 'element.setText', { id, text })
 const same = (a, b, message) => assert(Buffer.from(a).equals(Buffer.from(b)), message)

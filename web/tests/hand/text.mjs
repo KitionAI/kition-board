@@ -18,8 +18,8 @@ const h = await open(which)
 const { page, kit, mod, step, until, board, ai, screen, centre, selection, tool, editorOpen, storedOne, near, sameBox, fmt, fresh, drag } = h
 
 const LONG = 'A label far too long to fit inside this small shape, so it wraps onto many lines and runs past the bottom edge'
-const RECT = { kind: 'shape', position: { x: 200, y: 160 }, size: { w: 160, h: 100 }, text: LONG }
-const NOTE = { kind: 'shape', shapeStyle: 'sticky', position: { x: 520, y: 160 }, size: { w: 180, h: 140 }, text: `${LONG}, and further still on a note` }
+const RECT = { kind: 'shape', position: { x: 200, y: 160 }, size: { width: 160, height: 100 }, text: LONG }
+const NOTE = { kind: 'shape', shapeStyle: 'sticky', position: { x: 520, y: 160 }, size: { width: 180, height: 140 }, text: `${LONG}, and further still on a note` }
 const editor = kit.getByTestId('board-text-editor')
 
 /** A page rectangle of the element with `testId`, as { x0, y0, x1, y1 }, or null. */
@@ -32,7 +32,7 @@ const pageBox = async (id) => {
   const element = await storedOne(id)
   if (!element?.position || !element?.size) return null
   const { x, y } = element.position
-  const { w, h: hh } = element.size
+  const { width: w, height: hh } = element.size
   const a = await screen(x, y)
   const b = await screen(x + w, y + hh)
   const r = ((element.rotation ?? 0) * Math.PI) / 180
@@ -184,7 +184,7 @@ await h.run([
     step('the bar is above the element and does not cover it', bar && element && !intersects(bar, element.bounds) && bar.y1 <= element.bounds.y0, `bar ${fmt(bar)} element ${fmt(element?.bounds)}`)
     await close()
     // At the top of the canvas there is no room above: the bar goes below, still off the element.
-    const [top] = await fresh([{ kind: 'shape', position: { x: 300, y: 2 }, size: { w: 160, h: 80 }, text: 'Top' }])
+    const [top] = await fresh([{ kind: 'shape', position: { x: 300, y: 2 }, size: { width: 160, height: 80 }, text: 'Top' }])
     await openOn(top)
     const under = await rectOf('board-text-marks')
     const topBox = await pageBox(top)
@@ -388,8 +388,8 @@ await h.run([
   ['escape-commits', async () => {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     const [shape, note] = await fresh([
-      { kind: 'shape', position: { x: 200, y: 160 }, size: { w: 160, h: 100 }, text: 'Plan' },
-      { kind: 'shape', shapeStyle: 'sticky', position: { x: 520, y: 160 }, size: { w: 180, h: 140 } },
+      { kind: 'shape', position: { x: 200, y: 160 }, size: { width: 160, height: 100 }, text: 'Plan' },
+      { kind: 'shape', shapeStyle: 'sticky', position: { x: 520, y: 160 }, size: { width: 180, height: 140 } },
     ])
     await openOn(shape)
     await editor.evaluate((field) => field.setSelectionRange(field.value.length, field.value.length))
@@ -408,7 +408,7 @@ await h.run([
     step('Escape in a sticky note opened by typing keeps the text', await until(async () => (await storedOne(note))?.text === 'Idea'), JSON.stringify((await storedOne(note))?.text))
     // A mind-map node made by Tab, its text box open: Escape keeps its name.
     const pageId = await h.personPage()
-    const root = (await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { w: 160, h: 60 }, text: 'Root' }] } }])).completed[0].result.created[0]
+    const root = (await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { width: 160, height: 60 }, text: 'Root' }] } }])).completed[0].result.created[0]
     await until(async () => (await h.shown()).includes(root))
     const rootAt = await centre(root)
     await page.mouse.click(rootAt.x, rootAt.y)
@@ -451,7 +451,7 @@ await h.run([
   // so the box is always still waiting for the focus; WebKit has no such switch.
   ['escape-before-focus', async () => {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-    const [shape] = await fresh([{ kind: 'shape', position: { x: 200, y: 160 }, size: { w: 160, h: 100 }, text: 'Plan' }])
+    const [shape] = await fresh([{ kind: 'shape', position: { x: 200, y: 160 }, size: { width: 160, height: 100 }, text: 'Plan' }])
     const at = await centre(shape)
     await page.mouse.click(at.x, at.y)
     await until(async () => same(await selection(), [shape]))
