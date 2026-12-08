@@ -7,7 +7,7 @@
  * back to Select (unless tool lock is on), and a sticky note opens its text.
  */
 import { center, rect, type Point, type Rect } from '../../board/geometry'
-import { styleFor } from '../../board/style'
+import { styleFor, styleParams } from '../../board/style'
 import { isPreviews } from '../../panels/ShapeLibrary'
 import type { Tool } from '../../tools'
 import { MIN_DRAW, type Draft, type Gesture, type GestureContext, type PointerInput } from './types'
@@ -65,16 +65,16 @@ export function downDraw(ctx: GestureContext, input: PointerInput, tool: Tool): 
       const small = !dragged || (box.x1 - box.x0) * z < MIN_DRAW || (box.y1 - box.y0) * z < MIN_DRAW
       if (small) box = clickBox(tool, start)
       const done = (answer: Record<string, unknown> | null) => {
-        const created = (answer?.created as string[] | undefined) ?? (answer?.frame ? [answer.frame as string] : [])
+        const created = (answer?.created as string[] | undefined) ?? (answer?.id ? [answer.id as string] : [])
         if (created.length) ctx.select(created)
         ctx.toolDone()
         if (tool === 'note' && created[0]) window.setTimeout(() => ctx.openText(created[0]), 0)
       }
       if (tool === 'frame') {
-        void ctx.commit('frame.add', { box: [box.x0, box.y0, box.x1, box.y1] }).then(done)
+        void ctx.commit('frame.add', { frame: { x: box.x0, y: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 } }).then(done)
         return
       }
-      const element: Record<string, unknown> = { kind: 'shape', position: [box.x0, box.y0], size: [box.x1 - box.x0, box.y1 - box.y0], ...styleFor('shape', ctx.drawStyle()) }
+      const element: Record<string, unknown> = { kind: 'shape', position: [box.x0, box.y0], size: [box.x1 - box.x0, box.y1 - box.y0], ...styleParams(styleFor('shape', ctx.drawStyle())) }
       const parent = ctx.frameUnder(center(box))
       if (parent) element.parent = parent
       if (tool === 'note') element.shapeStyle = 'sticky'

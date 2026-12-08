@@ -37,7 +37,7 @@ export function downScale(_ctx: GestureContext, roots: string[], moving: string[
         ctx.clearPreview()
         return
       }
-      void ctx.commit('element.resize', { ids: roots, box: [current.x0, current.y0, current.x1, current.y1] }, ctx.clearPreview)
+      void ctx.commit('element.resize', { ids: roots, frame: { x: current.x0, y: current.y0, width: current.x1 - current.x0, height: current.y1 - current.y0 } }, ctx.clearPreview)
     },
     cancel() {},
   }

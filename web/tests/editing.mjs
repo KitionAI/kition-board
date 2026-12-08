@@ -74,7 +74,7 @@ const PNG_REF = `kition-asset:${createHash('sha256').update(Buffer.from(PNG, 'ba
 /** A stored element's box, whichever form its position and size take. */
 const boxOf = (element) => {
   const [x, y] = Array.isArray(element?.position) ? element.position : [element?.position?.x, element?.position?.y]
-  const [w, h] = Array.isArray(element?.size) ? element.size : [element?.size?.w, element?.size?.h]
+  const [w, h] = Array.isArray(element?.size) ? element.size : [element?.size?.width, element?.size?.height]
   return [x, y, w, h].every(Number.isFinite) ? { x, y, w, h } : null
 }
 const near = (a, b, tolerance = 1) => Number.isFinite(a) && Math.abs(a - b) <= tolerance

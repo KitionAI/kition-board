@@ -44,7 +44,7 @@ export function downRotate(_ctx: GestureContext, input: PointerInput, ids: strin
         ctx.clearPreview()
         return
       }
-      void ctx.commit('element.rotate', { ids, degrees, about: ids.length > 1 ? 'selection' : 'each' }, ctx.clearPreview)
+      void ctx.commit('element.rotate', { ids, angle: degrees, about: ids.length > 1 ? 'selection' : 'each' }, ctx.clearPreview)
     },
     cancel() {},
   }

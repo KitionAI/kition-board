@@ -23,7 +23,7 @@ import { BanIcon as Ban, CornerDownRightIcon as CornerDownRight, DashDashedIcon 
 import { ColorGrid, ColorPicker, IconButton, NumberField, PanelSection, Popover, PopoverContent, PopoverTrigger, Segmented, Select, parseHex, rgbToHex, useKitEditor, type RGB, type Segment } from '@kition/sdk/editor'
 import { Slider, SwatchButton } from '@kition/tessera/ui'
 import type { Kind } from '../board/model'
-import { ARROWHEADS, CONNECTOR_TYPES, DASH_STYLES, FONT_FAMILIES, STROKE_SIZES, type Style, type StyleAnswer, type StyleField, type StyleValue, type Swatch } from '../board/style'
+import { ARROWHEADS, CONNECTOR_TYPES, DASH_STYLES, FONT_FAMILIES, STROKE_SIZES, type Style, type StyleAnswer, type StyleField, type StyleValue, type Swatch, readStyleAnswer } from '../board/style'
 
 /** What the panel styles: the selected elements, or the next element a tool draws (`defaults`). */
 export type StyleTarget = { ids: readonly string[] } | { kind: Kind; shapeStyle?: string; defaults: Style }
@@ -102,6 +102,9 @@ function CustomColor({ field, value, onPick }: { field: StyleField; value: Style
 }
 
 /** The palette's swatches of one colour field (Tessera's `ColorGrid`) in a fixed grid, the custom colour last. */
+/** The short label of each line weight. */
+const SIZE_LABELS: Record<(typeof STROKE_SIZES)[number], string> = { small: 'S', medium: 'M', large: 'L', extraLarge: 'XL' }
+
 function Swatches({ field, role, value, palette, onPick, label }: { field: StyleField; role: 'stroke' | 'fill'; value: StyleValue | null | undefined; palette: readonly Swatch[]; onPick: (value: string) => void; label: string }) {
   const { t } = useKitEditor()
   return (
@@ -150,7 +153,8 @@ export function StylePanel({ target, context, heading, onApply, shape, onShape }
     if (!target || !targetKey) return undefined
     let current = true
     const params = 'ids' in target ? { ids: [...target.ids] } : { kind: target.kind, ...(target.shapeStyle ? { shapeStyle: target.shapeStyle } : {}) }
-    void query<StyleAnswer>('element.getStyle', params).then((value) => {
+    void query<unknown>('element.getStyle', params).then((raw) => {
+      const value = readStyleAnswer(raw)
       if (current && value) setAnswer({ key: targetKey, value })
     })
     return () => {
@@ -212,7 +216,7 @@ export function StylePanel({ target, context, heading, onApply, shape, onShape }
           ) : null}
           {has('strokeSize') ? (
             <Row label={t('styleSize')}>
-              <Segmented label={t('styleSize')} value={STROKE_SIZES.find((size) => size === value('strokeSize')) ?? null} segments={STROKE_SIZES.map((size) => ({ value: size, label: size.toUpperCase() }))} size="2xs" fill onChange={(next) => set('strokeSize', next)} testId="board-style-strokeSize" />
+              <Segmented label={t('styleSize')} value={STROKE_SIZES.find((size) => size === value('strokeSize')) ?? null} segments={STROKE_SIZES.map((size) => ({ value: size, label: SIZE_LABELS[size] }))} size="2xs" fill onChange={(next) => set('strokeSize', next)} testId="board-style-strokeSize" />
             </Row>
           ) : null}
           {has('connectorType') ? (

@@ -72,7 +72,7 @@ function fakeEngine(shown) {
   step('a picture is kept in the host\'s asset store', kept.has(HASH) && kept.get(HASH).bytes.length === PNG.length, [...kept.keys()].join())
   step(
     'and the board gets its reference with its type, size, name and pixel size, no bytes',
-    JSON.stringify(image) === JSON.stringify({ asset: REF, mime: 'image/png', size: PNG.length, name: 'dot.png', width: 2, height: 2 }),
+    JSON.stringify(image) === JSON.stringify({ asset: REF, mime: 'image/png', size: PNG.length, name: 'dot.png', pixelWidth: 2, pixelHeight: 2 }),
     JSON.stringify(image),
   )
   const unnamed = await keepPicture(store, { bytes: PNG, mime: 'image/png', pixels: null }, 'no store')

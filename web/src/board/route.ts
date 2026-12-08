@@ -65,7 +65,10 @@ export function parseRoutes(answer: unknown): Route[] {
   return items.flatMap((item): Route[] => {
     const record = item as Record<string, unknown>
     const points = Array.isArray(record.points) ? record.points.flatMap((p) => point(p) ?? []) : []
-    const box = Array.isArray(record.box) && record.box.length === 4 && record.box.every(finite) ? { x0: record.box[0], y0: record.box[1], x1: record.box[2], y1: record.box[3] } : null
+    const area = record.area as Record<string, unknown> | undefined
+    const box = area && [area.x, area.y, area.width, area.height].every(finite)
+      ? { x0: area.x as number, y0: area.y as number, x1: (area.x as number) + (area.width as number), y1: (area.y as number) + (area.height as number) }
+      : null
     if (!box || typeof record.svg !== 'string') return []
     const heads = Array.isArray(record.heads)
       ? record.heads.flatMap((head): RouteHead[] => {

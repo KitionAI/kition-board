@@ -58,11 +58,11 @@ solution:
     args:
       path: plan.kboard
       ops:
-        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $frame, fields: { kind: frame, position: { x: 720, y: 0 }, size: { w: 520, h: 320 } } }
+        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $frame, fields: { kind: frame, position: { x: 720, y: 0 }, size: { width: 520, height: 320 } } }
         - { op: text.set, target: $frame, field: text, text: Backlog }
-        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $docs, fields: { kind: shape, shapeStyle: sticky, parent: $frame, position: { x: 760, y: 100 }, size: { w: 160, h: 120 } } }
+        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $docs, fields: { kind: shape, shapeStyle: sticky, parent: $frame, position: { x: 760, y: 100 }, size: { width: 160, height: 120 } } }
         - { op: text.set, target: $docs, field: text, text: Docs }
-        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $tests, fields: { kind: shape, shapeStyle: sticky, parent: $frame, position: { x: 1040, y: 100 }, size: { w: 160, h: 120 } } }
+        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $tests, fields: { kind: shape, shapeStyle: sticky, parent: $frame, position: { x: 1040, y: 100 }, size: { width: 160, height: 120 } } }
         - { op: text.set, target: $tests, field: text, text: Tests }
         - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, fields: { kind: connector, start: { binding: { target: $docs, anchor: [1, 0.5] } }, end: { binding: { target: $tests, anchor: [0, 0.5] } } } }
 since: "2026-11-17"

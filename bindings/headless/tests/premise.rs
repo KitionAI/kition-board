@@ -149,7 +149,7 @@ fn assert_conflict(refused: &Value, id: &str, reason: &str) {
 }
 
 fn style(id: &str, color: &str) -> Value {
-    json!({ "command": "element.style", "on": [id], "params": { "style": { "fillColor": color } } })
+    json!({ "command": "element.style", "on": [id], "params": { "style": { "fillColor": { "preset": color } } } })
 }
 
 // ---- Receipts name what a call changed by the ids board_query lists ----

@@ -41,7 +41,7 @@ import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
 import { PictureResolver, PicturesUnavailable, keepPicture as keepInStore, type AssetStore } from './board/pictures'
 import { engineManifest } from './engine'
 import { CATALOGS, counted, summary } from './strings'
-import type { Style } from './board/style'
+import { styleParams, type Style } from './board/style'
 import { graphOf } from './board/mindmap'
 import { CardSection, LinkDialog, relativePath, type CardState } from './panels/Cards'
 import { FromTextDialog, type TextFormat, type TextPreview } from './panels/FromTextDialog'
@@ -583,7 +583,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   }, [drawStyle, highlightStyle, selectionKey, tool])
   const applyStyle = useCallback(
     (style: Style) => {
-      if (styleTarget && 'ids' in styleTarget) void editor.run('element.style', { ids: [...styleTarget.ids], style })
+      if (styleTarget && 'ids' in styleTarget) void editor.run('element.style', { ids: [...styleTarget.ids], style: styleParams(style) })
       else if (tool === 'highlight') setHighlightStyle((now) => ({ ...now, ...style }))
       else setDrawStyle((now) => ({ ...now, ...style }))
     },
@@ -735,20 +735,22 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   }, [t])
   const insertText = useCallback(
     async (format: TextFormat, text: string) => {
-      const box = (await previewText(format, text)).box
-      const spot = canvasApi.current?.freeSpot({ w: box[2] - box[0], h: box[3] - box[1] })
-      // The preview's box is where `at` [0, 0] puts the result: its middle moves to the spot.
-      const at = spot ? [spot.x - (box[0] + box[2]) / 2, spot.y - (box[1] + box[3]) / 2] : undefined
+      const area = (await previewText(format, text)).area
+      const spot = canvasApi.current?.freeSpot({ w: area.width, h: area.height })
+      // The preview's area is where `at` [0, 0] puts the result: its middle moves to the spot.
+      const at = spot ? [spot.x - (area.x + area.width / 2), spot.y - (area.y + area.height / 2)] : undefined
       const answer = await latest.current.run('diagram.import', { format, text, ...(at ? { at } : {}) })
       if (!answer) throw new Error(t('fromTextFailed'))
-      const made = JSON.parse(answer) as { created?: string[]; nodes?: string[] | Record<string, string>; box?: number[] }
+      const made = JSON.parse(answer) as { created?: string[]; nodes?: string[] | Record<string, string>; area?: { x: number; y: number; width: number; height: number } }
       const created = made.created ?? []
       await sync?.pull(created)
       const all = new Set(created)
       const picked = format === 'outline' && Array.isArray(made.nodes) ? made.nodes : created.filter((id) => !all.has(sync?.view.elements.get(id)?.parent ?? ''))
       setFromText(false)
-      const placed = made.box
-      if (placed?.length === 4 && placed.every(Number.isFinite)) canvasApi.current?.reveal({ x0: placed[0], y0: placed[1], x1: placed[2], y1: placed[3] })
+      const placed = made.area
+      if (placed && [placed.x, placed.y, placed.width, placed.height].every(Number.isFinite)) {
+        canvasApi.current?.reveal({ x0: placed.x, y0: placed.y, x1: placed.x + placed.width, y1: placed.y + placed.height })
+      }
       if (picked.length) onSelection(picked)
       canvasApi.current?.focus()
     },

@@ -120,7 +120,7 @@ fn fragments_say_where_their_text_is_laid_out() {
     let note = fragment(&doc, &ids[1])["text"].clone();
     assert_eq!(note["valign"], "middle", "{note}");
     assert_eq!(fragment(&doc, &ids[2])["text"]["align"], "center");
-    let frame_id = frame["frame"].as_str().unwrap();
+    let frame_id = frame["id"].as_str().unwrap();
     let title = fragment(&doc, frame_id)["text"].clone();
     assert!(title["area"][3].as_f64().unwrap() <= 0.0, "a frame's title is above it: {title}");
     // A connector's label: centred on the middle of its route, wrapping at 200, in world coordinates.

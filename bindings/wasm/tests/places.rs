@@ -42,5 +42,5 @@ fn parent_moves_hold_children_and_connector_binding_holds_the_other_target() {
     let under = doc.under("element.move", &json!({"ids":[frame],"delta":[20,0]})).unwrap().unwrap();
     assert!(under.premises.iter().any(|premise| premise.id == a && premise.fields.as_ref().unwrap().iter().any(|field| field == "position")));
     let under = doc.under("connector.bind", &json!({"id":connector,"terminal":"start","to":{"element":a}})).unwrap().unwrap();
-    assert!(under.premises.iter().any(|premise| premise.id == b && premise.fields.as_ref().unwrap().iter().any(|field| field == "~bounds")));
+    assert!(under.premises.iter().any(|premise| premise.id == b && premise.fields.as_ref().unwrap().iter().any(|field| field == "~area")));
 }

@@ -367,7 +367,7 @@ try {
   await drag(await screen(300, 120), await screen(520, 130), 16)
   const highlight = await newest(count + 1)
   const highlighted = (await storedOf([highlight]))[0]
-  step('the highlighter draws a translucent yellow stroke', highlighted?.kind === 'stroke' && highlighted.strokeColor === 'yellow' && Math.abs(highlighted.opacity - 0.45) < 1e-6, `${JSON.stringify(highlighted).slice(0, 200)} ${JSON.stringify(await board(() => window.kitBoard.trace()))}`)
+  step('the highlighter draws a translucent yellow stroke', highlighted?.kind === 'stroke' && highlighted.strokeColor?.preset === 'yellow' && Math.abs(highlighted.opacity - 0.45) < 1e-6, `${JSON.stringify(highlighted).slice(0, 200)} ${JSON.stringify(await board(() => window.kitBoard.trace()))}`)
 
   await page.keyboard.press('e')
   step('E picks the eraser', (await kit.locator('[data-testid="board-canvas"][data-tool=eraser]').count()) === 1)
@@ -400,14 +400,14 @@ try {
   await until(async () => (await attr('board-style-panel', 'data-target')) === 'selection')
   step('the style panel styles the selection', (await attr('board-style-panel', 'data-target')) === 'selection' && (await attr('board-style-fillColor-white', 'aria-pressed')) === 'true')
   await kit.getByTestId('board-style-fillColor-purple').click()
-  await until(async () => (await storedOf([star]))[0]?.fillColor === 'purple')
+  await until(async () => (await storedOf([star]))[0]?.fillColor?.preset === 'purple')
   const purpleDrawn = await board((id) => document.querySelector(`[data-id="${id}"]`)?.innerHTML.includes('--kb-fill-purple') ?? false, star)
-  step('a fill colour is one element.style, drawn by the engine', (await storedOf([star]))[0]?.fillColor === 'purple' && purpleDrawn)
+  step('a fill colour is one element.style, drawn by the engine', (await storedOf([star]))[0]?.fillColor?.preset === 'purple' && purpleDrawn)
   await page.keyboard.press(`${mod}+z`)
   await until(async () => (await storedOf([star]))[0]?.fillColor == null)
   await until(async () => (await attr('board-style-fillColor-white', 'aria-pressed')) === 'true')
   step('one undo takes the colour back', (await storedOf([star]))[0]?.fillColor == null && (await attr('board-style-fillColor-white', 'aria-pressed')) === 'true')
-  await kit.getByTestId('board-style-strokeSize-l').click()
+  await kit.getByTestId('board-style-strokeSize-large').click()
   await kit.getByTestId('board-style-dashStyle-dotted').click()
   await kit.getByTestId('board-style-fillStyle-pattern').click()
   await kit.locator('[data-testid="board-style-opacity"] input').fill('50')
@@ -447,7 +447,7 @@ try {
   count = await mark()
   await drag(await screen(600, 300), await screen(760, 380), 10)
   const inked = await newest(count + 1)
-  step("a drawing tool's defaults go to what it draws", (await storedOf([inked]))[0]?.strokeColor === 'red', `${JSON.stringify((await storedOf([inked]))[0] ?? null).slice(0, 200)} ${await attr('board-canvas', 'data-tool')} ${warnings.slice(-3).join(' | ')} ${JSON.stringify(await board(() => window.kitBoard.trace()))}`)
+  step("a drawing tool's defaults go to what it draws", (await storedOf([inked]))[0]?.strokeColor?.preset === 'red', `${JSON.stringify((await storedOf([inked]))[0] ?? null).slice(0, 200)} ${await attr('board-canvas', 'data-tool')} ${warnings.slice(-3).join(' | ')} ${JSON.stringify(await board(() => window.kitBoard.trace()))}`)
   await page.keyboard.press('v')
 
   // 11. Resize handles: a selection of several scales by its bounds, a rotated box in its own frame.
@@ -470,20 +470,20 @@ try {
   await until(async () => (await selected()).length === 2)
   step('a marquee selects both boxes and shows the handles', (await selected()).length === 2 && (await kit.getByTestId('board-handle-south-east').count()) === 1, JSON.stringify(await selected()))
   await drag(await screen(360, 520), await screen(490, 590), 10)
-  await until(async () => (await storedOf([right]))[0]?.size?.h > 100)
+  await until(async () => (await storedOf([right]))[0]?.size?.height > 100)
   const [l1, r1] = [(await storedOf([left]))[0], (await storedOf([right]))[0]]
   const sx = 390 / 260
   const near = (a, b) => Math.abs(a - b) < 1.5
   step(
     'dragging a handle of the selection scales both in one element.resize',
-    near(l1.size.w, 100 * sx) && near(l1.size.h, 140) && near(r1.position.x, 100 + (310 - 100) * sx - (100 * sx) / 2) && near(r1.size.h, 140),
+    near(l1.size.width, 100 * sx) && near(l1.size.height, 140) && near(r1.position.x, 100 + (310 - 100) * sx - (100 * sx) / 2) && near(r1.size.height, 140),
     `${JSON.stringify(l1.position)} ${JSON.stringify(l1.size)} ${JSON.stringify(r1.position)} ${JSON.stringify(r1.size)}`,
   )
   await page.keyboard.press(`${mod}+z`)
-  await until(async () => near((await storedOf([right]))[0]?.size?.h ?? 0, 70))
-  step('one undo takes the whole scale back', near((await storedOf([left]))[0].size.h, 70) && near((await storedOf([right]))[0].size.h, 70))
+  await until(async () => near((await storedOf([right]))[0]?.size?.height ?? 0, 70))
+  step('one undo takes the whole scale back', near((await storedOf([left]))[0].size.height, 70) && near((await storedOf([right]))[0].size.height, 70))
 
-  await ai([{ command: 'element.rotate', params: { ids: [right], degrees: 90 } }])
+  await ai([{ command: 'element.rotate', params: { ids: [right], angle: 90 } }])
   await page.keyboard.press('Escape')
   const rightCenter = await screen(310, 485)
   await page.mouse.click(rightCenter.x, rightCenter.y)
@@ -498,12 +498,12 @@ try {
   const east = await eastHandle()
   step('a rotated box shows its handles on its own edges', east && near(east.x + east.width / 2, eastAt.x) && near(east.y + east.height / 2, eastAt.y), `${JSON.stringify(east)} vs ${JSON.stringify(eastAt)}`)
   await drag(eastAt, await screen(310, 575), 8)
-  await until(async () => near((await storedOf([right]))[0]?.size?.w ?? 0, 140))
+  await until(async () => near((await storedOf([right]))[0]?.size?.width ?? 0, 140))
   const r2 = (await storedOf([right]))[0]
   // The west handle stays on the board where it was: (310, 435).
-  const c2 = { x: r2.position.x + r2.size.w / 2, y: r2.position.y + r2.size.h / 2 }
-  const west = { x: c2.x, y: c2.y - r2.size.w / 2 }
-  step('a rotated box resizes in its own frame, the opposite handle kept', near(r2.size.w, 140) && near(r2.size.h, 70) && r2.rotation === 90 && near(west.x, 310) && near(west.y, 435), `${JSON.stringify(r2.position)} ${JSON.stringify(r2.size)} west ${JSON.stringify(west)}`)
+  const c2 = { x: r2.position.x + r2.size.width / 2, y: r2.position.y + r2.size.height / 2 }
+  const west = { x: c2.x, y: c2.y - r2.size.width / 2 }
+  step('a rotated box resizes in its own frame, the opposite handle kept', near(r2.size.width, 140) && near(r2.size.height, 70) && r2.rotation === 90 && near(west.x, 310) && near(west.y, 435), `${JSON.stringify(r2.position)} ${JSON.stringify(r2.size)} west ${JSON.stringify(west)}`)
   await page.keyboard.press('Escape')
 
   // 12. Frames: a shape dropped into a frame becomes its child (one element.move), dropped out it is free again.

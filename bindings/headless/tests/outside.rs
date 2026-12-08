@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use support::*;
 
 fn fill(id: &Value, color: &str) -> Value {
-    json!({"ids":[id],"style":{"fillColor":color}})
+    json!({"ids":[id],"style":{"fillColor":{"preset":color}}})
 }
 
 #[tokio::test(flavor = "multi_thread")]

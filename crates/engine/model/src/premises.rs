@@ -45,7 +45,7 @@ impl Needs {
     /// and a turn can keep the bounds (45 to 135 degrees).
     fn geometry(&mut self, model: &BoardModel, id: &ObjectId, turn: bool) {
         let Some(element) = model.element(id) else {
-            self.add(id, ["~bounds"]);
+            self.add(id, ["~area"]);
             return;
         };
         self.add(id, ["kind"]);
@@ -66,7 +66,7 @@ impl Needs {
                 }
             }
             _ => {
-                self.add(id, ["~bounds", "position"]);
+                self.add(id, ["~area", "position"]);
                 if turn {
                     self.add(id, ["rotation"]);
                 }
@@ -677,7 +677,7 @@ fn element_fields(element: &Element) -> Vec<String> {
     let mut fields = crate::fields::UPDATABLE.iter().map(|field| (*field).to_owned()).collect::<Vec<_>>();
     fields.extend(["kind", "locked", "text", "start", "end", "waypoints", "card", "image", "alt"].map(str::to_owned));
     if element.kind == Kind::Connector {
-        fields.push("~bounds".into());
+        fields.push("~area".into());
     }
     fields
 }

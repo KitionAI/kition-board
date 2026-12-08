@@ -46,7 +46,7 @@ solution:
     args:
       path: plan.kboard
       ops:
-        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $ship, fields: { kind: shape, shapeStyle: flowNode, parent: 01a18a90-f63d-74f3-bebb-52aee9e169c1, position: { x: 420, y: 220 }, size: { w: 160, h: 80 } } }
+        - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, ref: $ship, fields: { kind: shape, shapeStyle: flowNode, parent: 01a18a90-f63d-74f3-bebb-52aee9e169c1, position: { x: 420, y: 220 }, size: { width: 160, height: 80 } } }
         - { op: text.set, target: $ship, field: text, text: Ship }
         - { op: create, type: Element, in: 01a18a90-f63c-76bf-bdef-245dd84b017f.elements, fields: { kind: connector, start: { binding: { target: 01a18a90-f63e-7428-86a6-6e459211c5e1, anchor: [0.5, 1] } }, end: { binding: { target: $ship, anchor: [0.5, 0] } } } }
 since: "2026-11-17"

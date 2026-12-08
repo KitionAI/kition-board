@@ -54,12 +54,12 @@ ordered list of `Element`s from back to front. An element's `kind` says which fi
 `parent` names the frame or group an element is in; positions stay world coordinates. The style
 fields are words or colours: `shapeType` one of 44 shapes (`rectangle`, `ellipse`, `diamond`,
 `rightTriangle`, `storedData`, …), `shapeStyle` (`default`, `sticky`, `mindNode`, `flowNode`,
-`imagePlaceholder`), `fillStyle`, `dashStyle`, `strokeSize` (`s`, `m`, `l`, `xl`),
+`imagePlaceholder`), `fillStyle`, `dashStyle`, `strokeSize` (`small`, `medium`, `large`, `extraLarge`),
 `connectorType` (`straight`, `elbow`, `curved`), `startArrowhead` and `endArrowhead` (`none`,
 `arrow`, `dot`, `triangle`, `triangleOpen`, `diamond`, `diamondOpen`, `circleOpen`, `bar`),
-`connectorRole` (`mindMapBranch`) and the mind-map fields. `strokeColor` and `fillColor` are a
-colour token (`ink`, `gray`, `purple`, `green`, `orange`, `red`, `yellow`, `blue`, `white`), which
-a theme restyles, or `#rrggbb` in lower case. `key` is an authoring id, unique on its page
+`connectorRole` (`mindMapBranch`) and the mind-map fields. `strokeColor` and `fillColor` are the shared colour type `kdm.Color`: a named colour,
+`{ "preset": "purple" }` (`ink`, `gray`, `purple`, `green`, `orange`, `red`, `yellow`, `blue`,
+`white`), which a theme restyles, or `{ "rgb": "#RRGGBB" }`, which is never restyled. `key` is an authoring id, unique on its page
 (`start`, or `a>b#1` for a connector).
 
 A **connector end** (`start`, `end`): a free end is a point; a bound end also names the element
@@ -82,7 +82,7 @@ A **picture** (`image`): the shared asset reference with the picture's pixel siz
 board always stores `size`, the byte count:
 
 ```json
-{ "asset": "kition-asset:<sha256>", "mime": "image/png", "name": "chart.png", "size": 48213, "width": 640, "height": 480 }
+{ "asset": "kition-asset:<sha256>", "mime": "image/png", "name": "chart.png", "size": 48213, "pixelWidth": 640, "pixelHeight": 480 }
 ```
 
 **Text.** An element's `text` is a string, or its runs when a run carries a mark: `bold` and
@@ -101,7 +101,7 @@ and one board unit is one CSS pixel at 100% zoom (the unit `px` in the tables be
 | `opacity` | a fraction, 1 being opaque |
 | `labelPosition` | a fraction of the connector's route from its start |
 | a binding's `anchor` | fractions of the target's unrotated box, `[0, 0]` its top-left corner |
-| a picture's `width`, `height` | pixels of the picture; its `size` is a count of bytes |
+| a picture's `pixelWidth`, `pixelHeight` | pixels of the picture; its `size` is a count of bytes |
 | a comment's `created` | an ISO 8601 UTC date |
 
 ## Kept members
@@ -321,17 +321,17 @@ always `board`):
   "docId": "01a18a90-f63b-766f-ba5b-794fcb84f314",
   "schemaVersion": 1,
   "objects": {
-    "board": { "$type": "Board", "title": "Plan", "size": { "w": 1920, "h": 1080 }, "pages": ["p1"] },
+    "board": { "$type": "Board", "title": "Plan", "size": { "width": 1920, "height": 1080 }, "pages": ["p1"] },
     "p1": { "$type": "Page", "name": "Page 1", "elements": ["f1", "a", "b", "c1"] },
-    "f1": { "$type": "Element", "kind": "frame", "position": { "x": 0, "y": 0 }, "size": { "w": 640, "h": 320 }, "text": "Sprint" },
+    "f1": { "$type": "Element", "kind": "frame", "position": { "x": 0, "y": 0 }, "size": { "width": 640, "height": 320 }, "text": "Sprint" },
     "a": {
       "$type": "Element", "kind": "shape", "parent": "f1", "shapeType": "rectangle", "shapeStyle": "flowNode",
-      "position": { "x": 60, "y": 120 }, "size": { "w": 160, "h": 80 },
+      "position": { "x": 60, "y": 120 }, "size": { "width": 160, "height": 80 },
       "text": [{ "insert": "Plan", "attributes": { "bold": true } }, { "insert": " it" }]
     },
     "b": {
-      "$type": "Element", "kind": "shape", "parent": "f1", "shapeType": "ellipse", "fillColor": "yellow",
-      "position": { "x": 420, "y": 120 }, "size": { "w": 160, "h": 80 }, "text": "Build"
+      "$type": "Element", "kind": "shape", "parent": "f1", "shapeType": "ellipse", "fillColor": { "preset": "yellow" },
+      "position": { "x": 420, "y": 120 }, "size": { "width": 160, "height": 80 }, "text": "Build"
     },
     "c1": {
       "$type": "Element", "kind": "connector", "endArrowhead": "arrow",

@@ -14,8 +14,8 @@ import { counted } from '../strings'
 
 export type TextFormat = 'outline' | 'mermaid'
 
-/** What `diagram.getPreview` answers (`box`: what the import covers placed at the origin; `ignored`: the lines whose styling it left out). */
-export type TextPreview = { svg: string; box: [number, number, number, number]; nodes: number; edges: number; frames: number; ignored: number }
+/** What `diagram.getPreview` answers (`area`: what the import covers placed at the origin; `ignored`: the lines whose styling it left out). */
+export type TextPreview = { svg: string; area: { x: number; y: number; width: number; height: number }; nodes: number; edges: number; frames: number; ignored: number }
 
 /** How long the preview waits after the last keystroke. */
 const PAUSE_MS = 250

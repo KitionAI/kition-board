@@ -40,7 +40,7 @@ import { frameAt, isBindable, isBoxed, type BoardElement } from '../board/model'
 import type { Handle, SnapGuide } from '../board/snap'
 import type { BoardSync, TextFrame } from '../board/sync'
 import { handleCursor, handlePoint } from '../board/resize'
-import { strokeWidth, styleFor, type Style, type StyleAnswer, type Swatch } from '../board/style'
+import { readStyleAnswer, strokeWidth, styleFor, styleParams, type Style, type StyleAnswer, type Swatch } from '../board/style'
 import type { ShapeDrag } from '../panels/ShapeLibrary'
 import { TOOL_KEYS, type Tool } from '../tools'
 import { CanvasMenu, type CanvasAction, type CanvasMenuState } from './CanvasMenu'
@@ -540,7 +540,7 @@ export function BoardCanvas(props: Props) {
   useEffect(() => {
     let current = true
     void (async () => {
-      const answer = (await latest.current.query('element.getStyle', { kind: 'text' }).catch(() => null)) as StyleAnswer | null
+      const answer = readStyleAnswer(await latest.current.query('element.getStyle', { kind: 'text' }).catch(() => null))
       const fontSize = Number(answer?.style.fontSize ?? textDefaults.current.fontSize)
       const metrics = JSON.parse(await sync.textMetrics(JSON.stringify({ texts: [{ text: '', size: fontSize }] }))) as { results: Array<{ lineHeight: number; css: string }> }
       const result = metrics.results[0]
@@ -579,7 +579,7 @@ export function BoardCanvas(props: Props) {
     let current = true
     void Promise.resolve(latest.current.query('element.getStyle', { ids: [editingId] }))
       .then((answer) => {
-        const style = (answer as StyleAnswer | null)?.style
+        const style = readStyleAnswer(answer)?.style
         if (current) setEditStyle({ id: editingId, color: typeof style?.strokeColor === 'string' ? style.strokeColor : null })
       })
       .catch(() => undefined)
@@ -595,7 +595,8 @@ export function BoardCanvas(props: Props) {
     let current = true
     void Promise.resolve(latest.current.query('element.getStyle', { ids: selectionKey.split(',') }))
       .then((answer) => {
-        if (current && answer) setBarStyle({ key: selectionKey, value: answer as StyleAnswer })
+        const value = readStyleAnswer(answer)
+        if (current && value) setBarStyle({ key: selectionKey, value })
       })
       .catch(() => undefined)
     return () => {
@@ -971,7 +972,7 @@ export function BoardCanvas(props: Props) {
         // A fixed-width text stores its width and one line's height: its box grows with its lines.
         const lineHeight = Number(style.fontSize ?? textDefaults.current.fontSize) * textDefaults.current.ratio
         const size = current.width != null ? { size: [current.width, lineHeight] } : {}
-        void commit('element.add', { elements: [{ kind: 'text', position: [at.x, at.y], text: value, ...style, ...size, ...(parent ? { parent } : {}) }] }).then(async (answer) => {
+        void commit('element.add', { elements: [{ kind: 'text', position: [at.x, at.y], text: value, ...styleParams(style), ...size, ...(parent ? { parent } : {}) }] }).then(async (answer) => {
           const created = (answer?.created as string[] | undefined) ?? []
           if (created.length === 1) afterEdit.current = created[0]
           if (created.length) latest.current.onSelection(created)
@@ -1271,7 +1272,7 @@ export function BoardCanvas(props: Props) {
       return
     }
     setDraft(null)
-    const element: Record<string, unknown> = { kind: 'shape', shapeType: shape, position: [made.x0, made.y0], size: [made.x1 - made.x0, made.y1 - made.y0], ...styleFor('shape', latest.current.drawStyle) }
+    const element: Record<string, unknown> = { kind: 'shape', shapeType: shape, position: [made.x0, made.y0], size: [made.x1 - made.x0, made.y1 - made.y0], ...styleParams(styleFor('shape', latest.current.drawStyle)) }
     const parent = frameUnder(center(made))
     if (parent) element.parent = parent
     container.current?.focus({ preventScroll: true })
@@ -2174,11 +2175,13 @@ export function BoardCanvas(props: Props) {
   }
   const barActions: BarActions = {
     style: (style) => {
-      void commit('element.style', { ids: [...selection], style })
+      void commit('element.style', { ids: [...selection], style: styleParams(style) })
       backToCanvas()
     },
     align: (edge) => {
-      void commit('layout.align', { ids: [...selection], edge })
+      // The bar's six edges: three line up across (horizontal), three up and down (vertical).
+      const across = edge === 'left' || edge === 'center' || edge === 'right'
+      void commit('layout.align', { ids: [...selection], ...(across ? { horizontal: edge } : { vertical: edge === 'middle' ? 'center' : edge }) })
       backToCanvas()
     },
     distribute: (axis) => {
@@ -2286,7 +2289,7 @@ export function BoardCanvas(props: Props) {
   const styleEdited = (style: Style) => {
     if (!editing) return
     if (editing.id == null) setEditing({ ...editing, style: { ...editing.style, ...style } })
-    else void commit('element.style', { ids: [editing.id], style })
+    else void commit('element.style', { ids: [editing.id], style: styleParams(style) })
   }
 
   return (

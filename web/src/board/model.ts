@@ -92,8 +92,8 @@ export function readElement(replica: Replica, id: string): BoardElement | null {
   const size = get('size') as Record<string, unknown> | null
   const px = finite(position?.x)
   const py = finite(position?.y)
-  const sw = finite(size?.w)
-  const sh = finite(size?.h)
+  const sw = finite(size?.width)
+  const sh = finite(size?.height)
   const image = get('image') as Record<string, unknown> | null
   const shapeStyle = string(get('shapeStyle'))
   // Only a mind-map node has the mind-map fields worth reading (a commit re-reads its elements).

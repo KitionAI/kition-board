@@ -33,7 +33,7 @@ async fn an_agents_batches_save_content_and_tell_what_they_changed() {
     assert_eq!(second["changes"]["changed"][0]["id"], f.a, "{second}");
     let file = f.file();
     assert!(!holds_history(&file), "the file holds no history: {}", content(&file));
-    assert!(content(&file).contains("#ffcc00"), "the control: the content holds the value written last");
+    assert!(content(&file).contains("#FFCC00"), "the control: the content holds the value written last");
     assert!(!content(&file).contains(OVERWRITTEN), "the overwritten value is in no file");
     let doc = f.doc();
     let shape = doc.model().element(&kition_kit::kdm::ObjectId::from_string(f.a.as_str().unwrap())).unwrap();

@@ -73,7 +73,7 @@ impl Board {
     fn change(&self, role: &str, change: &str) {
         let id = &self.ids[role];
         let step = match change {
-            "fill" => ("element.style", json!({"ids":[id],"style":{if role == "s" {"strokeColor"} else {"fillColor"}:"red"}})),
+            "fill" => ("element.style", json!({"ids":[id],"style":{if role == "s" {"strokeColor"} else {"fillColor"}:{"preset":"red"}}})),
             "text" => ("element.setText", json!({"id":id,"text":"Colleague"})),
             "delete" => ("element.delete", json!({"ids":[id]})),
             "move" => ("element.move", json!({"ids":[id],"delta":[17,11]})),
@@ -165,7 +165,7 @@ fn params(b: &Board, row: &Row) -> Value {
         "map-direction" => json!({"node":i["n"],"direction":"left"}),
         "group-delta" => json!({"ids":[i["g"]],"delta":[10,0]}),
         "image-auto" | "image-fixed" => {
-            let image = json!({"asset":format!("kition-asset:{}", "3b".repeat(32)),"mime":"image/png","size":70,"width":1,"height":1});
+            let image = json!({"asset":format!("kition-asset:{}", "3b".repeat(32)),"mime":"image/png","size":70,"pixelWidth":1,"pixelHeight":1});
             let mut p = json!({"page":i["p"],"image":image});
             if row.name == "image-fixed" {
                 p["position"] = json!([1200, 50]);

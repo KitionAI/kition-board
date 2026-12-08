@@ -441,8 +441,8 @@ await h.run([
   // a frame's empty inside is a marquee.
   ['marquee-modes', async () => {
     const [a, b, c] = await fresh([RECT, { ...RECT, position: { x: 500, y: 200 } }, { kind: 'shape', position: { x: 260, y: 470 }, size: { w: 120, h: 80 } }])
-    const framed = await ai([{ command: 'frame.add', params: { page: await pageNow(), box: [200, 420, 640, 640], title: 'Box', children: [c] } }])
-    const frame = framed.completed[0].result.frame
+    const framed = await ai([{ command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 420, width: 440, height: 220 }, text: 'Box', children: [c] } }])
+    const frame = framed.completed[0].result.id
     await until(async () => (await h.shown()).includes(frame))
     let touching = null
     const from = await screen(150, 150)
@@ -627,7 +627,7 @@ await h.run([
   // Rule 8: the hover outline of a connector follows its real route.
   ['hover-route', async () => {
     const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
-    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, type: 'elbow' } }])
+    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorType: 'elbow' } }])
     const elbow = made.completed[0].result.created[0]
     await until(async () => (await h.shown()).includes(elbow))
     const route = (await board((id) => window.kitBoard.routes({ connectors: [{ id }] }), elbow))[0]
@@ -669,7 +669,7 @@ await h.run([
     await page.keyboard.up('Shift')
     await until(async () => (await selection()).length === 1 && (await selection())[0] !== made?.ref)
     const square = await storedOne((await selection())[0])
-    step('Shift held, the shape is drawn square', near(square?.size?.w, 160, 1) && near(square?.size?.h, 160, 1), JSON.stringify(square?.size))
+    step('Shift held, the shape is drawn square', near(square?.size?.width, 160, 1) && near(square?.size?.height, 160, 1), JSON.stringify(square?.size))
     await page.keyboard.press('Escape')
   }],
   // A click selects the group, a double-click goes in and selects the member, the next
@@ -707,11 +707,11 @@ await h.run([
   ['frame-title', async () => {
     const [c] = await fresh([{ kind: 'shape', position: { x: 260, y: 380 }, size: { w: 120, h: 80 } }])
     const framed = await ai([
-      { command: 'frame.add', params: { page: await pageNow(), box: [200, 300, 600, 560], title: 'Plan', children: [c] } },
-      { command: 'frame.add', params: { page: await pageNow(), box: [760, 300, 1060, 500] } },
+      { command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 300, width: 400, height: 260 }, text: 'Plan', children: [c] } },
+      { command: 'frame.add', params: { page: await pageNow(), frame: { x: 760, y: 300, width: 300, height: 200 } } },
     ])
-    const frame = framed.completed[0].result.frame
-    const untitled = framed.completed[1].result.frame
+    const frame = framed.completed[0].result.id
+    const untitled = framed.completed[1].result.id
     await until(async () => (await h.shown()).includes(frame) && (await h.shown()).includes(untitled))
     const titleBox = await board((id) => {
       const text = document.querySelector(`[data-testid="board-elements"] [data-id="${id}"] text`)

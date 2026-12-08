@@ -9,14 +9,14 @@
  * over the empty canvas, the end stays free where it was let go.
  */
 import { distance, type Point } from '../../board/geometry'
-import { styleFor } from '../../board/style'
+import { styleFor, styleParams } from '../../board/style'
 import { createdOf, endParams, MIN_DRAW, targetHint, type EndTarget, type Gesture, type GestureContext } from './types'
 
 export function downConnect(ctx: GestureContext, from: EndTarget, at: Point, clickSelects = false): Gesture {
   let current: EndTarget = { element: null, point: at }
   const style = styleFor('connector', ctx.drawStyle())
   const query = ctx.routeQuery((routes) => ctx.setDraft({ type: 'routes', routes }))
-  const entry = () => ({ from: endParams(from), to: endParams(current), ...(Object.keys(style).length ? { style } : {}) })
+  const entry = () => ({ from: endParams(from), to: endParams(current), ...(Object.keys(style).length ? { style: styleParams(style) } : {}) })
   const end = () => {
     query.cancel()
     ctx.setDraft(null)

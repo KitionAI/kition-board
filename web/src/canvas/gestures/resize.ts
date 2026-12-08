@@ -53,7 +53,7 @@ export function downResize(_ctx: GestureContext, id: string, handle: Handle, box
         return
       }
       const y1 = text ? current.y0 + text.height : current.y1
-      void ctx.commit('element.resize', { id, box: [current.x0, current.y0, current.x1, y1] }, ctx.clearPreview)
+      void ctx.commit('element.resize', { id, frame: { x: current.x0, y: current.y0, width: current.x1 - current.x0, height: y1 - current.y0 } }, ctx.clearPreview)
     },
     cancel() {},
   }

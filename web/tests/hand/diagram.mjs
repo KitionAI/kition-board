@@ -196,7 +196,7 @@ const heap = async () => {
   const flow = (x, y, text) => ({ kind: 'shape', shapeStyle: 'flowNode', position: { x, y }, size: { w: 140, h: 70 }, text })
   const ids = await fresh([flow(300, 200, 'One'), flow(350, 230, 'Two'), flow(320, 270, 'Three'), flow(280, 250, 'Four')])
   const links = []
-  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [0, 3]]) links.push(await connectorOf({ from: { element: ids[a] }, to: { element: ids[b] }, type: 'elbow' }))
+  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [0, 3]]) links.push(await connectorOf({ from: { element: ids[a] }, to: { element: ids[b] }, connectorType: 'elbow' }))
   await kit.getByTestId('board-canvas').focus()
   return { ids, links }
 }
@@ -327,7 +327,7 @@ await h.run([
     await press('board-bar-fill')
     const swatch = await until(async () => (await kit.getByTestId('board-bar-fill-red').count()) === 1, 20)
     await press('board-bar-fill-red')
-    const red = await until(async () => (await storedOne(shape))?.fillColor === 'red')
+    const red = await until(async () => (await storedOne(shape))?.fillColor?.preset === 'red')
     const drawn = await until(async () => board((id) => document.querySelector(`[data-testid="board-elements"] [data-id="${id}"]`)?.innerHTML.includes('--kb-fill-red') ?? false, shape), 40)
     step('a red fill from the bar turns the shape red, drawn by the engine', swatch && red && drawn, `${JSON.stringify(await storedOne(shape))?.slice(0, 160)}`)
     step('the keys are the canvas\'s again after the choice', (await focused()) === 'board-canvas', `${await focused()}`)
@@ -342,7 +342,7 @@ await h.run([
   ['bar-connector', async () => {
     const pageId = await h.personPage()
     await fresh([])
-    const made = await ai([{ command: 'connector.add', params: { page: pageId, from: { point: [200, 300] }, to: { point: [600, 300] }, type: 'straight' } }])
+    const made = await ai([{ command: 'connector.add', params: { page: pageId, from: { point: [200, 300] }, to: { point: [600, 300] }, connectorType: 'straight' } }])
     const connector = made.completed[0].result.created[0]
     await until(async () => (await h.shown()).includes(connector))
     const mid = await screen(400, 300)
@@ -716,7 +716,7 @@ await h.run([
   // An end moved to another shape keeps the label (shown while dragged and after).
   ['rebind-label', async () => {
     const [a, b, c] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 200 } }, { ...RECT, shapeType: 'ellipse', position: { x: 600, y: 500 } }])
-    const connector = await connectorOf({ from: { element: a }, to: { element: b }, label: 'yes' })
+    const connector = await connectorOf({ from: { element: a }, to: { element: b }, text: 'yes' })
     const on = await screen(380, 250)
     await page.mouse.click(on.x - 60, on.y)
     await until(async () => JSON.stringify(await selection()) === JSON.stringify([connector]))
@@ -731,7 +731,7 @@ await h.run([
   // point dragged adds a bend, a double-click on the bend removes it; an elbow's segment moves sideways.
   ['bends', async () => {
     await fresh([])
-    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, type: 'straight' })
+    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, connectorType: 'straight' })
     const on = await screen(300, 300)
     await page.mouse.click(on.x, on.y)
     await until(async () => JSON.stringify(await selection()) === JSON.stringify([line]))
@@ -754,7 +754,7 @@ await h.run([
     await page.keyboard.press('Escape')
     // An elbow's inner segment moves sideways and the route keeps its right angles.
     const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
-    const elbow = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, type: 'elbow' })
+    const elbow = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorType: 'elbow' })
     const start = await screen(300, 250)
     await page.mouse.click(start.x, start.y)
     await until(async () => JSON.stringify(await selection()) === JSON.stringify([elbow]))
@@ -783,7 +783,7 @@ await h.run([
   // with their arrowhead and label.
   ['move-live', async () => {
     const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
-    const connector = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, type: 'elbow', label: 'next' })
+    const connector = await connectorOf({ from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorType: 'elbow', text: 'next' })
     const grab = await screen(140, 230)
     const held = await holdAndRelease(grab, { x: grab.x + 90, y: grab.y + 150 }, { settled: async (now) => (now?.[0]?.start?.point?.y ?? 0) > 300 })
     const route = held.draft?.find((item) => item.id === connector)
@@ -942,8 +942,8 @@ await h.run([
     await page.keyboard.press('p')
     await until(async () => (await tool()) === 'pen', 20)
     await press('board-style-strokeColor-red')
-    await press('board-style-strokeSize-l')
-    await until(async () => (await kit.getByTestId('board-style-strokeSize-l').getAttribute('aria-pressed')) === 'true', 20)
+    await press('board-style-strokeSize-large')
+    await until(async () => (await kit.getByTestId('board-style-strokeSize-large').getAttribute('aria-pressed')) === 'true', 20)
     await kit.getByTestId('board-canvas').focus()
     const before = await h.shown()
     const from = await screen(200, 300)
@@ -968,7 +968,7 @@ await h.run([
     step('the line while drawing is as wide on the board as the stroke it makes', drawing?.width === 4 && engine?.width === 4 && drawnWidth?.width === 4 && drawnWidth.effect !== 'non-scaling-stroke', `${JSON.stringify(drawing && { ...drawing, points: drawing.points.length })} ${JSON.stringify(drawnWidth)} engine ${JSON.stringify(engine)}`)
     step('and has its colour', drawing?.color?.includes('--kb-stroke-red') && engine?.stroke?.includes('--kb-stroke-red'), `${drawing?.color} vs ${engine?.stroke}`)
     await press('board-style-strokeColor-ink')
-    await press('board-style-strokeSize-m')
+    await press('board-style-strokeSize-medium')
     await page.keyboard.press('Escape')
   }],
   // A click with the pen leaves a dot.
@@ -1180,7 +1180,7 @@ await h.run([
     const [shape, ink, mark, left, right] = await fresh([
       { kind: 'shape', position: { x: 200, y: 200 }, size: { w: 160, h: 100 }, text: 'Keep' },
       { kind: 'stroke', points: [[150, 400], [650, 400]] },
-      { kind: 'stroke', points: [[150, 250], [650, 250]], strokeColor: 'yellow', opacity: 0.45 },
+      { kind: 'stroke', points: [[150, 250], [650, 250]], strokeColor: { preset: 'yellow' }, opacity: 0.45 },
       { kind: 'shape', position: { x: 450, y: 200 }, size: { w: 100, h: 100 } },
       { kind: 'shape', position: { x: 450, y: 460 }, size: { w: 100, h: 60 } },
     ])
@@ -1289,7 +1289,7 @@ await h.run([
   // sits beside the label on the segment, and dragged it still adds a bend. Before, it covered the label.
   ['mid-off-label', async () => {
     await fresh([])
-    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, type: 'straight', label: 'yes' })
+    const line = await connectorOf({ from: { point: [200, 300] }, to: { point: [600, 300] }, connectorType: 'straight', text: 'yes' })
     await until(async () => board((id) => document.querySelector(`[data-testid="board-elements"] [data-id="${id}"]`)?.textContent?.includes('yes') ?? false, line))
     const on = await screen(250, 300)
     await page.mouse.click(on.x, on.y)

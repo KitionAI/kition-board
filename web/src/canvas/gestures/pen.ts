@@ -5,7 +5,7 @@
  */
 import { distance, type Point } from '../../board/geometry'
 import { simplifyStroke } from '../../board/freehand'
-import { styleFor } from '../../board/style'
+import { styleFor, styleParams } from '../../board/style'
 import type { Gesture, GestureContext, PointerInput } from './types'
 
 /** How long a dot's stroke is (board units): too short to see, so its round ends draw a dot. */
@@ -38,7 +38,7 @@ export function downPen(ctx: GestureContext, input: PointerInput, highlight: boo
       // What was drawn stays until the engine's stroke is shown.
       ctx.setDraft({ type: 'pen', points: line, highlight, ...look })
       const params: Record<string, unknown> = { points: line.map((q) => [q.x, q.y]) }
-      if (Object.keys(style).length) params.style = style
+      if (Object.keys(style).length) params.style = styleParams(style)
       void ctx.commit('stroke.add', params, () => ctx.setDraft(null))
     },
     cancel() {},

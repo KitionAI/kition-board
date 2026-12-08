@@ -36,7 +36,7 @@ export type AssetStore = {
  * A picture element's `image` value: the asset reference every kit stores (KitModel M30,
  * `{ asset: "kition-asset:<sha256>", mime, name?, size }`) with the board's pixel size beside it.
  */
-export type PictureValue = { asset: string; mime: string; size: number; name?: string; width?: number; height?: number }
+export type PictureValue = { asset: string; mime: string; size: number; name?: string; pixelWidth?: number; pixelHeight?: number }
 
 /** The largest picture the board takes, in bytes (the engine's `MAX_IMAGE_BYTES`). */
 export const MAX_PICTURE_BYTES = 64 * 1024 * 1024
@@ -75,8 +75,8 @@ export async function keepPicture(
   if (name) value.name = name
   const pixels = picture.pixels
   if (pixels && Number.isInteger(pixels.w) && Number.isInteger(pixels.h) && pixels.w > 0 && pixels.h > 0) {
-    value.width = pixels.w
-    value.height = pixels.h
+    value.pixelWidth = pixels.w
+    value.pixelHeight = pixels.h
   }
   return value
 }

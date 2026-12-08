@@ -165,7 +165,7 @@ await h.run([
     await until(async () => (await engineLines(shape)).join(' ').endsWith('by hand'))
     const after = await engineLines(shape)
     step('after the commit the lines break where they broke in the box', typed && same(typed.lines, after), `box ${JSON.stringify(typed?.lines)} engine ${JSON.stringify(after)}`)
-    step('the shape kept its size', near((await storedOne(shape))?.size?.h, 100, 0.01), JSON.stringify((await storedOne(shape))?.size))
+    step('the shape kept its size', near((await storedOne(shape))?.size?.height, 100, 0.01), JSON.stringify((await storedOne(shape))?.size))
     const shown = await textHidden(shape)
     step('the text shows again once the box closes', !shown.editing && shown.hidden === false, JSON.stringify(shown))
   }],
@@ -209,7 +209,7 @@ await h.run([
     await until(async () => (await kit.getByTestId('board-text-color-red').count()) === 1, 20)
     const red = await h.testid('board-text-color-red')
     await page.mouse.click(red.x, red.y)
-    const colored = await until(async () => (await storedOne(shape))?.strokeColor === 'red')
+    const colored = await until(async () => (await storedOne(shape))?.strokeColor?.preset === 'red')
     step('a colour from the bar colours the text', colored && (await editorOpen()), JSON.stringify((await storedOne(shape))?.strokeColor))
     const barNow = await rectOf('board-text-marks')
     step('the bar still keeps off the element', !intersects(barNow, (await pageBox(shape))?.bounds), `bar ${fmt(barNow)}`)
@@ -272,7 +272,7 @@ await h.run([
     await until(async () => (await engineLines(made)).length >= 3)
     const element = made ? await storedOne(made) : null
     const drawn = await engineLines(made)
-    step('committed: a fixed-width text 220 wide, wrapped where the box wrapped', element?.kind === 'text' && near(element.size?.w, 220, 0.01) && same(drawn, state?.lines), `${JSON.stringify(element?.size)} box ${JSON.stringify(state?.lines)} engine ${JSON.stringify(drawn)}`)
+    step('committed: a fixed-width text 220 wide, wrapped where the box wrapped', element?.kind === 'text' && near(element.size?.width, 220, 0.01) && same(drawn, state?.lines), `${JSON.stringify(element?.size)} box ${JSON.stringify(state?.lines)} engine ${JSON.stringify(drawn)}`)
     const box = await h.boxOf(made)
     // The drawn box has half the text's stroke width around it.
     step('its box is as tall as its lines', box && near(box.y1 - box.y0, drawn.length * 25, 3), `${fmt(box)} for ${drawn.length} lines`)
@@ -286,14 +286,14 @@ await h.run([
     const east = await h.testid('board-handle-east')
     const target = await screen(360, 0)
     await drag(east, { x: target.x, y: east.y })
-    const narrowed = await until(async () => near((await storedOne(text))?.size?.w, 160, 2))
+    const narrowed = await until(async () => near((await storedOne(text))?.size?.width, 160, 2))
     await until(async () => (await engineLines(text)).length > 1)
     const drawn = await engineLines(text)
     const box = await h.boxOf(text)
     step('dragging the right handle makes it fixed-width: it wraps there', narrowed && drawn.length > 1 && box && near(box.y1 - box.y0, drawn.length * 25, 3), `${JSON.stringify((await storedOne(text))?.size)} ${JSON.stringify(drawn)} ${fmt(box)}`)
     await openOn(text)
     const state = await boxState()
-    step('and its box wraps the same way', state && near(state.width, (await storedOne(text))?.size?.w ?? 0, 0.5) && same(state.lines, drawn), JSON.stringify(state?.lines))
+    step('and its box wraps the same way', state && near(state.width, (await storedOne(text))?.size?.width ?? 0, 0.5) && same(state.lines, drawn), JSON.stringify(state?.lines))
     await close()
   }],
   // At 50% and at 200%.
@@ -326,11 +326,11 @@ await h.run([
     const pageId = await h.personPage()
     await fresh([])
     const made = await ai([
-      { command: 'connector.add', params: { page: pageId, from: { point: [200, 300] }, to: { point: [600, 300] }, label: 'Yes' } },
-      { command: 'frame.add', params: { page: pageId, box: [200, 420, 600, 600], title: 'Plan' } },
+      { command: 'connector.add', params: { page: pageId, from: { point: [200, 300] }, to: { point: [600, 300] }, text: 'Yes' } },
+      { command: 'frame.add', params: { page: pageId, frame: { x: 200, y: 420, width: 400, height: 180 }, text: 'Plan' } },
     ])
     const connector = made.completed[0].result.created[0]
-    const frame = made.completed[1].result.frame
+    const frame = made.completed[1].result.id
     await until(async () => (await h.shown()).includes(connector) && (await h.shown()).includes(frame))
     const mid = await screen(400, 300)
     await page.mouse.dblclick(mid.x, mid.y)

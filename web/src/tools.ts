@@ -65,7 +65,7 @@ export function shapeIcon(shapeType: string): IconComponent {
 }
 
 /** A highlighter stroke's look (v1 `DEFAULT_WHITEBOARD_HIGHLIGHT_STYLE`). */
-export const HIGHLIGHT_STYLE = { strokeColor: 'yellow', strokeSize: 'xl', opacity: 0.45 } as const
+export const HIGHLIGHT_STYLE = { strokeColor: 'yellow', strokeSize: 'extraLarge', opacity: 0.45 } as const
 
 /** The pictures the picture tool takes. */
 export const PICTURE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']

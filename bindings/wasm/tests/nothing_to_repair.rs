@@ -86,8 +86,8 @@ fn frame_middle(doc: &BoardDocument, frame: &str) -> Option<[f64; 2]> {
     Some([(rect.x0 + rect.x1) / 2.0 - 60.0, (rect.y0 + rect.y1) / 2.0 - 40.0])
 }
 
-fn color(value: u64) -> String {
-    format!("#{:06x}", value.wrapping_mul(0x9E37_79B9) & 0xff_ffff)
+fn color(value: u64) -> Value {
+    json!({ "rgb": format!("#{:06X}", value.wrapping_mul(0x9E37_79B9) & 0xff_ffff) })
 }
 
 /// One random command as `origin`; answers its label when it ran (a refusal is no edit).

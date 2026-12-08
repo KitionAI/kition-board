@@ -228,7 +228,7 @@ try {
   /** A stored element's box, whichever form its position and size take. */
   const boxOf = (element) => {
     const [x, y] = Array.isArray(element?.position) ? element.position : [element?.position?.x, element?.position?.y]
-    const [w, h] = Array.isArray(element?.size) ? element.size : [element?.size?.w, element?.size?.h]
+    const [w, h] = Array.isArray(element?.size) ? element.size : [element?.size?.width, element?.size?.height]
     return [x, y, w, h].every(Number.isFinite) ? { cx: x + w / 2, cy: y + h / 2, hw: w / 2, hh: h / 2 } : null
   }
   const diamond = await drawShape('diamond', 420, 120, 200, 120)

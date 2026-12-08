@@ -165,12 +165,8 @@ fn a_ten_node_flow_chart_is_laid_out_clean_in_one_step() {
     let back = element(&doc, &edges[5]);
     assert_eq!(back.end.unwrap().binding.unwrap().anchor[1], 1.0, "a connector back up enters the bottom");
     // A box holds its text (no label overflow) and the receipt's box holds every node.
-    let whole = Rect::new(
-        answer["box"][0].as_f64().unwrap(),
-        answer["box"][1].as_f64().unwrap(),
-        answer["box"][2].as_f64().unwrap(),
-        answer["box"][3].as_f64().unwrap(),
-    );
+    let area = |key: &str| answer["area"][key].as_f64().unwrap();
+    let whole = Rect::new(area("x"), area("y"), area("x") + area("width"), area("y") + area("height"));
     for id in &ids {
         let r = rect(&doc, id);
         assert!(whole.contains_rect(&Rect::new(r.x0 + 0.01, r.y0 + 0.01, r.x1 - 0.01, r.y1 - 0.01)), "{r:?} outside {whole:?}");
@@ -253,14 +249,14 @@ fn a_diagram_goes_right_of_the_content_or_where_it_is_asked() {
     let mut doc = board();
     run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 0], "size": [300, 200] }] }));
     let beside = run(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "one" }], "direction": "right" }));
-    assert!(beside["box"][0].as_f64().unwrap() >= 380.0 - 1e-9, "right of the content: {beside}");
+    assert!(beside["area"]["x"].as_f64().unwrap() >= 380.0 - 1e-9, "right of the content: {beside}");
     let at = run(
         &mut doc,
         "diagram.add",
         json!({ "nodes": [{ "key": "one" }, { "key": "two" }], "edges": [{ "from": "one", "to": "two" }], "at": [5000, 5000] }),
     );
-    let b = &at["box"];
-    let centre = ((b[0].as_f64().unwrap() + b[2].as_f64().unwrap()) / 2.0, (b[1].as_f64().unwrap() + b[3].as_f64().unwrap()) / 2.0);
+    let area = |key: &str| at["area"][key].as_f64().unwrap();
+    let centre = (area("x") + area("width") / 2.0, area("y") + area("height") / 2.0);
     assert!((centre.0 - 5000.0).abs() < 1e-6 && (centre.1 - 5000.0).abs() < 1e-6, "centred at `at`: {at}");
 }
 

@@ -117,7 +117,7 @@ fn a_board_of_every_kind_stores_no_null_no_snake_case_and_shared_asset_reference
         assert!(is_asset_ref_value(picture), "a shared asset reference: {picture}");
         let members = picture.as_object().unwrap();
         assert!(
-            members.keys().all(|key| matches!(key.as_str(), "asset" | "mime" | "name" | "size" | "width" | "height")),
+            members.keys().all(|key| matches!(key.as_str(), "asset" | "mime" | "name" | "size" | "pixelWidth" | "pixelHeight")),
             "only the reference and the pixel size: {picture}"
         );
     }

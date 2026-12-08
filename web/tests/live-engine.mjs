@@ -132,7 +132,7 @@ test('three writers converge through seeded overlapping text, moves, creates and
           if (round % 2) run(doc, 'element.delete', { ids: added })
           break
         }
-        default: run(doc, 'element.rotate', { ids: [id], degrees: next(20) + 1 })
+        default: run(doc, 'element.rotate', { ids: [id], angle: next(20) + 1 })
       }
     }
     const start = next(3)

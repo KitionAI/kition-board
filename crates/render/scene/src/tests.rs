@@ -328,7 +328,7 @@ fn sticky_text_reads_on_the_stickys_own_fill_in_both_schemes() {
     let deep = ["#1e1e1e", "#5645d4", "#2f2f6f"];
     for fill in pastels.into_iter().chain(deep) {
         let id = board
-            .create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": fill }));
+            .create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": { "rgb": fill } }));
         let element = board.model().element(&ObjectId::from_string(&id)).unwrap();
         for colors in [Colors::Css, Colors::Literal, Colors::Dark] {
             let svg = fragment(board.model(), element, &Options { colors, lod: Lod::Full, pictures: Pictures::Reference, blobs: &board.blobs }).svg;

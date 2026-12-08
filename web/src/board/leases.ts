@@ -56,7 +56,7 @@ export function boardScope(view: BoardView | undefined, active: string | null, c
   if (command.startsWith('page.')) {
     if (command !== 'page.rename') scopes.add(pagesOrder)
     if (page && ['page.rename', 'page.move', 'page.delete'].includes(command)) scopes.add(pageScope(page))
-  } else if (targetCommands.has(command) || (command === 'connector.setLabel' && params.position != null)) {
+  } else if (targetCommands.has(command) || (command === 'connector.setLabel' && params.labelPosition != null)) {
     const ids = new Set<string>()
     for (const value of [params.id, params.ids, params.children, params.groupIds, params.node, params.root, params.parent, params.connector]) {
       for (const id of Array.isArray(value) ? value : [value]) if (typeof id === 'string') ids.add(id)

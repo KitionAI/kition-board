@@ -80,8 +80,8 @@ Commands by namespace (the part of the id before the first dot):
 - A `text` without `size` is one line per paragraph, as wide as its longest line; with `size` its
   lines wrap at the width and its box grows downward to hold them (the height given is the least).
 - **A whole diagram without coordinates:** `diagram.add {nodes, edges?, direction?, at?, page?}`
-  makes a flow chart from `nodes` (`{key, text?, shape?}`: a key unique in the list, the label (the
-  key by default), a `shapeType`, rectangle by default) and `edges` (`{from, to, text?}` between keys;
+  makes a flow chart from `nodes` (`{key, text?, shapeType?}`: a key unique in the list, the label (the
+  key by default), the shape, rectangle by default) and `edges` (`{from, to, text?}` between keys;
   `from` = `to` is a loop). Each node is a `flowNode` shape sized to its text (wrapped at 200
   units, at least 120 × 56; a diamond, an ellipse and the shapes whose label takes part of their box
   get more room); the chart is laid out in layers growing `direction` (`down`, `right`, `up`,
@@ -90,7 +90,7 @@ Commands by namespace (the part of the id before the first dot):
   is an elbow connector with an arrowhead, bound to the facing sides of its nodes, spread along a
   side when several meet there, and routed through the gaps between boxes. Without `at` (the chart's
   centre) it goes 80 units right of the page's content. It answers `nodes` (each key's id), `edges`,
-  `created` and `box`. At most 500 nodes and 1000 edges; keys at most 200 characters, texts and
+  `created` and `area` (`{x, y, width, height}`). At most 500 nodes and 1000 edges; keys at most 200 characters, texts and
   labels 1000; an edge's long passages through layers at most 20000 in all.
 - **Tidy up:** `layout.apply {ids?, page?, direction?}` lays existing boxes (shapes, texts,
   pictures, cards) and the connectors among them out with the same layout, its top-left corner where
@@ -129,11 +129,11 @@ Commands by namespace (the part of the id before the first dot):
   `@{…}` shapes, `>text]`, `[\text\]`, `[\text/]`, `(((text)))`, `--o` and
   `--x` ends, `~~~`, an edge to a subgraph, a node and a subgraph with one id, `end` outside a
   subgraph, a subgraph without `end`. At most 100000 characters, 500 nodes and 1000 edges; a refused
-  text changes nothing. It answers `created`, `box` and `ignored` (how many lines had styling that
+  text changes nothing. It answers `created`, `area` and `ignored` (how many lines had styling that
   was left out; 0 for an outline), and for an outline `root`, `nodes` and
   `branches` (in the outline's order), for a flowchart `nodes` (each Mermaid id's element), `edges`
   and `frames` (each subgraph's frame). `diagram.getPreview {format, text}` answers what the import
-  would make (`svg` drawn by the engine, `box`, `width`, `height`, `nodes`, `edges`, `frames`,
+  would make (`svg` drawn by the engine, `area`, `width`, `height`, `nodes`, `edges`, `frames`,
   `ignored`)
   without writing anything, or the same refusal.
 
@@ -183,23 +183,24 @@ schema says which.
 
 | Parameter | Values | Used by |
 | --- | --- | --- |
-| `connectorType` | `straight`, `elbow`, `curved` | `element.add`, `element.style` |
+| `connectorType` | `straight`, `elbow`, `curved` | `element.add`, `element.style`, `connector.add`, `connector.getRoute` |
 | `dashStyle` | `solid`, `dashed`, `dotted` | `element.add`, `element.style`, `stroke.add` |
 | `direction` | `both`, `right`, `left`, `down` | `mindmap.setDirection` |
 | `fillStyle` | `none`, `solid`, `semi`, `pattern` | `element.add`, `element.style` |
 | `fontFamily` | `sans`, `serif`, `mono` | `element.add`, `element.style` |
 | `format` | `png`, `svg`, `pdf` | `file.export` |
+| `horizontal` | `left`, `center`, `right` | `layout.align` |
 | `kind` | `note`, `table`, `board`, `file`, `link` | `card.add`, `card.setTarget` |
 | `kind` | `shape`, `text`, `frame`, `stroke` | `element.add` |
 | `kind` | `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame` | `element.getStyle` |
 | `shapeStyle` | `default`, `sticky`, `mindNode`, `flowNode`, `imagePlaceholder` | `element.add`, `element.getStyle` |
 | `shapeType` | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `pill`, `parallelogram`, `star`, `cloud`, `heart`, `xBox`, `checkBox`, `check`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `line`, `pentagon`, `octagon`, `trapezoid`, `rightTriangle`, `cross`, `chevron`, `arrowLeftRight`, `arrowUpDown`, `callout`, `braceLeft`, `braceRight`, `document`, `multiDocument`, `predefinedProcess`, `cylinder`, `manualInput`, `manualOperation`, `delay`, `display`, `offPage`, `storedData`, `internalStorage`, `summingJunction`, `orJunction`, `note`, `actor` | `element.add` |
-| `strokeSize` | `s`, `m`, `l`, `xl` | `element.add`, `element.style`, `stroke.add` |
+| `strokeSize` | `small`, `medium`, `large`, `extraLarge` | `element.add`, `element.style`, `stroke.add` |
 | `template` | `mindmap`, `flowchart`, `roadmap`, `kanban`, `retrospective`, `storyboard` | `template.insert` |
 | `textAlign` | `left`, `center`, `right` | `element.add`, `element.style` |
 | `textFormat` | `plain`, `markdown` | `element.add` |
-| `type` | `straight`, `elbow`, `curved` | `connector.add`, `connector.getRoute` |
 | `units` | `scalar`, `utf16` | `text.mark` |
+| `vertical` | `top`, `center`, `bottom` | `layout.align` |
 
 ## Examples
 
@@ -266,11 +267,11 @@ nothing wrong. To put "Channels" under "Audience" instead, as its first child:
 {"tool": "board_run", "arguments": {"path": "release.kboard", "steps": [
   {"command": "diagram.add", "params": {
     "nodes": [
-      {"key": "start", "text": "Start", "shape": "pill"},
+      {"key": "start", "text": "Start", "shapeType": "pill"},
       {"key": "build", "text": "Build it"},
-      {"key": "test", "text": "Do the tests pass?", "shape": "diamond"},
+      {"key": "test", "text": "Do the tests pass?", "shapeType": "diamond"},
       {"key": "fix", "text": "Fix the bugs"},
-      {"key": "ship", "text": "Release", "shape": "pill"}],
+      {"key": "ship", "text": "Release", "shapeType": "pill"}],
     "edges": [
       {"from": "start", "to": "build"}, {"from": "build", "to": "test"},
       {"from": "test", "to": "ship", "text": "yes"}, {"from": "test", "to": "fix", "text": "no"},
@@ -278,7 +279,7 @@ nothing wrong. To put "Channels" under "Audience" instead, as its first child:
 ]}}
 ```
 
-It answers `{"nodes": {"start": "<id>", …}, "edges": […], "created": […], "box": [x0, y0, x1, y1]}`,
+It answers `{"nodes": {"start": "<id>", …}, "edges": […], "created": […], "area": {"x", "y", "width", "height"}}`,
 and the check finds nothing wrong. After moving shapes around by hand, lay them out again with the
 ids `nodes` gave:
 
@@ -298,7 +299,7 @@ ids `nodes` gave:
 ```
 
 It answers `{"format": "mermaid", "nodes": {"ui": "<id>", …}, "edges": […], "frames": {"web":
-"<id>"}, "created": […], "box": [x0, y0, x1, y1]}`. The same call with `"format": "outline"` and
+"<id>"}, "created": […], "area": {"x", "y", "width", "height"}}`. The same call with `"format": "outline"` and
 `"text": "# Plan\n- Research\n  - Interviews\n- Build"` makes a mind map and answers `root`, `nodes`
 and `branches`.
 

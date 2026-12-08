@@ -58,8 +58,8 @@ fn every_command_survives_empty_params() {
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 50.0);
     let junk = [
         json!({}),
-        json!({ "ids": 5, "id": [], "page": 3, "elements": "x", "set": [], "box": "x", "from": 1, "to": "y", "payload": [] }),
-        json!({ "ids": [a], "id": a, "page": "no-page", "elements": [{}], "set": { "nothing": 1 }, "box": [0, 0, "x", 1], "angle": "x" }),
+        json!({ "ids": 5, "id": [], "page": 3, "elements": "x", "set": [], "frame": "x", "from": 1, "to": "y", "payload": [] }),
+        json!({ "ids": [a], "id": a, "page": "no-page", "elements": [{}], "set": { "nothing": 1 }, "frame": { "x": 0, "y": 0, "width": "x", "height": 1 }, "angle": "x" }),
         json!({ "ids": [], "elements": [], "points": [[0, 0]], "range": [5, 2], "mark": "underline", "data": "!!", "file": "" }),
         json!({ "ids": ["missing"], "id": "missing", "from": { "element": "missing" }, "to": { "point": [1e300, 0] }, "waypoints": [[0]] }),
     ];
@@ -303,7 +303,8 @@ fn resize_scales_a_selection_into_its_new_bounds() {
     let before = bounds(&doc);
     let undo_before = doc.session().can_undo();
     let target = [before.x0, before.y0, before.x0 + before.width() * 2.0, before.y0 + before.height() * 2.0];
-    let answer = run(&mut doc, "element.resize", json!({ "ids": [a, b, stroke, text], "box": target }));
+    let frame = json!({ "x": target[0], "y": target[1], "width": before.width() * 2.0, "height": before.height() * 2.0 });
+    let answer = run(&mut doc, "element.resize", json!({ "ids": [a, b, stroke, text], "frame": frame }));
     assert_eq!(answer["updated"].as_array().unwrap().len(), 4);
     assert_eq!(element(&doc, &a).size.unwrap().w, 200.0);
     assert!(close(element(&doc, &a).position.unwrap(), Point::new(0.0, 0.0)), "{:?}", element(&doc, &a).position);
@@ -387,7 +388,7 @@ fn get_style_answers_values_defaults_and_mixed_fields() {
     assert!(!both["fields"].as_array().unwrap().iter().any(|field| field == "endArrowhead"), "shapes have no arrowheads");
     let one = run(&mut doc, "element.getStyle", json!({ "ids": [a] }));
     assert_eq!(one["style"]["fillColor"], json!({ "preset": "yellow" }));
-    assert_eq!(one["style"]["strokeSize"], json!("l"));
+    assert_eq!(one["style"]["strokeSize"], json!("large"));
     let line = run(&mut doc, "element.getStyle", json!({ "ids": [stroke] }));
     assert_eq!(line["fields"], json!(["strokeColor", "dashStyle", "strokeSize", "opacity"]));
     let sticky = run(&mut doc, "element.getStyle", json!({ "kind": "shape", "shapeStyle": "sticky" }));

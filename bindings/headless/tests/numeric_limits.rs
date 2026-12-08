@@ -14,14 +14,14 @@ fn command_schemas_publish_engine_numeric_limits() {
         ("element.rotate", "/degrees", -3600.0, 3600.0),
         ("frame.fit", "/padding", 0.0, 10000.0),
         ("layout.stack", "/gap", 0.0, 10000.0),
-        ("connector.setLabel", "/position", 0.0, 1.0),
+        ("connector.setLabel", "/labelPosition", 0.0, 1.0),
         ("file.export", "/scale", 0.1, 8.0),
         ("file.render", "/maxSize", 16.0, 8192.0),
         ("element.style", "/style/properties/opacity", 0.0, 1.0),
         ("element.style", "/style/properties/fontSize", 1.0, 1000.0),
         ("element.style", "/style/properties/roundness", 0.0, 100000.0),
         ("element.move", "/delta/oneOf/0/items", -1000000.0, 1000000.0),
-        ("image.insert", "/size/oneOf/1/properties/w", 0.0, 100000.0),
+        ("image.insert", "/size/oneOf/1/properties/width", 0.0, 100000.0),
     ] {
         let node = commands.iter().find(|c| c.id == command).unwrap().schema.as_ref().unwrap().pointer(path).unwrap();
         assert_eq!((node["minimum"].as_f64(), node["maximum"].as_f64()), (Some(min), Some(max)), "{command}{path}");
@@ -34,8 +34,8 @@ async fn json_member_bounds_apply_to_whole_values_and_paths_atomically() {
     for (field, member, low, high, whole) in [
         ("position", "x", -1000000.0, 1000000.0, json!({"x":0,"y":0})),
         ("position", "y", -1000000.0, 1000000.0, json!({"x":0,"y":0})),
-        ("size", "w", 0.0, 100000.0, json!({"w":160,"h":100})),
-        ("size", "h", 0.0, 100000.0, json!({"w":160,"h":100})),
+        ("size", "width", 0.0, 100000.0, json!({"width":160,"height":100})),
+        ("size", "height", 0.0, 100000.0, json!({"width":160,"height":100})),
     ] {
         for path in [false, true] {
             for number in [low - 1.0, high + 1.0] {

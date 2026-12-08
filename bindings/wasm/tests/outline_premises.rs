@@ -46,10 +46,10 @@ fn a_connectors_route_holds_the_outline_of_the_shapes_it_ends_on() {
     let params = json!({"ids":[k, text],"horizontal": "left"});
     for (id, name) in [(&a, "A"), (&b, "B"), (&c, "C")] {
         let fields = held(&doc, "layout.align", &params, id);
-        assert!(holds(&fields, "shapeType") && holds(&fields, "~bounds"), "{name}: {fields:?}");
+        assert!(holds(&fields, "shapeType") && holds(&fields, "~area"), "{name}: {fields:?}");
     }
     let fields = held(&doc, "layout.align", &params, &t);
-    assert!(!holds(&fields, "shapeType") && holds(&fields, "~bounds"), "T ends on its box: {fields:?}");
+    assert!(!holds(&fields, "shapeType") && holds(&fields, "~area"), "T ends on its box: {fields:?}");
     // Aligning the shapes themselves reads their boxes, not their outlines.
     let fields = held(&doc, "layout.align", &json!({"ids":[a, c],"horizontal": "left"}), &a);
     assert!(!holds(&fields, "shapeType"), "{fields:?}");

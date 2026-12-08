@@ -172,7 +172,7 @@ fn edge_looks_follow_the_link() {
     let edges = ids(&answer["edges"]);
     let get = |id: &str, field: &str| element(&doc, id).register(field).and_then(Value::as_str).map(str::to_owned);
     assert_eq!(get(&edges[0], "dashStyle").as_deref(), Some("dotted"));
-    assert_eq!(get(&edges[1], "strokeSize").as_deref(), Some("l"));
+    assert_eq!(get(&edges[1], "strokeSize").as_deref(), Some("large"));
     assert_eq!(get(&edges[2], "endArrowhead").as_deref(), Some("none"));
     assert_eq!((get(&edges[3], "startArrowhead").as_deref(), get(&edges[3], "endArrowhead").as_deref()), (Some("arrow"), Some("arrow")));
     assert_eq!(element(&doc, &edges[4]).text, "maybe");
