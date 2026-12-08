@@ -643,7 +643,7 @@ fn layout_aligns_distributes_and_stacks() {
     assert_eq!(element(&doc, &c).position.unwrap().y, 120.0);
     run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "horizontal": "center" }));
     assert_eq!(element(&doc, &a).position.unwrap().x, 250.0);
-    fails(&mut doc, "layout.align", json!({ "ids": [a], "edge": "diagonal" }), "invalid-params");
+    fails(&mut doc, "layout.align", json!({ "ids": [a], "horizontal": "diagonal" }), "invalid-params");
     fails(&mut doc, "layout.stack", json!({ "ids": [a], "axis": "z" }), "invalid-params");
 }
 

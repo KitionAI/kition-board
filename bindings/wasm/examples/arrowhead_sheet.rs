@@ -1,5 +1,5 @@
 //! Draws every arrowhead at both ends of a horizontal and a diagonal connector, at the line weights
-//! `m` (left) and `xl` (right), each labelled with its head's name, and writes the board as a PNG,
+//! `medium` (left) and `extraLarge` (right), each labelled with its head's name, and writes the board as a PNG,
 //! for a person to look at: the tip on the end point, pointing out of the line, open heads hollow,
 //! sizes in step with the line. The tests check only that heads are distinct, finite and filled
 //! or hollow.

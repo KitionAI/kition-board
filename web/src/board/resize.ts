@@ -1,7 +1,7 @@
 /**
  * Resizing by the selection's handles: one element's box (rotated or not) or a selection's
  * bounds, and the preview of the elements while the handle is dragged. The engine makes the
- * change when the handle is let go (`element.resize { id, box }` or `{ ids, box }`); the preview
+ * change when the handle is let go (`element.resize { id, frame }` or `{ ids, frame }`); the preview
  * only transforms the cached fragments, the way the engine will map them.
  *
  * Ported from Kition's `packages/board-editor/src/lib/whiteboardGeometry.ts` (`getResizedBounds`,
@@ -110,7 +110,7 @@ export function handleCursor(handle: Handle, rotation: number): string {
 
 /**
  * How the elements of `moving` look while a selection's bounds `from` become `to`, as the engine's
- * `element.resize { ids, box }` will map them: a box keeps its centre's place and scales (its
+ * `element.resize { ids, frame }` will map them: a box keeps its centre's place and scales (its
  * rotation stays), a text's letters scale with the area, strokes and connectors are mapped
  * point by point.
  */

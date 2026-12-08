@@ -692,7 +692,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "stroke.add" => "Draws a freehand stroke through at least two points, with optional ink colour, weight and opacity.",
         "connector.add" => {
-            "Draws a connector between two ends, each attached to an element or at a free point, with route type, arrowheads, label and bends; answers its id."
+            "Draws a connector between two ends, each attached to an element or at a free point, with route kind, arrowheads, label and bends; answers its id."
         }
         "template.insert" => {
             "Inserts a ready structure (mind map, flowchart, roadmap, kanban, retrospective, storyboard) centred at `at` or right of the content."

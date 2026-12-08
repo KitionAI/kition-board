@@ -63,7 +63,7 @@ file. Without `pages` it writes the page an editor shows, which is not yours to 
   "connectorKind": "elbow"}]}` for a new one, `{"id": …, "to": …}` for a stored one with that end moved, or
   stored ones with `"move": {"ids": […], "delta": [dx, dy]}` for elements you are about to move.
   Each answer has `points` (the corners the route turns at), the resolved `start` and `end`, the
-  arrowheads and the label's place: try anchors and route types there, then run `connector.add`
+  arrowheads and the label's place: try anchors and route kinds there, then run `connector.add`
   or `connector.bind` with the one whose route crosses no node.
 - **Sticky notes, flow-chart nodes and mind-map nodes are shapes** with a `shapeStyle`: `sticky`,
   `flowNode`, `mindNode`. There is no element kind `sticky`.

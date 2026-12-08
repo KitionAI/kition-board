@@ -112,13 +112,19 @@ pub fn opt_point(params: &Value, key: &str) -> Result<Option<Point>> {
 
 /// A size: `[width, height]` or `{ "width", "height" }`, each in [0, MAX_DIMENSION].
 pub fn size(value: &Value, what: &str) -> Result<Size> {
+    let shape = || invalid(format!("`{what}` must be [width, height] or {{ width, height }} with finite numbers, not {value}"));
     let (w, h) = match value {
         Value::Array(pair) if pair.len() == 2 => (pair.first(), pair.get(1)),
-        Value::Object(map) => (map.get("width"), map.get("height")),
+        Value::Object(map) => {
+            if let Some(unknown) = map.keys().find(|key| !matches!(key.as_str(), "width" | "height")) {
+                return Err(invalid(format!("`{what}.{unknown}` is not a member of a size; write [width, height] or {{ width, height }}")));
+            }
+            (map.get("width"), map.get("height"))
+        }
         _ => (None, None),
     };
-    let w = number(w.unwrap_or(&Value::Null), what)?;
-    let h = number(h.unwrap_or(&Value::Null), what)?;
+    let finite = |side: Option<&Value>| side.and_then(Value::as_f64).filter(|v| v.is_finite()).ok_or_else(shape);
+    let (w, h) = (finite(w)?, finite(h)?);
     if !(0.0..=MAX_DIMENSION).contains(&w) || !(0.0..=MAX_DIMENSION).contains(&h) {
         return Err(invalid(format!("`{what}` must be between 0 and {MAX_DIMENSION} on each side")));
     }

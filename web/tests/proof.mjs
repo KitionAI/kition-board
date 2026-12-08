@@ -231,8 +231,8 @@ try {
   const filledMoved = states[2]
   step(
     'undo then redo of create, move, style and delete restore each state',
-    distinct && undone.every(Boolean) && redone.every(Boolean) && filledMoved.includes('"fill":"green"'),
-    `states distinct ${distinct}, filled green ${filledMoved.includes('"fill":"green"')}: ${JSON.stringify(timeline)}; undone ${JSON.stringify(undone)}, redone ${JSON.stringify(redone)}`,
+    distinct && undone.every(Boolean) && redone.every(Boolean) && filledMoved.includes('"fill":{"preset":"green"}'),
+    `states distinct ${distinct}, filled green ${filledMoved.includes('"fill":{"preset":"green"}')}: ${JSON.stringify(timeline)}; undone ${JSON.stringify(undone)}, redone ${JSON.stringify(redone)}`,
   )
   // One more undo brings the filled shape back; the board saved then reopens with it.
   await kit.getByTestId('board-undo').click()

@@ -206,7 +206,7 @@ fn bad_requests_are_refused_with_typed_reasons() {
         json!({ "connectors": [{ "from": { "element": a }, "to": { "element": elsewhere } }] }),
         json!({ "connectors": [{ "from": point, "to": { "point": [1e300, 0] } }] }),
         json!({ "connectors": [{ "from": point, "to": point, "labelPosition": 2 }] }),
-        json!({ "connectors": [{ "from": point, "to": point, "type": "zigzag" }] }),
+        json!({ "connectors": [{ "from": point, "to": point, "connectorKind": "zigzag" }] }),
         json!({ "connectors": [{ "from": point, "to": point, "style": { "fillColor": { "preset": "red" } } }] }),
         json!({ "connectors": [{ "from": point, "to": point, "waypoints": [[0]] }] }),
         json!({ "connectors": [{ "id": a }] }),

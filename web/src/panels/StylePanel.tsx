@@ -101,10 +101,10 @@ function CustomColor({ field, value, onPick }: { field: StyleField; value: Style
   )
 }
 
-/** The palette's swatches of one colour field (Tessera's `ColorGrid`) in a fixed grid, the custom colour last. */
 /** The short label of each line weight. */
 const SIZE_LABELS: Record<(typeof STROKE_SIZES)[number], string> = { small: 'S', medium: 'M', large: 'L', extraLarge: 'XL' }
 
+/** The palette's swatches of one colour field (Tessera's `ColorGrid`) in a fixed grid, the custom colour last. */
 function Swatches({ field, role, value, palette, onPick, label }: { field: StyleField; role: 'stroke' | 'fill'; value: StyleValue | null | undefined; palette: readonly Swatch[]; onPick: (value: string) => void; label: string }) {
   const { t } = useKitEditor()
   return (

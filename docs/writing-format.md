@@ -67,7 +67,7 @@ Commands by namespace (the part of the id before the first dot):
   `flowNode`, `mindNode`. There is no element kind `sticky`.
 - A shape belongs to a frame through `parent` (the frame's id). Moving the frame moves it.
 - **A route before it is written:** `connector.getRoute` answers how connectors would be drawn
-  (new ones between `from` and `to`, stored ones by `id` with an end, the route type or the bends
+  (new ones between `from` and `to`, stored ones by `id` with an end, the route kind or the bends
   replaced, or stored ones with `move: {ids, delta}`), with the corners each route turns at, its
   resolved ends, arrowheads and label place, and changes nothing.
 - **A mind-map node moves with what is below it:** `mindmap.move {node, parent, index?, side?}`
@@ -183,6 +183,7 @@ schema says which.
 
 | Parameter | Values | Used by |
 | --- | --- | --- |
+| `align` | `left`, `center`, `right` | `element.add`, `element.style` |
 | `connectorKind` | `straight`, `elbow`, `curved` | `element.add`, `element.style`, `connector.add`, `connector.getRoute` |
 | `dashStyle` | `solid`, `dashed`, `dotted` | `element.add`, `element.style`, `stroke.add` |
 | `direction` | `both`, `right`, `left`, `down` | `mindmap.setDirection` |
@@ -194,10 +195,9 @@ schema says which.
 | `kind` | `shape`, `text`, `frame`, `stroke` | `element.add` |
 | `kind` | `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame` | `element.getStyle` |
 | `shapeStyle` | `default`, `sticky`, `mindNode`, `flowNode`, `imagePlaceholder` | `element.add`, `element.getStyle` |
-| `shapeKind` | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `pill`, `parallelogram`, `star`, `cloud`, `heart`, `xBox`, `checkBox`, `check`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `line`, `pentagon`, `octagon`, `trapezoid`, `rightTriangle`, `cross`, `chevron`, `arrowLeftRight`, `arrowUpDown`, `callout`, `braceLeft`, `braceRight`, `document`, `multiDocument`, `predefinedProcess`, `cylinder`, `manualInput`, `manualOperation`, `delay`, `display`, `offPage`, `storedData`, `internalStorage`, `summingJunction`, `orJunction`, `note`, `actor` | `element.add` |
+| `shapeKind` | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `pill`, `parallelogram`, `star`, `cloud`, `heart`, `xBox`, `checkBox`, `check`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `line`, `pentagon`, `octagon`, `trapezoid`, `rightTriangle`, `cross`, `chevron`, `arrowLeftRight`, `arrowUpDown`, `callout`, `braceLeft`, `braceRight`, `document`, `multiDocument`, `predefinedProcess`, `cylinder`, `manualInput`, `manualOperation`, `delay`, `display`, `offPage`, `storedData`, `internalStorage`, `summingJunction`, `orJunction`, `note`, `actor` | `element.add`, `diagram.add` |
 | `strokeSize` | `small`, `medium`, `large`, `extraLarge` | `element.add`, `element.style`, `stroke.add` |
 | `template` | `mindmap`, `flowchart`, `roadmap`, `kanban`, `retrospective`, `storyboard` | `template.insert` |
-| `align` | `left`, `center`, `right` | `element.add`, `element.style` |
 | `textFormat` | `plain`, `markdown` | `element.add` |
 | `units` | `scalar`, `utf16` | `text.mark` |
 | `vertical` | `top`, `center`, `bottom` | `layout.align` |

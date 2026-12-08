@@ -1,7 +1,7 @@
 /**
  * Scale a selection of several (or one stroke or group) by a handle of its bounds: every element
  * inside is previewed the way the engine will map it, the selection overlay is drawn on the new
- * bounds, and the release runs one `element.resize { ids, box }`. Shift keeps the aspect, Alt keeps
+ * bounds, and the release runs one `element.resize { ids, frame }`. Shift keeps the aspect, Alt keeps
  * the bounds' centre. Dragged past the opposite side, the bounds flip
  * over it. Held at the canvas's edge, the view scrolls.
  */
