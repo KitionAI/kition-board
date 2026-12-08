@@ -135,15 +135,15 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `pages` | list | `Page` |  |
-| `size` | json | members `w`, `h` | optional, The size the board was made as, in board units from the origin: renders, thumbnails and the area show it while the content stays inside. Absent when the board is framed by its content. |
+| `size` | json | members `width`, `height` | optional, The size the board was made as, in board units from the origin: renders, thumbnails and the area show it while the content stays inside. Absent when the board is framed by its content. |
 | `title` | string |  |  |
 
 `Board.size` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `w` | number | pixels | required | The width, from the origin. |
-| `h` | number | pixels | required | The height, from the origin. |
+| `width` | number | pixels | required | The width, from the origin. |
+| `height` | number | pixels | required | The height, from the origin. |
 
 ### `Comment`
 
@@ -151,7 +151,7 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | --- | --- | --- | --- |
 | `author` | string |  |  |
 | `body` | text | plain text |  |
-| `created` | string |  |  |
+| `created` | string |  | optional |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -173,11 +173,11 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `dashStyle` | string |  | optional |
 | `end` | json | [`End`](#end) | optional, A connector's end. |
 | `endArrowhead` | string |  | optional |
-| `fillColor` | string |  | optional |
+| `fillColor` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The fill colour, as strokeColor. |
 | `fillStyle` | string |  | optional |
 | `fontFamily` | enum | one of `sans`, `serif`, `mono` | optional |
 | `fontSize` | number |  | optional, ≥ 1, ≤ 1000, The text size in board units. |
-| `image` | json | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref); members `mime`, `size`, `width`, `height` | optional, A picture: the asset reference of its bytes, which the host keeps, with the picture's pixel size beside it. |
+| `image` | json | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref); members `mime`, `size`, `pixelWidth`, `pixelHeight` | optional, A picture: the asset reference of its bytes, which the host keeps, with the picture's pixel size beside it. |
 | `key` | string |  | optional |
 | `kind` | enum | one of `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame`, `group` | read-only |
 | `labelPosition` | number |  | optional, ≥ 0, ≤ 1, Where a connector's label sits, a fraction of the route from its start; absent means 0.5, the middle. |
@@ -194,11 +194,11 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `roundness` | number |  | optional, ≥ 0, ≤ 100000, The corner radius in board units; absent means the shape's default. |
 | `shapeStyle` | string |  | optional |
 | `shapeType` | string |  | optional |
-| `size` | json | members `w`, `h` | optional, The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups. |
+| `size` | json | members `width`, `height` | optional, The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups. |
 | `sourceRefIds` | json | array of string | optional, Ids of the sources the element was made from, at most 16; kept with the element and copied with it. |
 | `start` | json | [`End`](#end) | optional, A connector's start. |
 | `startArrowhead` | string |  | optional |
-| `strokeColor` | string |  | optional |
+| `strokeColor` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The line or text colour: one of the board's named colours, { "preset": "ink" \| "gray" \| "purple" \| "green" \| "orange" \| "red" \| "yellow" \| "blue" \| "white" }, which a theme restyles, or { "rgb": "#RRGGBB" }, never restyled. |
 | `strokeSize` | string |  | optional |
 | `text` | text | rich text (marks below) |  |
 | `textAlign` | enum | one of `left`, `center`, `right` | optional |
@@ -211,8 +211,8 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | --- | --- | --- | --- | --- |
 | `mime` | string |  | required | image/png, image/jpeg, image/gif, image/webp or image/svg+xml. |
 | `size` | integer |  | required | The picture's size in bytes; a board always stores it. |
-| `width` | integer | pixels |  | The picture's width in its own pixels, above 0; given with height. |
-| `height` | integer | pixels |  | The picture's height in its own pixels, above 0; given with width. |
+| `pixelWidth` | integer | pixels |  | The picture's width in its own pixels, above 0; given with pixelHeight. |
+| `pixelHeight` | integer | pixels |  | The picture's height in its own pixels, above 0; given with pixelWidth. |
 
 `Element.position` members:
 
@@ -225,8 +225,8 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `w` | number (≥ 0, ≤ 100000) | pixels | required |  |
-| `h` | number (≥ 0, ≤ 100000) | pixels | required |  |
+| `width` | number (≥ 0, ≤ 100000) | pixels | required |  |
+| `height` | number (≥ 0, ≤ 100000) | pixels | required |  |
 
 `Element.text` marks:
 
@@ -299,6 +299,7 @@ Value: [number, number].
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+- [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 
 ## Not yet described
 
