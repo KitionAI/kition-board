@@ -166,10 +166,11 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
+| `align` | enum | one of `left`, `center`, `right` | optional |
 | `alt` | string |  | optional |
 | `card` | json | [`Card`](#card) | optional, What a card points at: a workspace file or a web address. |
-| `connectorRole` | string |  | optional |
 | `connectorKind` | string |  | optional |
+| `connectorRole` | string |  | optional |
 | `dashStyle` | string |  | optional |
 | `end` | json | [`End`](#end) | optional, A connector's end. |
 | `endArrowhead` | string |  | optional |
@@ -192,8 +193,8 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `position` | json | members `x`, `y` | optional, position, The top-left corner of the unrotated box, in world coordinates (not relative to the parent). Absent on strokes, connectors and groups. |
 | `rotation` | number |  | optional, ≥ -3600, ≤ 3600, Degrees, clockwise on the screen, about the box's centre. |
 | `roundness` | number |  | optional, ≥ 0, ≤ 100000, The corner radius in board units; absent means the shape's default. |
-| `shapeStyle` | string |  | optional |
 | `shapeKind` | string |  | optional |
+| `shapeStyle` | string |  | optional |
 | `size` | json | members `width`, `height` | optional, The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups. |
 | `sourceRefIds` | json | array of string | optional, Ids of the sources the element was made from, at most 16; kept with the element and copied with it. |
 | `start` | json | [`End`](#end) | optional, A connector's start. |
@@ -201,7 +202,6 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `strokeColor` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The line or text colour: one of the board's named colours, { "preset": "ink" \| "gray" \| "purple" \| "green" \| "orange" \| "red" \| "yellow" \| "blue" \| "white" }, which a theme restyles, or { "rgb": "#RRGGBB" }, never restyled. |
 | `strokeSize` | string |  | optional |
 | `text` | text | rich text (marks below) |  |
-| `align` | enum | one of `left`, `center`, `right` | optional |
 | `textFormat` | enum | one of `plain`, `markdown` | optional |
 | `waypoints` | json | array of [`Point`](#point) | optional, A connector's bends in path order; absent for an automatic route. |
 
