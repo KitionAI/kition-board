@@ -134,7 +134,7 @@ fn edit(doc: &mut BoardDocument, rng: &mut Rng, origin: &Origin) -> Option<&'sta
         }
         (12, _) => {
             let (x, y) = ((value % 1000) as f64, (value % 600) as f64);
-            ("frame", "frame.add", json!({ "box": [x, y, x + 300.0, y + 200.0] }))
+            ("frame", "frame.add", json!({ "frame": { "x": x, "y": y, "width": 300.0, "height": 200.0 } }))
         }
         (13, Some(id)) => {
             // Into a frame or out of one, as a drag's drop does.

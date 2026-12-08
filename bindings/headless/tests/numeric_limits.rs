@@ -11,7 +11,7 @@ fn command_schemas_publish_engine_numeric_limits() {
     let doc = BoardDocument::create("Limits.kboard", 800, 600).unwrap();
     let commands = doc.commands();
     for (command, path, min, max) in [
-        ("element.rotate", "/degrees", -3600.0, 3600.0),
+        ("element.rotate", "/angle", -3600.0, 3600.0),
         ("frame.fit", "/padding", 0.0, 10000.0),
         ("layout.stack", "/gap", 0.0, 10000.0),
         ("connector.setLabel", "/labelPosition", 0.0, 1.0),
