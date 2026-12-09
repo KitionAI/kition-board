@@ -549,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "image",
@@ -569,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board-check"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-board-kdm",
  "kition-board-model",
@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board-kboard"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-container",
  "serde_json",
@@ -589,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board-kdm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-board-kboard",
  "kition-board-text",
@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board-kit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "image",
@@ -616,7 +616,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board-model"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-board-kdm",
  "kition-board-text",
@@ -627,7 +627,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board-scene"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-board-kdm",
  "kition-board-model",
@@ -641,7 +641,7 @@ dependencies = [
 
 [[package]]
 name = "kition-board-text"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ttf-parser",
 ]
@@ -1767,7 +1767,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "yoke"
