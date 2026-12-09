@@ -548,7 +548,14 @@ pub fn schema(id: &str) -> Option<Value> {
             "pages": pages("The pages, by number from 1 in the board's order: \"2\", or a range such as \"1-3,5\" (one page for png and svg, any for pdf); the shown page when absent"),
             "frame": text("One frame and what is in it, instead of the whole page; it must be on the page exported"),
             "scale": { "type": "number", "minimum": 0.1, "maximum": 8.0, "default": 2.0, "description": "Formats: png. Pixels per board unit, 0.1 to 8 (2 by default)" },
-            "background": { "type": "string", "default": "#ffffff", "description": "Formats: png, svg. The colour behind the board, #rrggbb, or \"transparent\" (white by default; a PDF page is always white)" },
+            "background": {
+                "oneOf": [
+                    { "type": "object", "additionalProperties": false, "properties": { "rgb": required(text("#RRGGBB")) } },
+                    { "type": "string", "enum": ["transparent"] },
+                ],
+                "default": { "rgb": "#FFFFFF" },
+                "description": "Formats: png, svg. The colour behind the board, a colour object { \"rgb\": \"#RRGGBB\" }, or \"transparent\" (white by default; a PDF page is always white)",
+            },
             "fit": { "type": "boolean", "default": false, "description": "Formats: png. A picture too large at its scale is drawn at the largest scale that fits instead of refused" },
         }),
         "file.print" => json!({

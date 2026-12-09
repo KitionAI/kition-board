@@ -120,7 +120,7 @@ fn common_pages_and_format_parameters() {
     let (shown, _) = export(&mut doc, json!({ "format": "png", "pages": "1", "scale": 1 }));
     let (first, _) = export(&mut doc, json!({ "format": "png", "scale": 1 }));
     assert_eq!(shown, first, "without pages, the shown page (the first)");
-    let (_, red) = export(&mut doc, json!({ "format": "svg", "background": "#ff0000" }));
+    let (_, red) = export(&mut doc, json!({ "format": "svg", "background": { "rgb": "#FF0000" } }));
     assert!(String::from_utf8(red).unwrap().to_ascii_lowercase().contains("#ff0000"), "the background is the colour given");
     let revision = doc.revision();
     for (params, code) in [
@@ -133,9 +133,12 @@ fn common_pages_and_format_parameters() {
         (json!({ "format": "png", "pages": "2", "frame": frame }), "invalid-params"),
         (json!({ "format": "svg", "scale": 2 }), "invalid-params"),
         (json!({ "format": "svg", "fit": true }), "invalid-params"),
-        (json!({ "format": "pdf", "background": "#ffffff" }), "invalid-params"),
+        (json!({ "format": "pdf", "background": { "rgb": "#FFFFFF" } }), "invalid-params"),
         (json!({ "format": "png", "background": "red" }), "invalid-params"),
         (json!({ "format": "png", "background": "#fff\"/><script" }), "invalid-params"),
+        (json!({ "format": "png", "background": { "rgb": "#fff\"/><script" } }), "invalid-params"),
+        (json!({ "format": "png", "background": "#ff0000" }), "invalid-params"),
+        (json!({ "format": "png", "background": { "preset": "purple" } }), "invalid-params"),
     ] {
         let error = doc.execute("file.export", params.clone()).unwrap_err();
         assert!(error.starts_with(code), "{params}: {error}");

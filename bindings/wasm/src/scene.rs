@@ -355,18 +355,21 @@ impl BoardDocument {
                 .filter(|scale| scale.is_finite() && (0.1..=8.0).contains(scale))
                 .ok_or("invalid-params: `scale` must be between 0.1 and 8")?,
         };
+        // A kdm.Color with an `rgb` base (`{ "rgb": "#RRGGBB" }`), or "transparent"; a bare
+        // "#rrggbb" is no colour. A named colour is the theme's, so it is not a page's background.
         let background = match params.get("background") {
-            None | Some(Value::Null) => Some("#ffffff"),
+            None | Some(Value::Null) => Some("#ffffff".to_owned()),
             Some(Value::String(value)) if value == "transparent" => None,
-            Some(Value::String(value)) if is_color(value) => Some(value.as_str()),
-            Some(_) => return Err("invalid-params: `background` must be a colour (#rrggbb) or \"transparent\"".into()),
+            Some(value) => Some(kition_board_kdm::color::color_name(value).filter(|name| name.starts_with('#')).ok_or_else(|| {
+                format!("invalid-params: `background` must be a colour object, {{ \"rgb\": \"#RRGGBB\" }}, or \"transparent\", not {value}")
+            })?),
         };
         let fit = match params.get("fit") {
             None | Some(Value::Null) => false,
             Some(value) => value.as_bool().ok_or("invalid-params: `fit` must be true or false")?,
         };
         let exported = match single {
-            Some(page) => export(model, page, &Request { format, frame, scale, background, fit }, &self.blobs)?,
+            Some(page) => export(model, page, &Request { format, frame, scale, background: background.as_deref(), fit }, &self.blobs)?,
             None => export_pdf(model, &pages, &self.blobs)?,
         };
         Ok((format, exported))
@@ -540,9 +543,4 @@ fn file_answer(format: kition_board_scene::export::Format, exported: &kition_boa
         "width": exported.width,
         "height": exported.height,
     })
-}
-
-/// A colour written `#rgb` or `#rrggbb`.
-fn is_color(value: &str) -> bool {
-    value.strip_prefix('#').is_some_and(|hex| (hex.len() == 3 || hex.len() == 6) && hex.chars().all(|c| c.is_ascii_hexdigit()))
 }
