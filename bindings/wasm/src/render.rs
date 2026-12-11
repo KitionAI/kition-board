@@ -1,8 +1,8 @@
 //! `file.render`: the agent's preview by explicit view (`agent.render` in kit.json, Kit Process
 //! Protocol section 7). It draws one view of one page:
 //!
-//! - `target.page`: a page's id as `board_inspect` lists it (`pages[].id`), or its number counted
-//!   from 1 as diagnostics give it; without it the page of `frame` or `objectId`, else the
+//! - `target.page`: a page's id as `board_inspect` lists it (`pages[].id`, as a diagnostic's
+//!   `target.part` gives it), or its number counted from 1; without it the page of `frame` or `objectId`, else the
 //!   **first page** in the board's order, never the page the editor shows.
 //! - at most one of `target.frame` (a frame's id: its box), `target.objectId` (an element's id: its
 //!   bounds with a margin of [`OBJECT_MARGIN`] units) and `target.area` (`[x0, y0, x1, y1]` in board

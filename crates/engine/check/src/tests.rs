@@ -78,7 +78,10 @@ fn flow_chart_rules() {
         .find(|found| found.code == "board.missing-label" && found.target.object_id.as_ref().and_then(|id| id.as_str()) == Some(c.as_str()))
         .unwrap();
     assert_eq!(missing.fix.as_ref().unwrap().command, "element.setText");
-    assert_eq!(missing.target.page, Some(1));
+    // The page it is on, by the id an agent reads and names in a command's `page` (the first page).
+    let first = format!("page:{}", board.session.model().pages()[0].id.as_str());
+    assert_eq!(missing.target.part.as_deref(), Some(first.as_str()));
+    assert_eq!(missing.target.page, None, "a page is named one way");
     let _ = (a, b);
 }
 

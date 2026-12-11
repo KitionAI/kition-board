@@ -48,9 +48,15 @@ const CELL: f64 = 512.0;
 /// More cells than this and a box is compared with everything (a huge frame).
 const MAX_CELLS: i64 = 256;
 
-fn diagnostic(code: &str, severity: Severity, message: String, page: usize, id: &str, fix: Option<(&str, Value)>) -> Diagnostic {
+/// A page's id as an agent reads it and names it in a command's `page`: `page:<identity>`.
+fn part_of(page: &PageView) -> String {
+    format!("page:{}", page.id.as_str())
+}
+
+/// A diagnostic about the element `id` on the page `part` (`page:<identity>`, [`part_of`]).
+fn diagnostic(code: &str, severity: Severity, message: String, part: &str, id: &str, fix: Option<(&str, Value)>) -> Diagnostic {
     let mut found =
-        Diagnostic::new(code, severity, message).on(Target { object_id: Some(id.into()), page: u32::try_from(page + 1).ok(), ..Target::default() });
+        Diagnostic::new(code, severity, message).on(Target { object_id: Some(id.into()), part: Some(part.to_owned()), ..Target::default() });
     if let Some((command, params)) = fix {
         found.fix = Some(Fix { command: command.to_owned(), params: Some(params) });
     }
@@ -78,14 +84,14 @@ fn label(element: &Element) -> String {
 /// What is wrong with the board, errors first.
 pub fn check(model: &BoardModel) -> Vec<Diagnostic> {
     let mut out = Vec::new();
-    for (index, page) in model.pages().iter().enumerate() {
-        check_page(model, page, index, &mut out);
+    for page in model.pages() {
+        check_page(model, page, &part_of(page), &mut out);
     }
     out.sort_by_key(|found| found.severity);
     out
 }
 
-fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<Diagnostic>) {
+fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Diagnostic>) {
     let elements: Vec<&Element> = model.elements_of(page).collect();
     let on_page: HashSet<&str> = elements.iter().map(|element| element.id.as_str()).collect();
     let mut connected: HashSet<String> = HashSet::new();
@@ -102,7 +108,7 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<D
         }
     }
     for end in model.dangling_ends(page) {
-        out.push(dangling(&end, index, "is attached to", ""));
+        out.push(dangling(&end, part, "is attached to", ""));
     }
     let flow_nodes = elements.iter().filter(|element| is_flow_node(element)).count();
     for element in &elements {
@@ -114,32 +120,32 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<D
                         "board.image-no-asset",
                         Severity::Error,
                         "The picture names no asset (its `image` is not a kition-asset: reference), so it shows as a placeholder.".to_owned(),
-                        index,
+                        part,
                         id,
                         Some(("image.insert", json!({ "page": page.id.as_str() }))),
                     ));
                 }
             }
-            Kind::Card => card_target(element, index, out),
+            Kind::Card => card_target(element, part, out),
             Kind::Frame if model.children(&element.id).is_empty() => {
                 out.push(diagnostic(
                     "board.empty-frame",
                     Severity::Info,
                     format!("The frame {} holds no elements.", label(element)),
-                    index,
+                    part,
                     id,
                     None,
                 ));
             }
             _ => {}
         }
-        label_overflow(model, element, index, out);
+        label_overflow(model, element, part, out);
         if element.kind == Kind::Shape && matches!(text_of(element, "shapeStyle"), Some("flowNode" | "mindNode")) && element.text.trim().is_empty() {
             out.push(diagnostic(
                 "board.missing-label",
                 Severity::Warning,
                 "A flow-chart or mind-map node has no label.".to_owned(),
-                index,
+                part,
                 id,
                 Some(("element.setText", json!({ "id": id }))),
             ));
@@ -149,7 +155,7 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<D
                 "board.disconnected-node",
                 Severity::Warning,
                 format!("The flow-chart node {} has no connector.", label(element)),
-                index,
+                part,
                 id,
                 // The page it is on: an agent's connector.add names its page.
                 Some(("connector.add", json!({ "page": page.id.as_str(), "start": { "element": id } }))),
@@ -163,23 +169,23 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<D
                 "board.outside-frame",
                 Severity::Warning,
                 format!("{} reaches outside its frame {}.", label(element), label(parent)),
-                index,
+                part,
                 id,
                 Some(("frame.fit", json!({ "id": parent.id.as_str() }))),
             ));
         }
     }
-    pairs(model, &elements, index, out);
-    crossings(model, &elements, index, out);
+    pairs(model, &elements, part, out);
+    crossings(model, &elements, part, out);
 }
 
 /// `board.dangling-binding` for one connector end.
-fn dangling(end: &DanglingEnd, index: usize, verb: &str, after: &str) -> Diagnostic {
+fn dangling(end: &DanglingEnd, part: &str, verb: &str, after: &str) -> Diagnostic {
     diagnostic(
         "board.dangling-binding",
         Severity::Error,
         format!("The connector's {} {verb} {}, which is not an element on this page{after}.", end.terminal, end.target.as_str()),
-        index,
+        part,
         end.connector.as_str(),
         Some(("connector.bind", json!({ "id": end.connector.as_str(), "end": end.terminal }))),
     )
@@ -197,8 +203,8 @@ pub fn check_opened(model: &BoardModel, detached: &[(ObjectId, DanglingEnd)]) ->
         if free.as_ref().is_none_or(|free| free.binding.is_some()) {
             continue;
         }
-        let Some(index) = model.page_of(&end.connector).and_then(|page| model.pages().iter().position(|shown| shown.id == page.id)) else { continue };
-        out.push(dangling(end, index, "was attached to", " in the file; opening the board detached it"));
+        let Some(page) = model.page_of(&end.connector) else { continue };
+        out.push(dangling(end, &part_of(page), "was attached to", " in the file; opening the board detached it"));
     }
     out.sort_by_key(|found| found.severity);
     out
@@ -206,7 +212,7 @@ pub fn check_opened(model: &BoardModel, detached: &[(ObjectId, DanglingEnd)]) ->
 
 /// A card whose target the host says does not exist, or (a board card) whose path now holds
 /// another board than the one the card was made for.
-fn card_target(element: &Element, index: usize, out: &mut Vec<Diagnostic>) {
+fn card_target(element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
     let Some(card) = element.card.as_ref() else { return };
     if card.get("kind").and_then(Value::as_str) == Some("link") {
         return;
@@ -214,7 +220,7 @@ fn card_target(element: &Element, index: usize, out: &mut Vec<Diagnostic>) {
     let Some(path) = card.get("target").and_then(|target| target.get("path")).and_then(Value::as_str) else { return };
     let size = kition_kit::host::size(path);
     if let Ok(size) = size {
-        target_changed(element, card, path, size, index, out);
+        target_changed(element, card, path, size, part, out);
         return;
     }
     let Err(error) = size else { return };
@@ -225,7 +231,7 @@ fn card_target(element: &Element, index: usize, out: &mut Vec<Diagnostic>) {
             "board.card-target-missing",
             Severity::Error,
             format!("The card points at {path}, which does not exist."),
-            index,
+            part,
             element.id.as_str(),
             Some(("card.setTarget", json!({ "id": element.id.as_str() }))),
         ));
@@ -239,7 +245,7 @@ const MAX_TARGET_BYTES: u64 = 512 * 1024 * 1024;
 /// at the path names another. Only a board names its `docId` in its own file (`meta.json`); for
 /// other targets the id would come from the host (KitLinks LR4 `links/resolve`), which does not
 /// give it to the engine, so they are not checked.
-fn target_changed(element: &Element, card: &Value, path: &str, size: u64, index: usize, out: &mut Vec<Diagnostic>) {
+fn target_changed(element: &Element, card: &Value, path: &str, size: u64, part: &str, out: &mut Vec<Diagnostic>) {
     let Some(stored) = card.get("target").and_then(|target| target.get("docId")).and_then(Value::as_str) else { return };
     if card.get("kind").and_then(Value::as_str) != Some("board") || size > MAX_TARGET_BYTES {
         return;
@@ -250,7 +256,7 @@ fn target_changed(element: &Element, card: &Value, path: &str, size: u64, index:
             "board.card-target-changed",
             Severity::Warning,
             format!("The card was made for the board {stored}, but {path} now holds the board {now}."),
-            index,
+            part,
             element.id.as_str(),
             Some(("card.setTarget", json!({ "id": element.id.as_str() }))),
         ));
@@ -259,7 +265,7 @@ fn target_changed(element: &Element, card: &Value, path: &str, size: u64, index:
 
 /// A label taller or wider than the part of its shape a label may use. (A text's box always holds
 /// its lines: a fixed-width text is as tall as they are.)
-fn label_overflow(model: &BoardModel, element: &Element, index: usize, out: &mut Vec<Diagnostic>) {
+fn label_overflow(model: &BoardModel, element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
     let Some(rect) = model.rect(element) else { return };
     let (w, h) = (rect.width(), rect.height());
     let overflow = match element.kind {
@@ -279,7 +285,7 @@ fn label_overflow(model: &BoardModel, element: &Element, index: usize, out: &mut
             "board.label-overflow",
             Severity::Warning,
             format!("The text of {} does not fit its box by {:.0} units.", label(element), overflow),
-            index,
+            part,
             element.id.as_str(),
             Some(("element.transform", json!({ "ids": [element.id.as_str()] }))),
         ));
@@ -337,7 +343,7 @@ fn overlapping<'a>(items: &[(&'a Element, Rect)]) -> Vec<(&'a Element, &'a Eleme
 }
 
 /// Overlapping text labels and overlapping flow-chart nodes.
-fn pairs(model: &BoardModel, elements: &[&Element], index: usize, out: &mut Vec<Diagnostic>) {
+fn pairs(model: &BoardModel, elements: &[&Element], part: &str, out: &mut Vec<Diagnostic>) {
     let boxes = |keep: &dyn Fn(&Element) -> bool| -> Vec<(&Element, Rect)> {
         elements.iter().filter(|element| keep(element)).filter_map(|element| model.bounds(element).map(|rect| (*element, rect))).collect()
     };
@@ -347,7 +353,7 @@ fn pairs(model: &BoardModel, elements: &[&Element], index: usize, out: &mut Vec<
             "board.overlapping-label",
             Severity::Warning,
             format!("The texts {} and {} overlap.", label(a), label(b)),
-            index,
+            part,
             a.id.as_str(),
             Some(("element.transform", json!({ "ids": [a.id.as_str()] }))),
         ));
@@ -358,7 +364,7 @@ fn pairs(model: &BoardModel, elements: &[&Element], index: usize, out: &mut Vec<
             "board.overlap",
             Severity::Warning,
             format!("The flow-chart nodes {} and {} overlap.", label(a), label(b)),
-            index,
+            part,
             a.id.as_str(),
             Some(("arrange.distribute", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "horizontal" }))),
         ));
@@ -366,7 +372,7 @@ fn pairs(model: &BoardModel, elements: &[&Element], index: usize, out: &mut Vec<
 }
 
 /// Connectors whose route runs through a shape that is neither of their ends.
-fn crossings(model: &BoardModel, elements: &[&Element], index: usize, out: &mut Vec<Diagnostic>) {
+fn crossings(model: &BoardModel, elements: &[&Element], part: &str, out: &mut Vec<Diagnostic>) {
     let shapes: Vec<(&Element, Rect)> = elements
         .iter()
         .filter(|element| element.kind == Kind::Shape)
@@ -407,7 +413,7 @@ fn crossings(model: &BoardModel, elements: &[&Element], index: usize, out: &mut 
                 "board.connector-crosses-node",
                 Severity::Info,
                 format!("A connector runs through {}, which it does not connect.", label(shape)),
-                index,
+                part,
                 connector.id.as_str(),
                 Some(("connector.setWaypoints", json!({ "id": connector.id.as_str() }))),
             ));

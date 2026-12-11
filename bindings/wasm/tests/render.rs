@@ -114,9 +114,9 @@ fn another_page_frame_element_or_area_is_another_picture() {
     let area = render(&mut doc, json!({ "target": { "page": ideas, "area": [0, 0, 600, 500] } }));
     assert_eq!((area["page"].clone(), size(&area)), (json!(ideas), (600, 500)));
     assert_ne!(area["png"], render(&mut doc, json!({ "target": { "page": plan, "area": [0, 0, 600, 500] } }))["png"]);
-    // A page by its number counted from 1 (as diagnostics give it) is that page.
+    // A page by its number counted from 1 is that page.
     assert_eq!(render(&mut doc, json!({ "target": { "page": 2 } }))["png"], other["png"]);
-    // A diagnostic's target names the page and the element: they must agree.
+    // A page and an element on it: they must agree.
     assert_eq!(render(&mut doc, json!({ "target": { "page": 1, "objectId": shape } }))["png"], element["png"]);
 }
 
