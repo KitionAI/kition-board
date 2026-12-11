@@ -326,11 +326,11 @@ async fn a_runs_target_a_time_or_a_stray_on_is_refused() {
     let shape = json!({ "elements": [{ "kind": "shape" }] });
     for (input, says) in [
         (json!({ "target": { "page": 3 }, "steps": [{ "command": "element.add", "params": shape }] }), "its own `params`"),
-        // A page named by a string: kition-sdk refuses it by its own words before it sees that the
-        // kit takes no run context (`target.page` … counted from 1); a kition-sdk item.
-        (json!({ "target": { "page": "nowhere" }, "steps": [{ "command": "element.add", "params": shape }] }), "`target.page`"),
-        // Another kit's part: kition-sdk checks a target's shape first, by its own words.
-        (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "names no part"),
+        // A page named by a string: kition-sdk refuses any run `target` of a kit that has no parts
+        // and takes no run context by its own words, before it reads the target's shape.
+        (json!({ "target": { "page": "nowhere" }, "steps": [{ "command": "element.add", "params": shape }] }), "`target` is not taken"),
+        // Another kit's part: the same refusal, before the target's shape is read.
+        (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "`target` is not taken"),
         (json!({ "steps": [{ "command": "element.add", "at": { "time": 2 }, "params": shape }] }), "`at.time` is not taken"),
         (json!({ "steps": [{ "command": "page.rename", "on": [ship], "params": { "page": page, "name": "X" } }] }), "on"),
         (
