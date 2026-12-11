@@ -45,27 +45,36 @@ async fn a_changed_field_or_deleted_target_is_refused_without_writing() {
     }
 }
 
+/// A point-addressed reparent (`element.move {reparent: true}`) is the editor's (decision
+/// 2026-12-11, closed to agents): after another writer moved the destination frame, an agent's
+/// call in that form is refused naming the kept way, and the file is unchanged. Its premise is
+/// declared on the editor's path (`declarations_independent.rs`, the `element.move` reparent row).
 #[tokio::test(flavor = "multi_thread")]
-async fn destination_frame_moved_away_refuses_the_point_addressed_reparent() {
+async fn an_agents_point_addressed_reparent_after_the_destination_moved_is_refused_naming_the_kept_way() {
     let f = Fixture::new();
     let basis = f.basis().await;
     f.outside(&[("element.move", json!({"ids":[f.frame],"delta":[800,0]}))]);
     let before = f.file();
     let refused = f.write(basis, "element.move", json!({"ids":[f.a],"delta":[50,400],"reparent":true})).await.unwrap_err();
-    conflict(&refused, &f.frame, "relocated");
+    assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("element.reparent {ids, parent}"), "{refused}");
     assert_eq!(f.file(), before);
     f.shutdown().await;
 }
 
+/// After another writer restacked one of two equal-area frames, an agent's point-addressed
+/// reparent (`element.move {reparent: true}`, the editor's since 2026-12-11) is refused naming the
+/// kept way, and the file is unchanged.
 #[tokio::test(flavor = "multi_thread")]
-async fn equal_area_frame_order_changes_are_not_replayed_as_if_unchanged() {
+async fn an_agents_point_addressed_reparent_after_equal_area_frames_were_restacked_is_refused_naming_the_kept_way() {
     let f = Fixture::new();
     f.outside(&[("frame.add", json!({"page":f.page,"frame": { "x": 0, "y": 400, "width": 500, "height": 300 },"text":"Second"}))]);
     let basis = f.basis().await;
-    f.outside(&[("element.reorder", json!({"ids":[f.frame],"placement":"front"}))]);
+    f.outside(&[("arrange.bringToFront", json!({"ids":[f.frame]}))]);
     let before = f.file();
     let refused = f.write(basis, "element.move", json!({"ids":[f.a],"delta":[50,400],"reparent":true})).await.unwrap_err();
-    assert_eq!(refused["error"]["code"], "conflict", "{refused}");
+    assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("element.reparent {ids, parent}"), "{refused}");
     assert_eq!(f.file(), before);
     f.shutdown().await;
 }
@@ -103,8 +112,11 @@ async fn insertion_before_an_index_refuses_but_insertion_after_applies() {
     }
 }
 
+/// After another writer's move, an agent's field write by id applies; its point-dependent move
+/// (`element.move {reparent: true}`, the editor's since 2026-12-11) is refused naming the kept
+/// way, and the file is unchanged.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_move_allows_a_field_write_by_id_and_refuses_a_point_dependent_move() {
+async fn a_move_allows_a_field_write_by_id_and_an_agents_point_dependent_move_is_refused_naming_the_kept_way() {
     for point in [false, true] {
         let f = Fixture::new();
         let basis = f.basis().await;
@@ -112,12 +124,13 @@ async fn a_move_allows_a_field_write_by_id_and_refuses_a_point_dependent_move() 
         let bytes = f.file();
         if point {
             let error = f.write(basis, "element.move", json!({"ids":[f.a],"delta":[50,400],"reparent":true})).await.unwrap_err();
-            conflict(&error, &f.a, "relocated");
+            assert_eq!(error["error"]["code"], "unknown-command", "{error}");
+            assert!(error["error"]["message"].as_str().unwrap().contains("element.reparent {ids, parent}"), "{error}");
             assert_eq!(f.file(), bytes);
         } else {
             f.write(basis, "element.style", fill(&f.a, "blue")).await.unwrap();
             assert_eq!(
-                f.doc().model().element(&ObjectId::from_string(f.a.as_str().unwrap())).unwrap().register("fillColor"),
+                f.doc().model().element(&ObjectId::from_string(bare(&f.a))).unwrap().register("fillColor"),
                 Some(&json!({ "preset": "blue" }))
             );
         }

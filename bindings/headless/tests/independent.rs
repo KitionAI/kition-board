@@ -41,28 +41,34 @@ async fn a_turn_keeping_bounds_of_an_end_element_refuses_a_new_connector() {
     }
 }
 
-/// Held less, a value naming another object: a pasted payload's refs name live elements (without
-/// `at` an element of the page among them puts the copies 24 units off), and a pasted connector
-/// bound to an element outside the payload stays bound to it.
+/// `edit.paste` is the editor's since 2026-12-11 (an agent copies with `edit.duplicate`): whether
+/// or not another writer deleted or restyled an element the payload names, an agent's paste is
+/// refused naming the kept way, and the file is unchanged. The paste's premises (the payload's
+/// refs and its connectors' bindings name live elements) are declared on the editor's path
+/// (`declarations_independent.rs`, the `edit.paste` rows).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_paste_rests_on_the_live_elements_its_payload_names() {
+async fn an_agents_paste_is_refused_naming_the_kept_way() {
     for (bound, deleted) in [(false, true), (false, false), (true, true), (true, false)] {
         let f = Fixture::new();
-        f.outside(&[("connector.add", json!({"page":f.page,"from":{"element":f.a},"to":{"element":f.b}}))]);
+        f.outside(&[("connector.add", json!({"page":f.page,"start":{"element":f.a},"end":{"element":f.b}}))]);
         let doc = f.doc();
         let page = doc.model().pages()[0].id.clone();
         let connector = doc.model().elements_of(&doc.model().pages()[0]).find(|e| e.kind.as_str() == "connector").unwrap().id.clone();
         let mut doc = doc;
-        let copied = doc.execute("edit.copy", json!({"ids":[if bound { json!(connector.as_str()) } else { f.a.clone() }]})).unwrap();
+        let copied = doc.execute("edit.copy", json!({"ids":[if bound { json!(connector.as_str()) } else { json!(bare(&f.a)) }]})).unwrap();
         let basis = f.basis().await;
         if deleted {
-            f.outside(&[("element.delete", json!({"ids":[if bound { &f.b } else { &f.a }]}))]);
+            f.outside(&[("edit.delete", json!({"ids":[if bound { &f.b } else { &f.a }]}))]);
         } else {
             f.outside(&[("element.style", json!({"ids":[f.a, f.b],"style":{"fillColor": { "preset": "red" }}}))]);
         }
-        let params = if bound { json!({"page":page.as_str(),"payload":copied,"at":[0,600]}) } else { json!({"page":page.as_str(),"payload":copied}) };
-        let wrote = applies(&f, basis, "edit.paste", params).await;
-        assert_eq!(wrote, !deleted, "bound={bound} deleted={deleted}");
+        let page = page_id(&json!(page.as_str()));
+        let params = if bound { json!({"page":page,"payload":copied,"at":[0,600]}) } else { json!({"page":page,"payload":copied}) };
+        let before = f.file();
+        let refused = f.write(basis, "edit.paste", params).await.unwrap_err();
+        assert_eq!(refused["error"]["code"], "unknown-command", "bound={bound} deleted={deleted}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap().contains("edit.duplicate {ids, page?}"), "{refused}");
+        assert_eq!(f.file(), before, "bound={bound} deleted={deleted}");
         f.shutdown().await;
     }
 }

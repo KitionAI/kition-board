@@ -2,9 +2,10 @@
 //!
 //! Necessary refusals by write form (all other colleague changes must apply):
 //! - id: fill A; only a changed fill or deleted A invalidates it.
-//! - index: insert a named page at index 1; only insertion before that window invalidates it.
-//! - point: move A by [50,400] and take the destination frame; A's deletion, position or
-//!   parent changing, or the destination frame moving, invalidates it. Title/fill do not.
+//! - index: insert a named page before the page `before` names (an id that follows its page,
+//!   decision D4): no colleague change here invalidates it.
+//! - point: move A by [50,400] and take the destination frame. The editor's since 2026-12-11:
+//!   an agent's call in this form is refused naming the kept way, whatever the colleague did.
 //! - structural: group A and B; either disappearing or changing parent invalidates membership.
 //!
 //! These rules are deliberately independent of Under declarations and observed test outcomes.
@@ -118,6 +119,18 @@ async fn fixed_seed_fifty_rounds_mixed_table() {
             let (command, params) = write(&f, form);
             let result = f.write(basis, command, params).await;
             let needed = necessary(form, change);
+            // The point form (`element.move {reparent: true}`) is the editor's since 2026-12-11:
+            // an agent's call in it is refused naming the kept way, whatever the colleague did,
+            // and writes nothing (counted as refused).
+            if FORMS[form] == "point" {
+                let refused = result.as_ref().expect_err("an agent's point-addressed reparent is refused");
+                assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+                assert!(refused["error"]["message"].as_str().unwrap().contains("element.reparent {ids, parent}"), "{refused}");
+                assert_eq!(f.file(), before, "a refusal wrote bytes");
+                table[change][form][1] += 1;
+                f.shutdown().await;
+                continue;
+            }
             let classification = match &result {
                 Ok(_) if needed || !correct(&f, form) => 3,              // applied wrongly
                 Ok(_) => 0,                                              // applied

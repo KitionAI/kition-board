@@ -2,7 +2,7 @@ format: 1
 id: board.agent.context/two-pages-run
 feature: board.agent.context
 intent: >-
-  Through the agent's tools, one run acts on two pages (the run's target, a step's at.part) with on filling element parameters; nothing carries over to the next run, and a page the run makes and shows takes the steps after it in that run only.
+  Through the agent's tools, one run acts on two pages, each step naming its page in its own `page` and its elements in `ids`; a run's target, a step's at.part, on, frame.add, a step naming no page and page.add's activate are each refused naming the kept way, the file unchanged (decision D17, 2026-12-11).
 layer: gate
 source:
   kind: synthetic
@@ -13,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-board
       test: premise
-      filter: a_run_acts_on_two_pages_and_leaves_the_shown_page_alone
+      filter: a_run_acts_on_the_two_pages_its_steps_name_and_the_other_ways_to_name_a_page_are_refused
 expected:
   - actual: out:cargo-test
     compare: exit

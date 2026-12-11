@@ -2,7 +2,7 @@ format: 1
 id: board.agent.context/refused-contexts
 feature: board.agent.context
 intent: >-
-  A page or element the board lacks, a page number out of range, or another kit's part is invalid-params naming where ids come from; a time or a selection (a board keeps none) is not available; the editor never moves.
+  Every call context (a part in any form, on, a time) is refused naming the command's own parameters (`page`, `id`/`ids`), since a step names its page and elements there (decision D17, 2026-12-11); the editor never moves.
 layer: gate
 source:
   kind: synthetic
@@ -13,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-board
       test: context
-      filter: a_context_the_board_lacks_is_invalid_params_and_says_where_ids_come_from
+      filter: every_call_context_is_refused_naming_the_commands_own_parameters
 expected:
   - actual: out:cargo-test
     compare: exit

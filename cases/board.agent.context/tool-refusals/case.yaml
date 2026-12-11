@@ -2,7 +2,7 @@ format: 1
 id: board.agent.context/tool-refusals
 feature: board.agent.context
 intent: >-
-  A page the board lacks, a page by id where the tools take a number, another kit's part, a time, on for a command without targets, on beside the targets parameter, and an unknown element are refused before anything changes.
+  A run's target in any form (a page the board lacks, by number or id, another kit's part) is refused naming the step's own `page` (decision D17, 2026-12-11); a time, on for a command without targets, on beside the targets parameter and an unknown element are refused; nothing changes.
 layer: gate
 source:
   kind: synthetic
@@ -13,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-board
       test: premise
-      filter: a_page_the_board_lacks_a_time_or_a_stray_on_is_refused
+      filter: a_runs_target_a_time_or_a_stray_on_is_refused
 expected:
   - actual: out:cargo-test
     compare: exit

@@ -2,7 +2,7 @@ format: 1
 id: board.agent.context/headless-run
 feature: board.agent.context
 intent: >-
-  A run's steps land on the pages their part names by id (context.set), and context.restore puts the person's page back, so nothing an agent does leaves the editor elsewhere.
+  A run's part (context.set with a page, by id or number) is refused naming the command's own `page`, and neither the editor nor the board changes: a step names its page in its own parameters (decision D17, 2026-12-11).
 layer: gate
 source:
   kind: synthetic
@@ -13,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-board
       test: context
-      filter: a_run_sets_each_steps_page_and_puts_the_editor_back
+      filter: a_runs_part_is_refused_naming_the_commands_own_page_and_changes_nothing
 expected:
   - actual: out:cargo-test
     compare: exit

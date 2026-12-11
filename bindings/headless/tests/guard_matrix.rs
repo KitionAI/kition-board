@@ -135,14 +135,17 @@ const ADDRESS: &[Row] = &[
     Row { name: "bound-end", command: "connector.bind", expected: ["AADAAAAAAA", "AADAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "mind-node", command: "element.style", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "page-id", command: "element.add", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    Row { name: "page-index", command: "element.add", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    Row { name: "active-page", command: "element.add", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    Row { name: "paste-ref", command: "edit.paste", expected: ["AADAAAAAAA", "AADAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    Row { name: "paste-at", command: "edit.paste", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    // A deleted frame the move would have entered is a departed recipient that no longer exists:
-    // kition-sdk reports it `deleted` (call-context.md, "Missing Covered Objects"), as a create
-    // into that frame is.
-    Row { name: "point-frame", command: "element.move", expected: ["AAAAAAAAAA", "AADARAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
+    // A run's `target` page (decision D17, 2026-12-11): refused naming the step's own `page`.
+    Row { name: "page-index", command: "element.add", expected: ["NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN"] },
+    // A step naming no page, on the page the editor shows (decision D17, 2026-12-11): refused
+    // naming `page`.
+    Row { name: "active-page", command: "element.add", expected: ["NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN"] },
+    // `edit.paste` is the editor's (2026-12-11): an agent's paste is refused naming edit.duplicate.
+    Row { name: "paste-ref", command: "edit.paste", expected: ["NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN"] },
+    Row { name: "paste-at", command: "edit.paste", expected: ["NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN"] },
+    // A point-addressed reparent (`element.move {reparent: true}`) is the editor's (2026-12-11):
+    // an agent's call is refused naming element.reparent.
+    Row { name: "point-frame", command: "element.move", expected: ["NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN", "NNNNNNNNNN"] },
 ];
 
 fn params(b: &Board, row: &Row) -> Value {
@@ -293,6 +296,26 @@ impl Counts {
     }
     fn record(&mut self, label: &str, expected: char, answer: &Result<Value, Value>, merged: bool) {
         self.cells += 1;
+        // `N`: a form closed to agents since 2026-12-11 (a run's `target`, a step naming no
+        // page, `edit.paste`, a point-addressed `element.move`): refused before anything runs,
+        // naming the kept way (the caller checks the file is unchanged).
+        if expected == 'N' {
+            // The guard may refuse first when another writer changed the page the step names (a
+            // conflict); any other refusal names the kept way.
+            let refused = answer.as_ref().err().filter(|e| {
+                e["error"]["code"] == "conflict"
+                    || e["error"]["message"]
+                        .as_str()
+                        .is_some_and(|said| said.contains("`page`") || said.contains("element.reparent") || said.contains("edit.duplicate"))
+            });
+            if refused.is_some() {
+                self.necessary += 1;
+            } else {
+                self.kit += 1;
+                println!("problem {label} expected=N (refused naming the kept way): {answer:?}");
+            }
+            return;
+        }
         let problem = match answer {
             Ok(_) if expected != 'A' || !merged => {
                 self.wrong += 1;
@@ -498,8 +521,9 @@ const PAGE_CHANGES: [&str; 9] =
     ["insert-before", "delete-before", "move-before", "insert-after", "delete-after", "move-after", "rename-target", "delete-target", "move-target"];
 const PAGES: &[(&str, &str, &str)] = &[
     ("page-id", "element.add", "AAAAAAADA"),
-    ("page-index", "element.add", "RRRAAAARR"),
-    ("active-page", "element.add", "RDRAAAAAA"),
+    // A run's `target` page and a step naming no page (decision D17, 2026-12-11): refused naming `page`.
+    ("page-index", "element.add", "NNNNNNNNN"),
+    ("active-page", "element.add", "NNNNNNNNN"),
     // `before` names the page the new one goes before (decision D4: an id that follows its page),
     // translated from HEAD's index `at`: changes before or after that page leave the place, a
     // rename of it too; only its deletion refuses the write ("RRRAAAARR" by index).
@@ -755,7 +779,9 @@ async fn waiting_for_sdk_content_extreme_reasons() {
 #[tokio::test(flavor = "multi_thread")]
 async fn new_point_candidates_matrix() {
     let mut counts = Counts::default();
-    for (kind, expected) in [("shape", 'A'), ("frame", 'R')] {
+    // An agent's point-addressed reparent is the editor's since 2026-12-11: refused naming
+    // element.reparent, whatever new candidate another writer added.
+    for (kind, expected) in [("shape", 'N'), ("frame", 'N')] {
         let b = Board::new();
         b.f.outside(&[(
             "element.add",

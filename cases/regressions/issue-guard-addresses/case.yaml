@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-guard-addresses
 feature: board.agent.guard
-intent: UUID, container, bound-end, page, destination-point and clipboard addresses refuse exactly the changes their result depends on, and every applied saved board contains both writers' edits.
+intent: UUID, container, bound-end and page-id addresses refuse exactly the changes their result depends on, and every applied saved board contains both writers' edits; the forms closed to agents on 2026-12-11 (a run's target page, a step naming no page, a destination point, a clipboard paste) are refused naming the kept way, the file unchanged.
 layer: gate
 timeout_s: 60
 source: {kind: synthetic, from: bindings/headless/tests/guard_matrix.rs, license: Apache-2.0}

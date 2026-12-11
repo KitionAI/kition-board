@@ -245,19 +245,25 @@ async fn a_deletion_receipt_tells_the_cascade() {
 
 // ---- Steps on two pages; the person's page stays ----
 
+/// One run acts on two pages, each step naming its page in its own `page` (decision D17,
+/// 2026-12-11). The forms that named a page elsewhere or acted on the page the editor shows are
+/// refused naming the kept way, each run changing nothing: a run's `target`, a step's `at.part`,
+/// `on`, `frame.add`, a step naming no page, and `page.add`'s `activate`.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_run_acts_on_two_pages_and_leaves_the_shown_page_alone() {
+async fn a_run_acts_on_the_two_pages_its_steps_name_and_the_other_ways_to_name_a_page_are_refused() {
     let f = Fixture::new();
     let idea = f.id(1, "Idea").await;
-    let shape = |text: &str| json!({ "elements": [{ "kind": "shape", "position": [400, 400], "text": text }] });
+    let (pages, _) = f.pages().await;
+    let (plan, ideas) = (pages[0]["id"].clone(), pages[1]["id"].clone());
+    let shape = |page: &Value, text: &str| json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": 400, "y": 400, "width": 160, "height": 100 }, "text": text }] });
     let ran = f
         .ok(
             "run",
-            json!({ "target": { "page": 2 }, "steps": [
-                { "command": "element.add", "params": shape("On Ideas") },
-                { "command": "element.style", "on": [idea], "params": { "style": { "fillColor": { "preset": "green" } } } },
-                { "command": "element.add", "at": { "part": { "page": 1 } }, "params": shape("On Plan") },
-                { "command": "frame.add", "params": { "frame": { "x": 0, "y": 600, "width": 300, "height": 200 }, "text": "Also Ideas" } }
+            json!({ "steps": [
+                { "command": "element.add", "params": shape(&ideas, "On Ideas") },
+                { "command": "element.style", "params": { "ids": [idea], "style": { "fillColor": { "preset": "green" } } } },
+                { "command": "element.add", "params": shape(&plan, "On Plan") },
+                { "command": "element.add", "params": { "page": ideas, "elements": [{ "kind": "frame", "frame": { "x": 0, "y": 600, "width": 300, "height": 200 }, "text": "Also Ideas" }] } }
             ] }),
         )
         .await;
@@ -265,21 +271,24 @@ async fn a_run_acts_on_two_pages_and_leaves_the_shown_page_alone() {
     let texts = |elements: Vec<Value>| elements.iter().map(text_of).collect::<Vec<_>>();
     assert_eq!(texts(f.elements(1).await), ["Idea", "On Ideas", "Also Ideas"]);
     assert!(texts(f.elements(0).await).contains(&"On Plan".to_owned()));
-    // Nothing carried over: a run naming no page acts on the page the editor shows (the first).
-    f.ok("run", json!({ "steps": [{ "command": "element.add", "params": shape("Unnamed") }] })).await;
-    assert!(texts(f.elements(0).await).contains(&"Unnamed".to_owned()), "the target of the last run did not stay");
-    // A page the run makes and shows takes the steps after it that name none; the next run does not.
-    f.ok(
-        "run",
-        json!({ "steps": [
-            { "command": "page.add", "params": { "name": "Fresh", "activate": true } },
-            { "command": "element.add", "params": shape("First on Fresh") }
-        ] }),
-    )
-    .await;
-    assert_eq!(texts(f.elements(2).await), ["First on Fresh"]);
-    f.ok("run", json!({ "steps": [{ "command": "element.add", "params": shape("Back on Plan") }] })).await;
-    assert!(texts(f.elements(0).await).contains(&"Back on Plan".to_owned()), "the new page is not left shown");
+    // The other ways: each refused naming the kept way, the file as it was.
+    let unnamed = json!({ "elements": [{ "kind": "shape", "frame": { "x": 400, "y": 400, "width": 160, "height": 100 }, "text": "Unnamed" }] });
+    for (input, says) in [
+        (json!({ "target": { "page": 2 }, "steps": [{ "command": "element.add", "params": shape(&ideas, "Target") }] }), "`page`"),
+        (json!({ "steps": [{ "command": "element.add", "at": { "part": { "page": 1 } }, "params": shape(&plan, "Part") }] }), "`page`"),
+        (json!({ "steps": [{ "command": "element.style", "on": [idea], "params": { "style": { "fillColor": { "preset": "red" } } } }] }), "ids"),
+        (
+            json!({ "steps": [{ "command": "frame.add", "params": { "page": ideas, "frame": { "x": 0, "y": 600, "width": 300, "height": 200 } } }] }),
+            "element.add",
+        ),
+        (json!({ "steps": [{ "command": "element.add", "params": unnamed }] }), "`page` is required"),
+        (json!({ "steps": [{ "command": "page.add", "params": { "name": "Fresh", "activate": true } }] }), "page.add {name?, before?}"),
+    ] {
+        let before = f.file();
+        let refused = f.refused("run", input.clone()).await;
+        assert!(refused.to_string().contains(says), "{input}: names {says}: {refused}");
+        assert_eq!(f.file(), before, "{input}: nothing written");
+    }
     f.shutdown().await;
 }
 
@@ -306,15 +315,21 @@ async fn a_failing_later_step_changes_nothing() {
 // ---- What the board lacks or cannot mean is refused ----
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_page_the_board_lacks_a_time_or_a_stray_on_is_refused() {
+/// A run's `target` in any form (a page the board lacks, by number or id, another kit's part) is
+/// refused naming the step's own `page` since 2026-12-11 (decision D17); a time and a stray `on`
+/// are refused as before; nothing changes in the file.
+async fn a_runs_target_a_time_or_a_stray_on_is_refused() {
     let f = Fixture::new();
     let ship = f.id(0, "Ship").await;
     let page = f.pages().await.0[0]["id"].clone();
     let before = f.file();
     let shape = json!({ "elements": [{ "kind": "shape" }] });
     for (input, says) in [
-        (json!({ "target": { "page": 3 }, "steps": [{ "command": "element.add", "params": shape }] }), "the board has 2 pages"),
-        (json!({ "target": { "page": "nowhere" }, "steps": [{ "command": "element.add", "params": shape }] }), "no page `nowhere`"),
+        (json!({ "target": { "page": 3 }, "steps": [{ "command": "element.add", "params": shape }] }), "`page` parameter"),
+        // A page named by a string: kition-sdk refuses it before the kit, by its own words
+        // (`target.page` … counted from 1); naming the step's `page` there waits for kition-sdk.
+        (json!({ "target": { "page": "nowhere" }, "steps": [{ "command": "element.add", "params": shape }] }), "`target.page`"),
+        // Another kit's part: kition-sdk refuses it before the kit, as before.
         (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "names no part"),
         (json!({ "steps": [{ "command": "element.add", "at": { "time": 2 }, "params": shape }] }), "no timeline"),
         (json!({ "steps": [{ "command": "page.rename", "on": [ship], "params": { "page": page, "name": "X" } }] }), "on"),

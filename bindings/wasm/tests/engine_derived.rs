@@ -98,11 +98,11 @@ fn distribution_keeps_the_selections_extent() {
     assert_eq!((bounds.x0, bounds.x1), (0.0, 1000.0));
 }
 
-/// An agent's command without `page` works in the page the editor shows; when another writer
-/// deleted that page, it is refused instead of landing on the first page. A person's command
-/// works in the page the editor falls back to showing.
+/// An agent's command without `page` is refused naming `page` since 2026-12-11 (decision D17: it
+/// never works in the page the editor shows), also when another writer deleted the shown page,
+/// and nothing changes. A person's command works in the page the editor falls back to showing.
 #[test]
-fn an_agents_command_does_not_land_on_another_page() {
+fn an_agents_command_naming_no_page_is_refused_and_lands_nowhere() {
     let mut doc = board();
     let first = doc.model().pages()[0].id.as_str().to_owned();
     let other = run(&mut doc, "page.add", json!({"name":"Other"}))["id"].as_str().unwrap().to_owned();
@@ -112,7 +112,7 @@ fn an_agents_command_does_not_land_on_another_page() {
     let shape = json!({"elements":[{"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100}}]});
     let before = doc.session().replica().state_json().unwrap();
     let refused = doc.execute_as("element.add", shape.clone(), &agent);
-    assert!(refused.as_ref().is_err_and(|error| error.starts_with("not-found")), "{refused:?}");
+    assert!(refused.as_ref().is_err_and(|error| error.starts_with("invalid-params") && error.contains("`page` is required")), "{refused:?}");
     assert_eq!(doc.session().replica().state_json().unwrap(), before);
     let made = created(&run(&mut doc, "element.add", shape));
     assert_eq!(doc.model().page_of(&ObjectId::from_string(&made[0])).unwrap().id.as_str(), first);

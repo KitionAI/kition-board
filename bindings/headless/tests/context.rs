@@ -98,98 +98,101 @@ fn what_an_agent_reads_of_the_board_leaves_out_the_page_the_editor_shows() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// A run as `kition-kits` makes it over the Kit Process Protocol (section 7a): `context.get` before
-/// the first step, `context.set` with each step's `at.part`, `context.restore` after the last.
-/// Steps land on the pages they name; the person's page is as it was.
+/// A run's `context.set` with a part (a run's `target`, a step's `at.part`), by the page's id or
+/// its number, is refused since 2026-12-11 (decision D17: a step names its page in the command's
+/// own `page`): the refusal names `page`, and neither the editor nor the board changes.
 #[test]
-fn a_run_sets_each_steps_page_and_puts_the_editor_back() {
+fn a_runs_part_is_refused_naming_the_commands_own_page_and_changes_nothing() {
     let (mut kit, id, root) = open("run");
     let saved = kit.context_get(&id).unwrap();
     let (ideas, later) = (page_id(&mut kit, &id, "Ideas"), page_id(&mut kit, &id, "Later"));
-    kit.context_set(&id, &params(json!({ "part": { "page": ideas } }))).unwrap();
-    run(&mut kit, &id, "element.add", shape(), Origin::Agent);
-    run(&mut kit, &id, "element.add", shape(), Origin::Agent);
-    // By number, as the agent's tools pass a run's `target`: Later is page 3.
+    let before = counts(&mut kit, &id);
+    // By id, and by number, as the agent's tools passed a run's `target`: Later is page 3.
     assert_eq!(pages(&mut kit, &id)[2].0, later);
-    kit.context_set(&id, &params(json!({ "part": { "page": 3 } }))).unwrap();
-    run(&mut kit, &id, "frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 300, "height": 200 }, "text": "Q4" }), Origin::Agent);
-    kit.context_restore(&id, &saved).unwrap();
-    assert_eq!(kit.context_get(&id).unwrap(), saved, "the editor shows the person's page again");
-    assert_eq!(counts(&mut kit, &id), [("Plan".to_owned(), 1), ("Ideas".to_owned(), 2), ("Later".to_owned(), 1)]);
-    // Without a part, the shown page (the person's): nothing new landed on Ideas or Later.
-    run(&mut kit, &id, "element.add", shape(), Origin::Agent);
-    assert_eq!(counts(&mut kit, &id)[0], ("Plan".to_owned(), 2));
+    for part in [json!({ "page": ideas }), json!({ "page": 3 })] {
+        let error = kit.context_set(&id, &params(json!({ "part": part }))).unwrap_err();
+        assert_eq!(error.code, kition_kit_server::ErrorReason::InvalidParams.code(), "{part}: {error:?}");
+        let said = format!("{} {:?}", error.message, error.data);
+        assert!(said.contains("`page` parameter"), "{part}: the refusal names the kept way: {said}");
+        assert_eq!(kit.context_get(&id).unwrap(), saved, "{part} changed the editor");
+    }
+    assert_eq!(counts(&mut kit, &id), before, "nothing landed anywhere");
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// Every context a call could set (a part in any form, `on`, a time) is refused since 2026-12-11
+/// (decision D17: a step names its page in the command's own `page` and its elements in its own
+/// `id`/`ids`), each refusal naming the kept way, and the editor is unchanged.
 #[test]
-fn a_context_the_board_lacks_is_invalid_params_and_says_where_ids_come_from() {
+fn every_call_context_is_refused_naming_the_commands_own_parameters() {
     let (mut kit, id, root) = open("refused");
     let saved = kit.context_get(&id).unwrap();
     let ideas = page_id(&mut kit, &id, "Ideas");
+    let start = kit.describe(&id).unwrap().state["pages"][0]["id"].clone();
     for (given, says) in [
-        (json!({ "part": { "page": "nowhere" } }), "no page `nowhere`"),
-        (json!({ "part": { "page": 4 } }), "the board has 3 pages"),
-        (json!({ "part": { "page": 0 } }), "counted from 1"),
-        (json!({ "part": { "slide": 1 } }), "names no part of a board"),
-        (json!({ "part": { "page": ideas }, "on": ["nothing"] }), "no element `nothing`"),
-        (json!({ "part": "Ideas" }), "is not `{"),
+        (json!({ "part": { "page": "nowhere" } }), "`page` parameter"),
+        (json!({ "part": { "page": 4 } }), "`page` parameter"),
+        (json!({ "part": { "page": 0 } }), "`page` parameter"),
+        (json!({ "part": { "slide": 1 } }), "`page` parameter"),
+        (json!({ "part": { "page": ideas }, "on": ["nothing"] }), "`page` parameter"),
+        (json!({ "part": "Ideas" }), "`page` parameter"),
+        (json!({ "time": 1.5 }), "leave out `at.time`"),
+        (json!({ "part": { "page": start } }), "`page` parameter"),
+        (json!({ "on": ["shape:nothing"] }), "own `id` or `ids`"),
     ] {
         let error = kit.context_set(&id, &params(given.clone())).unwrap_err();
-        assert_eq!(error.code, kition_kit_server::ErrorReason::InvalidParams.code(), "{given}: {}", error.message);
-        assert!(error.message.contains(says) || error.data.as_ref().is_some_and(|data| data.to_string().contains(says)), "{given}: {error:?}");
-        assert_eq!(kit.context_get(&id).unwrap(), saved, "{given} changed the editor");
-    }
-    // What a board cannot set: a time, and a selection (it keeps none; `on` fills a command's
-    // element parameter instead).
-    let start = kit.describe(&id).unwrap().state["pages"][0]["id"].clone();
-    let element = run(&mut kit, &id, "element.add", shape(), Origin::Agent)["created"][0].clone();
-    for given in [json!({ "time": 1.5 }), json!({ "part": { "page": start }, "on": [element] })] {
-        let error = kit.context_set(&id, &params(given.clone())).unwrap_err();
-        assert_eq!(error.code, kition_kit_server::ErrorReason::CommandDisabled.code(), "{given}: {error:?}");
+        let said = format!("{} {:?}", error.message, error.data);
+        assert!(said.contains(says), "{given}: {said}");
         assert_eq!(kit.context_get(&id).unwrap(), saved, "{given} changed the editor");
     }
     let _ = std::fs::remove_dir_all(root);
 }
 
 /// An agent's command acts where its parameters say and leaves the person's page as it was, also
-/// when it fails; a navigation command keeps its effect, and a page the agent makes and shows is
-/// where its next steps land when they name none.
+/// when it fails. Since 2026-12-11 the navigation commands are the person's (`page.activate`,
+/// `page.add`'s `activate`: not offered to an agent) and a step that names no page is refused
+/// naming `page`, so nothing an agent does lands on the page the editor shows.
 #[test]
-fn an_agents_command_given_its_page_moves_nothing() {
+fn an_agents_command_given_its_page_moves_nothing_and_one_naming_none_is_refused() {
     let (mut kit, id, root) = open("named");
     let saved = kit.context_get(&id).unwrap();
     let ideas = page_id(&mut kit, &id, "Ideas");
     run(&mut kit, &id, "element.add", json!({ "page": ideas, "elements": shape()["elements"] }), Origin::Agent);
     assert_eq!(kit.context_get(&id).unwrap(), saved, "an agent's command given its page moved the editor");
+    assert_eq!(counts(&mut kit, &id)[1], ("Ideas".to_owned(), 1), "it landed on the page it named");
     let failed = kit.execute(&id, "element.add", params(json!({ "page": "nowhere", "elements": shape()["elements"] })), Origin::Agent);
     assert!(failed.is_err(), "a page the board lacks is refused");
     assert_eq!(kit.context_get(&id).unwrap(), saved, "a failed command moved the editor");
-    // Navigation keeps its effect; a page made and shown takes the steps that name none.
-    let made = run(&mut kit, &id, "page.add", json!({ "name": "Fresh", "activate": true }), Origin::Agent)["page"].clone();
-    assert_ne!(kit.context_get(&id).unwrap(), saved, "page.add with activate is the agent's move");
-    run(&mut kit, &id, "element.add", shape(), Origin::Agent);
-    assert_eq!(counts(&mut kit, &id).last().unwrap(), &("Fresh".to_owned(), 1), "create a page, then fill it");
-    run(&mut kit, &id, "page.activate", json!({ "page": ideas }), Origin::Agent);
-    run(&mut kit, &id, "element.add", shape(), Origin::Agent);
-    assert_eq!(counts(&mut kit, &id)[1], ("Ideas".to_owned(), 2), "page.activate is the agent's move");
-    assert!(made.is_string());
-    kit.context_restore(&id, &saved).unwrap();
+    // A step naming no page is refused naming `page`; nothing lands on the shown page.
+    let before = counts(&mut kit, &id);
+    let unnamed = kit.execute(&id, "element.add", params(shape()), Origin::Agent).unwrap_err();
+    assert!(format!("{} {:?}", unnamed.message, unnamed.data).contains("`page` is required"), "{unnamed:?}");
+    assert_eq!(counts(&mut kit, &id), before, "nothing landed");
     assert_eq!(kit.context_get(&id).unwrap(), saved);
+    // The navigation commands are the person's: page.activate is not offered to an agent;
+    // page.add's `activate` is refused at the agents' tools (one_way.rs, premise.rs).
+    let commands = kit.agent_commands(Some(&id)).unwrap();
+    assert!(commands.iter().all(|listed| listed.id != "page.activate"), "page.activate is not offered");
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// `kition_kit::testing::check_context` with a context that really moves the editor: another
-/// page.
+/// `kition_kit::testing::check_context` with the one context a call sets now (none), and a
+/// context with another page refused since 2026-12-11 (decision D17) without moving the editor;
+/// the editor-state hooks put back the person's page after the person's own navigation.
 #[test]
-fn the_editor_state_hooks_pass_the_sdks_contract_check() {
+fn the_editor_state_hooks_pass_the_sdks_contract_check_and_a_part_is_refused() {
     let mut board = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
-    let other = board.execute("page.add", json!({ "name": "Other" })).unwrap()["page"].clone();
+    let other = board.execute("page.add", json!({ "name": "Other" })).unwrap()["id"].clone();
+    let none = kition_kit::CallContext { on: Vec::new(), part: None, time: None };
+    kition_kit::testing::check_context(&mut board, &none, kition_board_kit::EDITOR_STATE).unwrap();
     let context = kition_kit::CallContext { on: Vec::new(), part: Some(json!({ "page": other })), time: None };
-    kition_kit::testing::check_context(&mut board, &context, kition_board_kit::EDITOR_STATE).unwrap();
     let before = board.editor_state();
-    board.set_context(&context).unwrap();
-    assert_ne!(board.editor_state(), before, "the context moved the editor");
+    let refused = board.set_context(&context).unwrap_err();
+    assert!(refused.contains("`page` parameter"), "{refused}");
+    assert_eq!(board.editor_state(), before, "a refused context leaves the editor");
+    // The person moves the editor; the hooks put it back.
+    board.execute("page.activate", json!({ "page": other })).unwrap();
+    assert_ne!(board.editor_state(), before, "page.activate moved the editor");
     board.restore_editor_state(&before).unwrap();
     assert_eq!(board.editor_state(), before);
 }
@@ -209,7 +212,9 @@ fn the_agents_commands_say_what_they_read_and_the_view_the_render_takes() {
     assert_eq!(params("arrange.ungroup")["properties"]["ids"]["x-khp-role"], "targets");
     assert_eq!(params("mindmap.addChild")["properties"]["id"]["x-khp-role"], "targets");
     assert_eq!(params("layout.mindmap")["properties"]["id"]["x-khp-role"], "targets");
-    assert_eq!(params("frame.add")["properties"]["children"]["x-khp-role"], "object", "the children resolve live Element UUIDs");
+    // frame.add is the person's since 2026-12-11 (its `children` declaration is audited on the
+    // editor's path, object_params.rs): not offered to an agent.
+    assert!(commands.iter().all(|listed| listed.id != "frame.add"), "frame.add is not offered to an agent");
     assert!(params("file.render").get("x-khp-reads").is_none());
     let mut view = params("file.render")["properties"]["target"]["properties"].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
     view.sort();

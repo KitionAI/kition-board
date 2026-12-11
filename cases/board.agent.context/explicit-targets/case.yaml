@@ -2,7 +2,7 @@ format: 1
 id: board.agent.context/explicit-targets
 feature: board.agent.context
 intent: >-
-  An agent's command leaves the person's page as it was, also when it fails; page.activate and page.add with activate keep their effect, so a page the agent makes and shows takes its next steps.
+  An agent's command lands on the page it names and leaves the person's page as it was, also when it fails; a step naming no page is refused naming `page`, and page.activate and page.add's activate are not offered to an agent (decision D17, 2026-12-11).
 layer: gate
 source:
   kind: synthetic
@@ -13,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-board
       test: context
-      filter: an_agents_command_given_its_page_moves_nothing
+      filter: an_agents_command_given_its_page_moves_nothing_and_one_naming_none_is_refused
 expected:
   - actual: out:cargo-test
     compare: exit

@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-guard-named-targets
 feature: board.agent.guard
-intent: Writes address the actual named group or mind-map node, automatic placements hold their content-extreme contributor, and a different frame moving under a destination point invalidates that address. Every applying cell preserves the saved merge.
+intent: Writes address the actual named group or mind-map node, and automatic placements hold their content-extreme contributor; an agent's destination-point reparent, closed to agents on 2026-12-11, is refused naming element.reparent whatever candidate another writer adds. Every applying cell preserves the saved merge.
 layer: gate
 timeout_s: 60
 source: {kind: synthetic, from: bindings/headless/tests/guard_matrix.rs, license: Apache-2.0}

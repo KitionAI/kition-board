@@ -74,8 +74,12 @@ async fn link_summaries_ignore_view_changes_but_hold_target_paths() {
     }
 }
 
+/// A point-addressed reparent (`element.move {reparent: true}`) is the editor's since 2026-12-11:
+/// after another writer restacked or deleted either of two equal-area frames, an agent's call in
+/// that form is refused naming the kept way (`element.reparent {ids, parent}`), and the file is
+/// unchanged. The premise is declared on the editor's path (`declarations_independent.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn equal_area_reorder_and_deletion_hold_the_winner_only() {
+async fn an_agents_point_addressed_reparent_among_equal_area_frames_is_refused_naming_the_kept_way() {
     for delete in [false, true] {
         for winner in [false, true] {
             let f = Fixture::new();
@@ -86,25 +90,13 @@ async fn equal_area_reorder_and_deletion_hold_the_winner_only() {
             let doc = f.doc();
             let second = doc.model().elements_of(&doc.model().pages()[0]).find(|e| e.text == "Second").unwrap().id.clone();
             let basis = f.basis().await;
-            let changed = if winner { f.frame.as_str().unwrap() } else { second.as_str() };
-            f.outside(&[if delete {
-                ("element.delete", json!({"ids":[changed]}))
-            } else {
-                ("element.reorder", json!({"ids":[changed],"placement":"front"}))
-            }]);
+            let changed = if winner { bare(&f.frame) } else { second.as_str().to_owned() };
+            f.outside(&[if delete { ("edit.delete", json!({"ids":[changed]})) } else { ("arrange.bringToFront", json!({"ids":[changed]})) }]);
             let before = f.file();
-            let result = f.write(basis, "element.move", json!({"ids":[f.a],"delta":[50,400],"reparent":true})).await;
-            let changes_pick = winner;
-            if changes_pick {
-                assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-                assert_eq!(f.file(), before);
-            } else {
-                result.unwrap();
-                assert_eq!(
-                    f.doc().model().element(&ObjectId::from_string(f.a.as_str().unwrap())).unwrap().parent.as_ref().map(ObjectId::as_str),
-                    f.frame.as_str()
-                );
-            }
+            let refused = f.write(basis, "element.move", json!({"ids":[f.a],"delta":[50,400],"reparent":true})).await.unwrap_err();
+            assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+            assert!(refused["error"]["message"].as_str().unwrap().contains("element.reparent {ids, parent}"), "{refused}");
+            assert_eq!(f.file(), before);
             f.shutdown().await;
         }
     }
