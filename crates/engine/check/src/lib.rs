@@ -128,14 +128,7 @@ fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Dia
             }
             Kind::Card => card_target(element, part, out),
             Kind::Frame if model.children(&element.id).is_empty() => {
-                out.push(diagnostic(
-                    "board.empty-frame",
-                    Severity::Info,
-                    format!("The frame {} holds no elements.", label(element)),
-                    part,
-                    id,
-                    None,
-                ));
+                out.push(diagnostic("board.empty-frame", Severity::Info, format!("The frame {} holds no elements.", label(element)), part, id, None));
             }
             _ => {}
         }

@@ -88,7 +88,11 @@ async fn a_receipt_names_every_object_by_its_typed_id_also_in_derived_values() {
     let f = Fixture::new();
     // A new frame changes the frames' order.
     let receipt = f
-        .write(f.basis().await, "element.add", json!({"page":f.page,"elements":[{"kind":"frame","frame":{"x":900,"y":900,"width":200,"height":100}}]}))
+        .write(
+            f.basis().await,
+            "element.add",
+            json!({"page":f.page,"elements":[{"kind":"frame","frame":{"x":900,"y":900,"width":200,"height":100}}]}),
+        )
         .await
         .unwrap();
     assert!(receipt.to_string().contains("~frameOrder"), "the receipt shows the frames' order: {receipt}");
