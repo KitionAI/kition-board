@@ -403,16 +403,35 @@ impl KitDocument for BoardDocument {
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
         let ids: Vec<Value> = ids.iter().map(|id| kition_board_model::ids::lenient("", id)).collect();
         let mut values = kition_board_model::premises::derived(self.model(), &ids, names);
+        // Every id a derived value names is the typed id an agent reads (a receipt shows them):
+        // the frames of `frameOrder` are elements, `shape:…`.
         for value in &mut values {
             self.typed(&mut value.id);
+            if let Some(Value::Array(frames)) = value.values.get_mut("frameOrder").and_then(|order| order.get_mut("ids")) {
+                for frame in frames.iter_mut() {
+                    if let Some(bare) = frame.as_str().filter(|text| !text.starts_with(kition_board_model::ids::SHAPE)) {
+                        *frame = json!(kition_board_model::ids::shape(bare));
+                    }
+                }
+            }
         }
         Ok(values)
     }
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
         let params = kition_board_model::ids::lenient(command, params);
-        let asked: Vec<kition_kit::CoveredAsk> =
-            objects.iter().map(|ask| kition_kit::CoveredAsk { id: kition_board_model::ids::lenient("", &ask.id), ..ask.clone() }).collect();
+        // The guard asks by typed ids and hands back the derived values `derived` gave, typed too
+        // (`~frameOrder`'s frames): the engine reads their identities.
+        let asked: Vec<kition_kit::CoveredAsk> = objects
+            .iter()
+            .map(|ask| {
+                let mut before = ask.before.clone();
+                if let Some(order) = before.get_mut("~frameOrder") {
+                    *order = kition_board_model::ids::lenient("", order);
+                }
+                kition_kit::CoveredAsk { id: kition_board_model::ids::lenient("", &ask.id), before, ..ask.clone() }
+            })
+            .collect();
         let covered = kition_board_model::premises::covered(self.model(), command, &params, &asked);
         Ok(covered.map(|mut covered| {
             // Each answer names its object as the guard asked about it: a deleted object has no

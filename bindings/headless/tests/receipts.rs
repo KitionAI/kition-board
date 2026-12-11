@@ -60,3 +60,40 @@ async fn property_move_parent_and_uniform_offset_receipt_sizes() {
     bytes("offset-200-objects", &receipt);
     f.shutdown().await;
 }
+
+/// Every string in `value` that is a bare replica id (a UUID with no `shape:` or `page:`), with
+/// where it is.
+fn bare_ids(value: &Value, at: &str, out: &mut Vec<String>) {
+    match value {
+        Value::String(text) if is_uuid(text) => out.push(format!("{at}: {text}")),
+        Value::Array(items) => items.iter().enumerate().for_each(|(index, item)| bare_ids(item, &format!("{at}[{index}]"), out)),
+        Value::Object(members) => members.iter().for_each(|(name, member)| {
+            if is_uuid(name) {
+                out.push(format!("{at}: key {name}"));
+            }
+            bare_ids(member, &format!("{at}.{name}"), out);
+        }),
+        _ => {}
+    }
+}
+
+fn is_uuid(text: &str) -> bool {
+    text.len() == 36 && text.chars().enumerate().all(|(at, c)| if [8, 13, 18, 23].contains(&at) { c == '-' } else { c.is_ascii_hexdigit() })
+}
+
+/// A receipt names every object by the typed id an agent reads, also inside the derived values it
+/// shows (a frame's order, `~frameOrder`): never a bare replica id.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_receipt_names_every_object_by_its_typed_id_also_in_derived_values() {
+    let f = Fixture::new();
+    // A new frame changes the frames' order.
+    let receipt = f
+        .write(f.basis().await, "element.add", json!({"page":f.page,"elements":[{"kind":"frame","frame":{"x":900,"y":900,"width":200,"height":100}}]}))
+        .await
+        .unwrap();
+    assert!(receipt.to_string().contains("~frameOrder"), "the receipt shows the frames' order: {receipt}");
+    let mut found = Vec::new();
+    bare_ids(&receipt, "receipt", &mut found);
+    assert!(found.is_empty(), "bare ids in the receipt: {found:?}\n{receipt}");
+    f.shutdown().await;
+}
