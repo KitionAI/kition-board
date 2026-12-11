@@ -369,22 +369,32 @@ impl KitDocument for BoardDocument {
         }
         // The guard asks for an agent's step: its objects named by their typed ids (`shape:…`,
         // `page:…`), as the answer names them too (the schema's tool ids).
+        let given = params;
         let params = kition_board_model::ids::lenient(command, params);
         let under = kition_board_model::premises::under(self.model(), self.active_page().map(|page| &page.id), command, &params);
+        // An object the step names is answered in the form the step named it, also one another
+        // writer deleted (whose type the document no longer holds); the rest by their tool ids.
+        let typed = |id: &mut Value| {
+            if let Some(named) = id.as_str().and_then(|bare| as_named(given, bare)) {
+                *id = Value::String(named);
+            } else {
+                self.typed(id);
+            }
+        };
         Ok(under.map(|mut under| {
             for premise in &mut under.premises {
-                self.typed(&mut premise.id);
+                typed(&mut premise.id);
             }
-            under.objects.iter_mut().for_each(|id| self.typed(id));
+            under.objects.iter_mut().for_each(typed);
             for within in &mut under.within {
-                self.typed(&mut within.parent);
+                typed(&mut within.parent);
             }
             for order in &mut under.orders {
-                self.typed(&mut order.parent);
-                order.objects.iter_mut().for_each(|id| self.typed(id));
+                typed(&mut order.parent);
+                order.objects.iter_mut().for_each(typed);
             }
             for content in &mut under.content {
-                self.typed(&mut content.id);
+                typed(&mut content.id);
             }
             under
         }))
@@ -767,6 +777,20 @@ impl BoardDocument {
                 Ok(value)
             }
         }
+    }
+}
+
+/// The typed id (`shape:<bare>`, `page:<bare>`) among the strings of an agent's parameters
+/// `given` that names the object `bare`, if the step named it so.
+fn as_named(given: &Value, bare: &str) -> Option<String> {
+    match given {
+        Value::String(text) => [kition_board_model::ids::SHAPE, kition_board_model::ids::PAGE]
+            .iter()
+            .any(|prefix| text.strip_prefix(prefix) == Some(bare))
+            .then(|| text.clone()),
+        Value::Array(items) => items.iter().find_map(|item| as_named(item, bare)),
+        Value::Object(map) => map.values().find_map(|item| as_named(item, bare)),
+        _ => None,
     }
 }
 

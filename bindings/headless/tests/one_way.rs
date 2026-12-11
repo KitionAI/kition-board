@@ -407,11 +407,11 @@ async fn a_step_names_its_page_and_elements_in_its_own_parameters() {
     for (input, says) in [
         (
             json!({ "path": "Plan.kboard", "target": { "page": 1 }, "steps": [{ "command": "element.add", "params": { "page": page, "elements": [element] } }] }),
-            "`page`",
+            "its own `params`",
         ),
         (
             json!({ "path": "Plan.kboard", "steps": [{ "command": "element.add", "at": { "part": { "page": 1 } }, "params": { "page": page, "elements": [element] } }] }),
-            "`page`",
+            "its own `params`",
         ),
         (json!({ "path": "Plan.kboard", "steps": [{ "command": "edit.delete", "on": [id] }] }), "ids"),
     ] {

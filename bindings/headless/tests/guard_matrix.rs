@@ -304,9 +304,12 @@ impl Counts {
             // conflict); any other refusal names the kept way.
             let refused = answer.as_ref().err().filter(|e| {
                 e["error"]["code"] == "conflict"
-                    || e["error"]["message"]
-                        .as_str()
-                        .is_some_and(|said| said.contains("`page`") || said.contains("element.reparent") || said.contains("edit.duplicate"))
+                    || e["error"]["message"].as_str().is_some_and(|said| {
+                        said.contains("`page`")
+                            || said.contains("its own `params`")
+                            || said.contains("element.reparent")
+                            || said.contains("edit.duplicate")
+                    })
             });
             if refused.is_some() {
                 self.necessary += 1;

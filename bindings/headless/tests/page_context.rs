@@ -19,10 +19,10 @@ async fn a_runs_target_page_is_refused_and_the_steps_own_page_reaches_the_page_t
         )
         .await
         .unwrap_err();
-    // kition-sdk refuses a page named by a string in `target` before the kit, by its own words
-    // (`target.page` … counted from 1); naming the step's own `page` there waits for kition-sdk
-    // (a run's `target` given to a kit without `agent.parts`). A target by number reaches the kit,
-    // whose refusal names `page` (premise.rs).
+    // kition-sdk refuses a page named by a string in `target` by its own words (`target.page` …
+    // counted from 1), before it sees that the kit takes no run context (`agent.on: "none"`),
+    // whose refusal would name the step's own parameters: a kition-sdk item. A target by number
+    // gets that refusal (premise.rs).
     assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
     assert!(refused.to_string().contains("`target.page`"), "{refused}");
     assert_eq!(f.file(), before, "nothing was written");

@@ -274,8 +274,8 @@ async fn a_run_acts_on_the_two_pages_its_steps_name_and_the_other_ways_to_name_a
     // The other ways: each refused naming the kept way, the file as it was.
     let unnamed = json!({ "elements": [{ "kind": "shape", "frame": { "x": 400, "y": 400, "width": 160, "height": 100 }, "text": "Unnamed" }] });
     for (input, says) in [
-        (json!({ "target": { "page": 2 }, "steps": [{ "command": "element.add", "params": shape(&ideas, "Target") }] }), "`page`"),
-        (json!({ "steps": [{ "command": "element.add", "at": { "part": { "page": 1 } }, "params": shape(&plan, "Part") }] }), "`page`"),
+        (json!({ "target": { "page": 2 }, "steps": [{ "command": "element.add", "params": shape(&ideas, "Target") }] }), "its own `params`"),
+        (json!({ "steps": [{ "command": "element.add", "at": { "part": { "page": 1 } }, "params": shape(&plan, "Part") }] }), "its own `params`"),
         (json!({ "steps": [{ "command": "element.style", "on": [idea], "params": { "style": { "fillColor": { "preset": "red" } } } }] }), "ids"),
         (
             json!({ "steps": [{ "command": "frame.add", "params": { "page": ideas, "frame": { "x": 0, "y": 600, "width": 300, "height": 200 } } }] }),
@@ -325,19 +325,18 @@ async fn a_runs_target_a_time_or_a_stray_on_is_refused() {
     let before = f.file();
     let shape = json!({ "elements": [{ "kind": "shape" }] });
     for (input, says) in [
-        (json!({ "target": { "page": 3 }, "steps": [{ "command": "element.add", "params": shape }] }), "`page` parameter"),
-        // A page named by a string: kition-sdk refuses it before the kit, by its own words
-        // (`target.page` … counted from 1); naming the step's `page` there waits for kition-sdk.
+        (json!({ "target": { "page": 3 }, "steps": [{ "command": "element.add", "params": shape }] }), "its own `params`"),
+        // A page named by a string: kition-sdk refuses it by its own words before it sees that the
+        // kit takes no run context (`target.page` … counted from 1); a kition-sdk item.
         (json!({ "target": { "page": "nowhere" }, "steps": [{ "command": "element.add", "params": shape }] }), "`target.page`"),
-        // Another kit's part: kition-sdk refuses it before the kit, as before.
-        (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "names no part"),
-        (json!({ "steps": [{ "command": "element.add", "at": { "time": 2 }, "params": shape }] }), "no timeline"),
+        (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "its own `params`"),
+        (json!({ "steps": [{ "command": "element.add", "at": { "time": 2 }, "params": shape }] }), "`at.time` is not taken"),
         (json!({ "steps": [{ "command": "page.rename", "on": [ship], "params": { "page": page, "name": "X" } }] }), "on"),
         (
             json!({ "steps": [{ "command": "element.style", "on": [ship], "params": { "ids": [ship], "style": { "fillColor": { "preset": "red" } } } }] }),
             "ids",
         ),
-        (json!({ "steps": [{ "command": "element.setText", "on": ["nothing"], "params": { "text": "x" } }] }), "nothing"),
+        (json!({ "steps": [{ "command": "element.setText", "on": ["nothing"], "params": { "text": "x" } }] }), "`params.id`"),
     ] {
         let refused = f.refused("run", input.clone()).await;
         let code = refused["error"]["code"].as_str().unwrap().to_owned();
