@@ -180,8 +180,20 @@ pub fn object_values<'a>(params: &'a Value, path: &str) -> Vec<&'a Value> {
 pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, params: &Value) -> Option<Under> {
     // The agent's transform reads what the editor's move, resize or rotate of the same change reads.
     if command == "element.transform" {
-        let (command, params) = transform_as(params)?;
-        return under(model, active, command, &params);
+        let (as_command, as_params) = transform_as(params)?;
+        let mut held = under(model, active, as_command, &as_params)?;
+        // A whole `frame` also writes the box's turn (an absent `rotation` is 0): it holds all
+        // three stored members of the box, `position`, `size` and `rotation`.
+        if params.get("frame").is_some_and(|frame| !frame.is_null()) {
+            for id in ids(params, "ids") {
+                for premise in held.premises.iter_mut().filter(|premise| premise.id.as_str() == Some(id.as_str())) {
+                    if let Some(fields) = premise.fields.as_mut().filter(|fields| !fields.iter().any(|field| field == "rotation")) {
+                        fields.push("rotation".to_owned());
+                    }
+                }
+            }
+        }
+        return Some(held);
     }
     let mut needs = Needs::default();
     let mut within = Vec::new();

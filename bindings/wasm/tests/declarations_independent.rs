@@ -723,7 +723,7 @@ const ROWS: &[Row] = &[
     // the fields set; `position`/`size`/`rotation` refresh bound connector ends (a consequence);
     // `parent` checks the new container's kind and page; `key` every key on the page.
     r("element.style", r#"{"ids":["$A"],"style":{"fillColor": { "preset": "red" }}}"#, "", &[("$A", "fillColor,locked", "-")]),
-    r("element.transform", r#"{"ids":["$A"],"frame":{"x":10,"y":10,"width":160,"height":100}}"#, "", &[("$A", "locked,size", "position")]),
+    r("element.transform", r#"{"ids":["$A"],"frame":{"x":10,"y":10,"width":160,"height":100}}"#, "", &[("$A", "locked,rotation,size", "position")]),
     // was: $F ("-", "parent") and the board's ~structure: a shape holds nothing the new container
     // could be inside.
     r("element.reparent", r#"{"ids":["$A"],"parent":"$F"}"#, "", &[("$A", "locked", "parent"), ("$F", "-", "-")]),
