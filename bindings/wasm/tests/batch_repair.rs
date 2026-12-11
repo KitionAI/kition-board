@@ -35,14 +35,12 @@ fn a_batch_that_leaves_something_to_repair_is_repaired_in_its_own_undo_step() {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "position": [0, 0], "size": [100, 100] }, { "kind": "shape", "position": [300, 0], "size": [100, 100] }] }),
+            json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 } }, { "kind": "shape", "frame": { "x": 300, "y": 0, "width": 100, "height": 100 } }] }),
         )
         .unwrap();
-    let (one, two) = (made["created"][0].as_str().unwrap().to_owned(), made["created"][1].as_str().unwrap().to_owned());
-    let connector = doc.execute("connector.add", json!({ "from": { "element": one }, "to": { "element": two } })).unwrap()["created"][0]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let (one, two) = (made["ids"][0].as_str().unwrap().to_owned(), made["ids"][1].as_str().unwrap().to_owned());
+    let connector =
+        doc.execute("connector.add", json!({ "start": { "element": one }, "end": { "element": two } })).unwrap()["id"].as_str().unwrap().to_owned();
     let (before_state, before_view) = (state(&doc), view(&doc));
 
     // One key on two shapes (V8) and an anchor outside [0, 1] (V7), written raw by an agent.

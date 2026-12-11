@@ -1,9 +1,18 @@
 format: 1
 kit: board
-updated: "2026-12-03"
+updated: "2026-12-11"
 gate_budget_s: 600
 protected: ["conformance/expected/**"]
 features:
+  - id: board.agent.one-way
+    title: "One way per thing: an agent names elements shape:… and pages page:…, writes one frame and [x, y] points, and is refused every other spelling and the editor's commands, each refusal naming the one way"
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: [kit.json, agent/guide.md, crates/engine/model/src/ids.rs, crates/engine/model/src/params.rs, crates/engine/model/src/spec.rs, bindings/headless/tests/one_way.rs]
+    requirements: [AX13]
+    cases: [board.agent.one-way/start-example, board.agent.one-way/guide-examples, board.agent.one-way/closed-commands, board.agent.one-way/written-forms, board.agent.one-way/read-equals-write, board.agent.one-way/corpus-basis, board.agent.one-way/saved-unchanged, board.agent.one-way/context-refused]
+    since: "2026-12-11"
   - id: board.agent.observe
     title: An agent reads the flow and answers on the board
     dimension: [ai]

@@ -61,6 +61,11 @@ impl Kind {
     pub fn boxed(self) -> bool {
         matches!(self, Kind::Shape | Kind::Text | Kind::Image | Kind::Card | Kind::Frame)
     }
+
+    /// It may be turned (`rotation`): shapes, texts and pictures; frames and cards stay upright.
+    pub fn turns(self) -> bool {
+        matches!(self, Kind::Shape | Kind::Text | Kind::Image)
+    }
 }
 
 /// What a connector end is bound to: an element, at a point normalised to its unrotated box.

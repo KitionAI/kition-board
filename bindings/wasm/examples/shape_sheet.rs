@@ -45,9 +45,10 @@ fn main() {
         let (column, row) = (index % COLUMNS, index / COLUMNS);
         let (x, y) = (40.0 + column as f64 * CELL.0, 40.0 + row as f64 * CELL.1);
         let (sx, sy) = (x + (CELL.0 - SHAPE.0) / 2.0, y + 20.0);
-        elements.push(json!({ "kind": "shape", "shapeKind": name, "position": [sx, sy], "size": [SHAPE.0, SHAPE.1], "text": name }));
+        elements
+            .push(json!({ "kind": "shape", "shapeKind": name, "frame": { "x": sx, "y": sy, "width": SHAPE.0, "height": SHAPE.1 }, "text": name }));
         elements.push(
-            json!({ "kind": "text", "position": [x, sy + SHAPE.1 + 16.0], "size": [CELL.0, 24.0], "text": name, "align": "center", "fontSize": 13 }),
+            json!({ "kind": "text", "frame": { "x": x, "y": sy + SHAPE.1 + 16.0, "width": CELL.0, "height": 24.0 }, "text": name, "align": "center", "fontSize": 13 }),
         );
     }
     doc.execute("element.add", json!({ "elements": elements })).unwrap();

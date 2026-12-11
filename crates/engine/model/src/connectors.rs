@@ -90,11 +90,11 @@ fn resolve(model: &BoardModel, page: &PageView, spec: &EndSpec, toward: Point) -
     }
 }
 
-/// `connector.add { page?, from, to, label?, type?, startArrowhead?, endArrowhead?, waypoints?, style? }`.
+/// `connector.add { page, start, end, text?, waypoints?, key?, style? }`: answers its `{ id }`.
 pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
-    let from = end_spec(params.get("from"), "from")?;
-    let to = end_spec(params.get("to"), "to")?;
+    let from = end_spec(params.get("start"), "start")?;
+    let to = end_spec(params.get("end"), "end")?;
     same_target_refused(&from, &to)?;
     let (from_aim, to_aim) = (aim(model, page, &from)?, aim(model, page, &to)?);
     let start = resolve(model, page, &from, to_aim)?;
@@ -104,16 +104,6 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     fields.insert("start".into(), start.to_json());
     fields.insert("end".into(), end.to_json());
     fields.insert("endArrowhead".into(), json!("arrow"));
-    for (param, field) in [
-        ("connectorKind", "connectorKind"),
-        ("startArrowhead", "startArrowhead"),
-        ("endArrowhead", "endArrowhead"),
-        ("labelPosition", "labelPosition"),
-    ] {
-        if let Some(value) = params.get(param).filter(|value| !value.is_null()) {
-            fields.insert(field.into(), fields::check(Kind::Connector, field, value)?);
-        }
-    }
     if let Some(waypoints) = params.get("waypoints").filter(|value| !value.is_null()) {
         let waypoints = fields::check(Kind::Connector, "waypoints", waypoints)?;
         if !waypoints.is_null() {
@@ -136,12 +126,12 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
         fields.insert("key".into(), key);
     }
     let label = params::opt_string(params, "text")?.unwrap_or_default();
-    let id = tx.create(ELEMENT, fields)?;
+    let id = kition_board_kdm::create(tx, ELEMENT, fields)?;
     if !label.is_empty() {
         tx.text_insert(&id, "text", 0, label)?;
     }
     edit::append(tx, &page.id, &id)?;
-    Ok(json!({ "created": [id.as_str()], "start": start.point.to_pair(), "end": end.point.to_pair() }))
+    Ok(json!({ "id": id.as_str() }))
 }
 
 /// The connector `id`, unlocked.
@@ -158,14 +148,14 @@ fn connector<'a>(model: &'a BoardModel, params: &Value) -> Result<(&'a kition_bo
     Ok((element, page))
 }
 
-/// `connector.bind { id, terminal: start | end, to }`: rebinds or frees one end.
+/// `connector.bind { id, end: start | end, to }`: rebinds or frees one end.
 pub fn bind(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let (element, page) = connector(model, params)?;
-    let terminal = params::string(params, "terminal")?;
+    let terminal = params::string(params, "end")?;
     let other = match terminal {
         "start" => &element.end,
         "end" => &element.start,
-        _ => return Err(invalid("`terminal` must be start or end")),
+        _ => return Err(invalid("`end` must be start or end")),
     };
     let spec = end_spec(params.get("to"), "to")?;
     let toward = other.as_ref().map_or_else(Point::default, |other| model.end_point(&element.id, other));
@@ -220,13 +210,12 @@ pub struct Planned {
 }
 
 /// The keys one entry of `connectors` takes.
-const ROUTE_KEYS: &[&str] = &["id", "from", "to", "connectorKind", "startArrowhead", "endArrowhead", "labelPosition", "waypoints", "text", "style"];
+const ROUTE_KEYS: &[&str] = &["id", "start", "end", "labelPosition", "waypoints", "text", "style"];
 
-/// `connector.getRoute { connectors: [{ id?, from?, to?, connectorKind?, startArrowhead?, endArrowhead?,
-/// labelPosition?, waypoints?, text?, style? }], move?: { ids, delta } }`: each connector as it
+/// `connector.getRoute { connectors: [{ id?, start?, end?, labelPosition?, waypoints?, text?, style? }], move?: { ids, delta } }`: each connector as it
 /// would be drawn, without writing anything. An entry with `id` starts from that connector, and
-/// what it gives replaces what is stored (`from` or `to` alone is a `connector.bind` of that end);
-/// an entry without `id` is a new connector between `from` and `to` (as `connector.add`). With
+/// what it gives replaces what is stored (`start` or `end` alone is a `connector.bind` of that end);
+/// an entry without `id` is a new connector between `start` and `end` (as `connector.add`). With
 /// `move`, the elements `ids` (and what is inside them) are taken as moved by `delta`, as
 /// `element.move` would move them: ends bound to them follow, and a moved connector's free ends and
 /// bends shift. Ends on elements must be on one page with each other and with the connector.
@@ -270,10 +259,10 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
         }
         None => None,
     };
-    let from = given("from").map(|value| end_spec(Some(value), "from")).transpose()?;
-    let to = given("to").map(|value| end_spec(Some(value), "to")).transpose()?;
+    let from = given("start").map(|value| end_spec(Some(value), "start")).transpose()?;
+    let to = given("end").map(|value| end_spec(Some(value), "end")).transpose()?;
     if stored.is_none() && (from.is_none() || to.is_none()) {
-        return Err(invalid("a new connector needs `from` and `to` (or name a connector with `id`)"));
+        return Err(invalid("a new connector needs `start` and `end` (or name a connector with `id`)"));
     }
     let page = route_page(model, stored, [from.as_ref(), to.as_ref()])?;
     let mut element = stored.cloned().unwrap_or_else(|| {
@@ -326,15 +315,9 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
         }
         (None, None) => {}
     }
-    for (param, field) in [
-        ("connectorKind", "connectorKind"),
-        ("startArrowhead", "startArrowhead"),
-        ("endArrowhead", "endArrowhead"),
-        ("labelPosition", "labelPosition"),
-    ] {
-        if let Some(value) = given(param) {
-            element.registers.insert(field.to_owned(), fields::check(Kind::Connector, field, value)?);
-        }
+    // The look in `style`, as connector.add takes it.
+    if let Some(value) = given("labelPosition") {
+        element.registers.insert("labelPosition".to_owned(), fields::check(Kind::Connector, "labelPosition", value)?);
     }
     if let Some(style) = params::object(entry, "style")? {
         for (field, value) in style {

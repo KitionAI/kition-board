@@ -30,8 +30,8 @@ fn refused(doc: &mut BoardDocument, command: &str, params: Value) {
 }
 
 fn shape(doc: &mut BoardDocument, x: f64, y: f64) -> String {
-    let made = run(doc, "element.add", json!({"elements":[{"kind":"shape","position":[x,y],"size":[100,50]}]}));
-    made["created"][0].as_str().unwrap().to_owned()
+    let made = run(doc, "element.add", json!({"elements":[{"kind":"shape","frame":{"x":x,"y":y,"width":100,"height":50}}]}));
+    made["ids"][0].as_str().unwrap().to_owned()
 }
 
 fn frame_with_child(doc: &mut BoardDocument) -> (String, String) {
@@ -50,21 +50,21 @@ fn deleting_a_container_refuses_its_locked_member() {
     let mut doc = board();
     let (frame, child) = frame_with_child(&mut doc);
     run(&mut doc, "element.lock", json!({"ids":[child],"locked":true}));
-    refused(&mut doc, "element.delete", json!({"ids":[frame]}));
+    refused(&mut doc, "edit.delete", json!({"ids":[frame]}));
     let group_member = shape(&mut doc, 600.0, 0.0);
     let other = shape(&mut doc, 800.0, 0.0);
-    let group = run(&mut doc, "arrange.group", json!({"ids":[group_member, other]}))["group"].as_str().unwrap().to_owned();
+    let group = run(&mut doc, "arrange.group", json!({"ids":[group_member, other]}))["id"].as_str().unwrap().to_owned();
     run(&mut doc, "element.lock", json!({"ids":[group_member],"locked":true}));
-    refused(&mut doc, "element.delete", json!({"ids":[group]}));
+    refused(&mut doc, "edit.delete", json!({"ids":[group]}));
 }
 
 /// A page's delete deletes every element on it: a locked one refuses it.
 #[test]
 fn deleting_a_page_refuses_its_locked_element() {
     let mut doc = board();
-    let other = run(&mut doc, "page.add", json!({"name":"Other"}))["page"].as_str().unwrap().to_owned();
-    let made = run(&mut doc, "element.add", json!({"page":other,"elements":[{"kind":"shape","position":[0,0]}]}));
-    let id = made["created"][0].as_str().unwrap().to_owned();
+    let other = run(&mut doc, "page.add", json!({"name":"Other"}))["id"].as_str().unwrap().to_owned();
+    let made = run(&mut doc, "element.add", json!({"page":other,"elements":[{"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100}}]}));
+    let id = made["ids"][0].as_str().unwrap().to_owned();
     run(&mut doc, "element.lock", json!({"ids":[id],"locked":true}));
     refused(&mut doc, "page.delete", json!({"page":other}));
     run(&mut doc, "element.lock", json!({"ids":[id],"locked":false}));
@@ -77,14 +77,17 @@ fn deleting_a_page_refuses_its_locked_element() {
 #[test]
 fn a_locked_branch_refuses_the_maps_layout() {
     let mut doc = board();
-    let made =
-        run(&mut doc, "element.add", json!({"elements":[{"kind":"shape","shapeStyle":"mindNode","position":[0,0],"size":[142,56],"text":"Root"}]}));
-    let root = made["created"][0].as_str().unwrap().to_owned();
-    let added = run(&mut doc, "mindmap.addChild", json!({"node":root,"text":"One"}));
-    let branch = added["created"][0].as_str().unwrap().to_owned();
+    let made = run(
+        &mut doc,
+        "element.add",
+        json!({"elements":[{"kind":"shape","shapeStyle":"mindNode","frame":{"x":0,"y":0,"width":142,"height":56},"text":"Root"}]}),
+    );
+    let root = made["ids"][0].as_str().unwrap().to_owned();
+    let added = run(&mut doc, "mindmap.addChild", json!({"id":root,"text":"One"}));
+    let branch = added["id"].as_str().unwrap().to_owned();
     run(&mut doc, "element.lock", json!({"ids":[branch],"locked":true}));
-    refused(&mut doc, "mindmap.setDirection", json!({"node":root,"direction":"left"}));
-    refused(&mut doc, "mindmap.addChild", json!({"node":root,"text":"Two"}));
+    refused(&mut doc, "mindmap.setDirection", json!({"id":root,"direction":"left"}));
+    refused(&mut doc, "mindmap.addChild", json!({"id":root,"text":"Two"}));
 }
 
 /// Resizing one box writes that box only (a frame's content stays where it is): a locked child
@@ -104,7 +107,7 @@ fn resizing_one_box_checks_the_box_it_writes() {
     refused(&mut doc, "element.resize", json!({"id":frame,"frame": { "x": 0, "y": 0, "width": 300, "height": 300 }}));
     let a = shape(&mut doc, 600.0, 0.0);
     let b = shape(&mut doc, 800.0, 0.0);
-    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["group"].as_str().unwrap().to_owned();
+    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["id"].as_str().unwrap().to_owned();
     run(&mut doc, "element.lock", json!({"ids":[a],"locked":true}));
     refused(&mut doc, "element.resize", json!({"id":group,"frame": { "x": 600, "y": 0, "width": 400, "height": 100 }}));
 }

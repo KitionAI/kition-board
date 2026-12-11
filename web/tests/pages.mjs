@@ -235,7 +235,7 @@ try {
   await until(async () => (await personPage()) === second)
   const run = await ai([
     { command: 'page.add', params: { name: 'Agent', activate: true } },
-    { command: 'element.add', params: { elements: [{ kind: 'shape', position: [0, 0], text: 'by the agent' }] } },
+    { command: 'element.add', params: { elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 160, height: 100 }, text: 'by the agent' }] } },
   ])
   const agentPage = run.completed?.[0]?.result?.page
   await page.waitForTimeout(300)

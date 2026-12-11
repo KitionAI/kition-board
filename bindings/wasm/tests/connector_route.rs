@@ -25,8 +25,12 @@ fn fails(doc: &mut BoardDocument, params: Value, code: &str) -> String {
 }
 
 fn shape(doc: &mut BoardDocument, x: f64, y: f64, shape_kind: &str) -> String {
-    let made = run(doc, "element.add", json!({ "elements": [{ "kind": "shape", "shapeKind": shape_kind, "position": [x, y], "size": [160, 100] }] }));
-    made["created"][0].as_str().unwrap().to_owned()
+    let made = run(
+        doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "shapeKind": shape_kind, "frame": { "x": x, "y": y, "width": 160, "height": 100 } }] }),
+    );
+    made["ids"][0].as_str().unwrap().to_owned()
 }
 
 fn state(doc: &BoardDocument) -> Value {
@@ -63,28 +67,34 @@ fn a_new_connector_is_drawn_as_connector_add_draws_it() {
     let a = shape(&mut doc, 0.0, 0.0, "rectangle");
     let b = shape(&mut doc, 400.0, 200.0, "diamond");
     for (kind, ends) in [
-        ("straight", json!({ "from": { "element": a }, "to": { "element": b } })),
-        ("elbow", json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0.5, 0] } })),
-        ("curved", json!({ "from": { "element": a }, "to": { "point": [700, 40] } })),
+        ("straight", json!({ "start": { "element": a }, "end": { "element": b } })),
+        ("elbow", json!({ "start": { "element": a, "anchor": [1, 0.5] }, "end": { "element": b, "anchor": [0.5, 0] } })),
+        ("curved", json!({ "start": { "element": a }, "end": { "point": [700, 40] } })),
     ] {
         let mut entry = ends.clone();
-        entry["connectorKind"] = json!(kind);
+        entry["style"] = json!({ "connectorKind": kind });
         entry["text"] = json!("yes");
         let (before, revision) = (state(&doc), doc.revision());
         let preview = route(&mut doc, json!({ "connectors": [entry] }))[0].clone();
         assert_eq!(state(&doc), before, "{kind}: a preview writes nothing");
         assert_eq!(doc.revision(), revision, "{kind}: a preview is no change");
         let mut add = ends.clone();
-        add["connectorKind"] = json!(kind);
+        add["style"] = json!({ "connectorKind": kind });
         add["text"] = json!("yes");
         let made = run(&mut doc, "connector.add", add);
-        let id = made["created"][0].as_str().unwrap().to_owned();
+        let id = made["id"].as_str().unwrap().to_owned();
         let drawn = fragment(&doc, &id);
         assert_eq!(preview["svg"], drawn["svg"], "{kind}: the preview is the connector the command draws");
         assert_eq!(preview["area"], area_of(&drawn["box"]), "{kind}");
         assert_eq!(preview["text"], drawn["text"], "{kind}: the label sits where the command puts it");
-        assert_eq!(preview["start"]["point"], made["start"], "{kind}: the start resolves as connector.add resolves it");
-        assert_eq!(preview["end"]["point"], made["end"], "{kind}");
+        // connector.add answers the new connector's id; the points it resolved are its stored ends.
+        let made_end = |terminal: &str| {
+            let element = doc.model().element(&kition_kit::kdm::ObjectId::from_string(&id)).cloned().unwrap();
+            let end = if terminal == "start" { element.start } else { element.end };
+            end.unwrap().to_json()["point"].clone()
+        };
+        assert_eq!(preview["start"]["point"], made_end("start"), "{kind}: the start resolves as connector.add resolves it");
+        assert_eq!(preview["end"]["point"], made_end("end"), "{kind}");
         let stored: Vec<Value> =
             doc.model().element(&kition_kit::kdm::ObjectId::from_string(&id)).iter().map(|e| e.start.as_ref().unwrap().to_json()).collect();
         assert_eq!(preview["start"]["binding"], stored[0]["binding"], "{kind}: the same anchor");
@@ -99,7 +109,7 @@ fn corners_and_arrowheads_are_answered() {
     let b = shape(&mut doc, 400.0, 300.0, "rectangle");
     let answer = route(
         &mut doc,
-        json!({ "connectors": [{ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] }, "connectorKind": "elbow" }] }),
+        json!({ "connectors": [{ "start": { "element": a, "anchor": [1, 0.5] }, "end": { "element": b, "anchor": [0, 0.5] }, "style": { "connectorKind": "elbow" } }] }),
     );
     let corners = points(&answer[0]["points"]);
     assert_eq!(corners, vec![(160.0, 50.0), (280.0, 50.0), (280.0, 350.0), (400.0, 350.0)], "an elbow turns halfway across");
@@ -112,7 +122,7 @@ fn corners_and_arrowheads_are_answered() {
     assert!(answer[0]["path"].as_str().unwrap().starts_with("M 160 50"));
     let both = route(
         &mut doc,
-        json!({ "connectors": [{ "from": { "point": [0, 500] }, "to": { "point": [300, 500] }, "startArrowhead": "dot", "endArrowhead": "none" }] }),
+        json!({ "connectors": [{ "start": { "point": [0, 500] }, "end": { "point": [300, 500] }, "style": { "startArrowhead": "dot", "endArrowhead": "none" } }] }),
     );
     let heads = both[0]["heads"].as_array().unwrap();
     assert_eq!(heads.len(), 1, "{heads:?}");
@@ -129,17 +139,20 @@ fn a_move_previews_the_connectors_the_move_leaves() {
     let a = shape(&mut doc, 0.0, 0.0, "rectangle");
     let b = shape(&mut doc, 400.0, 200.0, "ellipse");
     let c = shape(&mut doc, 0.0, 400.0, "hexagon");
-    let ab = run(&mut doc, "connector.add", json!({ "from": { "element": a }, "to": { "element": b }, "connectorKind": "elbow", "text": "go" }))["created"]
-        [0]
-    .clone();
+    let ab = run(
+        &mut doc,
+        "connector.add",
+        json!({ "start": { "element": a }, "end": { "element": b }, "text": "go", "style": { "connectorKind": "elbow" } }),
+    )["id"]
+        .clone();
     let ac = run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "element": a, "anchor": [0.5, 1] }, "to": { "element": c }, "connectorKind": "curved" }),
-    )["created"][0]
+        json!({ "start": { "element": a, "anchor": [0.5, 1] }, "end": { "element": c }, "style": { "connectorKind": "curved" } }),
+    )["id"]
         .clone();
     let free =
-        run(&mut doc, "connector.add", json!({ "from": { "element": a }, "to": { "point": [-200, 300] }, "waypoints": [[-100, 200]] }))["created"][0]
+        run(&mut doc, "connector.add", json!({ "start": { "element": a }, "end": { "point": [-200, 300] }, "waypoints": [[-100, 200]] }))["id"]
             .clone();
     let moving = json!([a, free]);
     let delta = json!([120, -35]);
@@ -169,19 +182,19 @@ fn one_end_given_is_a_bind_that_keeps_label_and_style() {
     let id = run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "element": a }, "to": { "element": b }, "text": "yes", "style": { "strokeColor": { "preset": "red" }, "dashStyle": "dashed" } }),
-    )["created"][0]
+        json!({ "start": { "element": a }, "end": { "element": b }, "text": "yes", "style": { "strokeColor": { "preset": "red" }, "dashStyle": "dashed" } }),
+    )["id"]
         .as_str()
         .unwrap()
         .to_owned();
-    let preview = route(&mut doc, json!({ "connectors": [{ "id": id, "to": { "element": c } }] }))[0].clone();
-    run(&mut doc, "connector.bind", json!({ "id": id, "terminal": "end", "to": { "element": c } }));
+    let preview = route(&mut doc, json!({ "connectors": [{ "id": id, "end": { "element": c } }] }))[0].clone();
+    run(&mut doc, "connector.bind", json!({ "id": id, "end": "end", "to": { "element": c } }));
     let drawn = fragment(&doc, &id);
     assert_eq!(preview["svg"], drawn["svg"], "the preview of a re-attached end is what connector.bind leaves");
     assert!(drawn["svg"].as_str().unwrap().contains(">yes<"), "the label is still drawn after the end moved to another shape");
     assert!(drawn["svg"].as_str().unwrap().contains("stroke-dasharray"), "and the dashes");
     // Both ends on one element are refused, as connector.bind refuses them.
-    fails(&mut doc, json!({ "connectors": [{ "id": id, "from": { "element": c } }] }), "invalid-params");
+    fails(&mut doc, json!({ "connectors": [{ "id": id, "start": { "element": c } }] }), "invalid-params");
 }
 
 /// Hostile and malformed requests answer typed errors and change nothing.
@@ -189,10 +202,13 @@ fn one_end_given_is_a_bind_that_keeps_label_and_style() {
 fn bad_requests_are_refused_with_typed_reasons() {
     let mut doc = board();
     let a = shape(&mut doc, 0.0, 0.0, "rectangle");
-    let page = run(&mut doc, "page.add", json!({}))["page"].as_str().unwrap().to_owned();
-    let elsewhere =
-        run(&mut doc, "element.add", json!({ "page": page, "elements": [{ "kind": "shape", "position": [0, 0], "size": [10, 10] }] }))["created"][0]
-            .clone();
+    let page = run(&mut doc, "page.add", json!({}))["id"].as_str().unwrap().to_owned();
+    let elsewhere = run(
+        &mut doc,
+        "element.add",
+        json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 10, "height": 10 } }] }),
+    )["ids"][0]
+        .clone();
     let before = state(&doc);
     let point = json!({ "point": [0, 0] });
     for params in [
@@ -200,35 +216,35 @@ fn bad_requests_are_refused_with_typed_reasons() {
         json!({ "connectors": [] }),
         json!({ "connectors": "x" }),
         json!({ "connectors": [5] }),
-        json!({ "connectors": [{ "from": point }] }),
-        json!({ "connectors": [{ "from": point, "to": point, "bend": 1 }] }),
-        json!({ "connectors": [{ "from": { "element": a }, "to": { "element": a } }] }),
-        json!({ "connectors": [{ "from": { "element": a }, "to": { "element": elsewhere } }] }),
-        json!({ "connectors": [{ "from": point, "to": { "point": [1e300, 0] } }] }),
-        json!({ "connectors": [{ "from": point, "to": point, "labelPosition": 2 }] }),
-        json!({ "connectors": [{ "from": point, "to": point, "connectorKind": "zigzag" }] }),
-        json!({ "connectors": [{ "from": point, "to": point, "style": { "fillColor": { "preset": "red" } } }] }),
-        json!({ "connectors": [{ "from": point, "to": point, "waypoints": [[0]] }] }),
+        json!({ "connectors": [{ "start": point }] }),
+        json!({ "connectors": [{ "start": point, "end": point, "bend": 1 }] }),
+        json!({ "connectors": [{ "start": { "element": a }, "end": { "element": a } }] }),
+        json!({ "connectors": [{ "start": { "element": a }, "end": { "element": elsewhere } }] }),
+        json!({ "connectors": [{ "start": point, "end": { "point": [1e300, 0] } }] }),
+        json!({ "connectors": [{ "start": point, "end": point, "labelPosition": 2 }] }),
+        json!({ "connectors": [{ "start": point, "end": point, "style": { "connectorKind": "zigzag" } }] }),
+        json!({ "connectors": [{ "start": point, "end": point, "style": { "fillColor": { "preset": "red" } } }] }),
+        json!({ "connectors": [{ "start": point, "end": point, "waypoints": [[0]] }] }),
         json!({ "connectors": [{ "id": a }] }),
-        json!({ "connectors": [{ "from": point, "to": point }], "move": { "ids": [a], "delta": [1e300, 0] } }),
-        json!({ "connectors": [{ "from": point, "to": point }], "move": { "ids": [], "delta": [1, 0] } }),
+        json!({ "connectors": [{ "start": point, "end": point }], "move": { "ids": [a], "delta": [1e300, 0] } }),
+        json!({ "connectors": [{ "start": point, "end": point }], "move": { "ids": [], "delta": [1, 0] } }),
     ] {
         fails(&mut doc, params, "invalid-params");
     }
     for params in [
         json!({ "connectors": [{ "id": "missing" }] }),
-        json!({ "connectors": [{ "from": { "element": "missing" }, "to": point }] }),
-        json!({ "connectors": [{ "from": point, "to": point }], "move": { "ids": ["missing"], "delta": [1, 0] } }),
+        json!({ "connectors": [{ "start": { "element": "missing" }, "end": point }] }),
+        json!({ "connectors": [{ "start": point, "end": point }], "move": { "ids": ["missing"], "delta": [1, 0] } }),
     ] {
         fails(&mut doc, params, "not-found");
     }
-    let many: Vec<Value> = (0..501).map(|_| json!({ "from": point, "to": { "point": [10, 0] } })).collect();
+    let many: Vec<Value> = (0..501).map(|_| json!({ "start": point, "end": { "point": [10, 0] } })).collect();
     fails(&mut doc, json!({ "connectors": many }), "invalid-params");
-    let most: Vec<Value> = (0..500).map(|i| json!({ "from": point, "to": { "point": [10, i] } })).collect();
+    let most: Vec<Value> = (0..500).map(|i| json!({ "start": point, "end": { "point": [10, i] } })).collect();
     assert_eq!(route(&mut doc, json!({ "connectors": most })).len(), 500, "500 in one call");
     assert_eq!(state(&doc), before, "nothing a refused or answered request did changed the board");
     // A zero-length connector has no path and no head, and no NaN anywhere.
-    let zero = route(&mut doc, json!({ "connectors": [{ "from": point, "to": point }] }));
+    let zero = route(&mut doc, json!({ "connectors": [{ "start": point, "end": point }] }));
     assert!(!zero[0].to_string().contains("NaN"), "{}", zero[0]);
 }
 

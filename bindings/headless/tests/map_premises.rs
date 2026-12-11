@@ -8,10 +8,7 @@ use support::*;
 async fn mindmap_holds_node_fields_it_reads_but_allows_unrelated_labels() {
     for change in 0..4 {
         let f = Fixture::new();
-        f.outside(&[
-            ("element.set", json!({"id":f.a,"set":{"shapeStyle":"mindNode"}})),
-            ("mindmap.addChild", json!({"node":f.a,"text":"Map child"})),
-        ]);
+        f.outside(&[("element.set", json!({"id":f.a,"set":{"shapeStyle":"mindNode"}})), ("mindmap.addChild", json!({"id":f.a,"text":"Map child"}))]);
         let doc = f.doc();
         let child = json!(
             doc.model()
@@ -31,11 +28,11 @@ async fn mindmap_holds_node_fields_it_reads_but_allows_unrelated_labels() {
             _ => f.outside(&[("element.set", json!({"id":child,"set":{"shapeStyle":"default"}}))]),
         }
         let before = f.file();
-        let result = f.write(basis, "layout.mindmap", json!({"root":f.a})).await;
+        let result = f.write(basis, "layout.mindmap", json!({"id":f.a})).await;
         if change == 1 || change == 3 {
             let error = result.unwrap_err();
             if change == 1 {
-                conflict(&error, &child, "relocated");
+                conflict(&error, &shape_id(&child), "relocated");
             } else {
                 conflict(&error, &json!("board"), "changed");
             }

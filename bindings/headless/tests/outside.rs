@@ -33,7 +33,7 @@ async fn a_changed_field_or_deleted_target_is_refused_without_writing() {
         let f = Fixture::new();
         let basis = f.basis().await;
         if deleted {
-            f.outside(&[("element.delete", json!({"ids":[f.a]}))]);
+            f.outside(&[("edit.delete", json!({"ids":[f.a]}))]);
         } else {
             f.outside(&[("element.style", fill(&f.a, "red"))]);
         }
@@ -70,21 +70,34 @@ async fn equal_area_frame_order_changes_are_not_replayed_as_if_unchanged() {
     f.shutdown().await;
 }
 
+/// The agent's insertion place is the page `before` names (decision D4: an id that follows its
+/// page). Translated from HEAD's index `at: 1`, where another's insertion before the index shifted
+/// it and refused the write: now an insertion before or after leaves the place, and the write
+/// applies just before that page; the page it names going away refuses it.
 #[tokio::test(flavor = "multi_thread")]
 async fn insertion_before_an_index_refuses_but_insertion_after_applies() {
-    for before in [true, false] {
+    for change in ["before", "after", "anchor-deleted"] {
         let f = Fixture::new();
         let basis = f.basis().await;
-        f.outside(&[("page.add", json!({"at":if before {0} else {2},"name":"Colleague"}))]);
+        f.outside(&[match change {
+            "before" => ("page.add", json!({"before":f.page,"name":"Colleague"})),
+            "after" => ("page.add", json!({"name":"Colleague"})),
+            _ => ("page.delete", json!({"page":f.other_page})),
+        }]);
         let bytes = f.file();
-        let answer = f.write(basis, "page.add", json!({"at":1,"name":"Agent"})).await;
-        if before {
-            assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");
+        let answer = f.write(basis, "page.add", json!({"before":f.other_page,"name":"Agent"})).await;
+        if change == "anchor-deleted" {
+            conflict(&answer.unwrap_err(), &f.other_page, "deleted");
             assert_eq!(f.file(), bytes);
         } else {
             answer.unwrap();
             let doc = f.doc();
-            assert_eq!(doc.model().pages().iter().map(|page| page.name.as_str()).collect::<Vec<_>>(), ["Page 1", "Agent", "Other", "Colleague"]);
+            let names = doc.model().pages().iter().map(|page| page.name.clone()).collect::<Vec<_>>();
+            if change == "before" {
+                assert_eq!(names, ["Colleague", "Page 1", "Agent", "Other"]);
+            } else {
+                assert_eq!(names, ["Page 1", "Agent", "Other", "Colleague"]);
+            }
         }
         f.shutdown().await;
     }
@@ -120,7 +133,7 @@ async fn a_parents_move_refuses_a_child_move_but_allows_its_property_write() {
         f.outside(&[("element.move", json!({"ids":[f.frame],"delta":[20,0]}))]);
         let bytes = f.file();
         if moving {
-            let error = f.write(basis, "element.move", json!({"ids":[f.child],"delta":[10,0]})).await.unwrap_err();
+            let error = f.write(basis, "element.transform", json!({"ids":[f.child],"dx":10,"dy":0})).await.unwrap_err();
             conflict(&error, &f.child, "relocated");
             assert_eq!(f.file(), bytes);
         } else {

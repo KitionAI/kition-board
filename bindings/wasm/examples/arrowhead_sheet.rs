@@ -48,7 +48,7 @@ fn main() {
             for (from, to) in [([x0 + 30.0, y + 20.0], [x0 + 360.0, y + 20.0]), ([x0 + 470.0, y - 25.0], [x0 + 680.0, y + 70.0])] {
                 doc.execute(
                     "connector.add",
-                    json!({ "from": { "point": from }, "to": { "point": to }, "text": head, "startArrowhead": head, "endArrowhead": head, "style": { "strokeSize": size } }),
+                    json!({ "start": { "point": from }, "end": { "point": to }, "text": head, "startArrowhead": head, "endArrowhead": head, "style": { "strokeSize": size } }),
                 )
                 .unwrap();
             }

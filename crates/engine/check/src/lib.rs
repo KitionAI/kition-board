@@ -10,9 +10,9 @@
 //! | `board.image-no-asset` | error | `image.insert` |
 //! | `board.dangling-binding` | error | `connector.bind` |
 //! | `board.card-target-changed` | warning | `card.setTarget` |
-//! | `board.label-overflow` | warning | `element.resize` |
-//! | `board.overlapping-label` | warning | `element.move` |
-//! | `board.overlap` | warning | `layout.distribute` |
+//! | `board.label-overflow` | warning | `element.transform` |
+//! | `board.overlapping-label` | warning | `element.transform` |
+//! | `board.overlap` | warning | `arrange.distribute` |
 //! | `board.disconnected-node` | warning | `connector.add` |
 //! | `board.missing-label` | warning | `element.setText` |
 //! | `board.outside-frame` | warning | `frame.fit` |
@@ -151,7 +151,7 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<D
                 format!("The flow-chart node {} has no connector.", label(element)),
                 index,
                 id,
-                Some(("connector.add", json!({ "from": { "element": id } }))),
+                Some(("connector.add", json!({ "start": { "element": id } }))),
             ));
         }
         if let Some(parent) = element.parent.as_ref().and_then(|parent| model.element(parent)).filter(|parent| parent.kind == Kind::Frame)
@@ -180,7 +180,7 @@ fn dangling(end: &DanglingEnd, index: usize, verb: &str, after: &str) -> Diagnos
         format!("The connector's {} {verb} {}, which is not an element on this page{after}.", end.terminal, end.target.as_str()),
         index,
         end.connector.as_str(),
-        Some(("connector.bind", json!({ "id": end.connector.as_str(), "terminal": end.terminal }))),
+        Some(("connector.bind", json!({ "id": end.connector.as_str(), "end": end.terminal }))),
     )
 }
 
@@ -280,7 +280,7 @@ fn label_overflow(model: &BoardModel, element: &Element, index: usize, out: &mut
             format!("The text of {} does not fit its box by {:.0} units.", label(element), overflow),
             index,
             element.id.as_str(),
-            Some(("element.resize", json!({ "id": element.id.as_str() }))),
+            Some(("element.transform", json!({ "ids": [element.id.as_str()] }))),
         ));
     }
 }
@@ -348,7 +348,7 @@ fn pairs(model: &BoardModel, elements: &[&Element], index: usize, out: &mut Vec<
             format!("The texts {} and {} overlap.", label(a), label(b)),
             index,
             a.id.as_str(),
-            Some(("element.move", json!({ "ids": [a.id.as_str()] }))),
+            Some(("element.transform", json!({ "ids": [a.id.as_str()] }))),
         ));
     }
     let nodes = boxes(&|element| is_flow_node(element));
@@ -359,7 +359,7 @@ fn pairs(model: &BoardModel, elements: &[&Element], index: usize, out: &mut Vec<
             format!("The flow-chart nodes {} and {} overlap.", label(a), label(b)),
             index,
             a.id.as_str(),
-            Some(("layout.distribute", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "horizontal" }))),
+            Some(("arrange.distribute", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "horizontal" }))),
         ));
     }
 }

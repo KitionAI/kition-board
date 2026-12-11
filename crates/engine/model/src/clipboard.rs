@@ -15,7 +15,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kition_board_kdm::asset::ImageRef;
 use kition_board_kdm::geometry::clamp_anchor;
-use kition_board_kdm::{BoardModel, ELEMENT, Element, End, Kind, PageView, Point};
+use kition_board_kdm::{BoardModel, ELEMENT, Element, End, Frame, Kind, PageView, Point};
 use kition_kit::kdm::{ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
@@ -35,13 +35,7 @@ pub fn element_json(element: &Element) -> Value {
     out.insert("ref".into(), json!(element.id.as_str()));
     out.insert("kind".into(), json!(element.kind.as_str()));
     if let Some(position) = element.position {
-        out.insert("position".into(), position.to_object());
-    }
-    if let Some(size) = element.size {
-        out.insert("size".into(), size.to_json());
-    }
-    if element.rotation != 0.0 {
-        out.insert("rotation".into(), json!(element.rotation));
+        out.insert("frame".into(), Frame { position, size: element.size, rotation: element.rotation }.to_json());
     }
     if let Some(parent) = &element.parent {
         out.insert("parent".into(), json!(parent.as_str()));
@@ -128,9 +122,9 @@ pub fn instantiate(
             match field.as_str() {
                 "ref" | "kind" | "text" | "runs" | "parent" | "start" | "end" | "locked" => {}
                 "key" if keys == Keys::Drop => {}
-                "position" => {
-                    let point = params::point(value, "position")?;
-                    fields.insert(field.clone(), point.offset(dx, dy).to_object());
+                "frame" => {
+                    let frame = params::frame(value, "frame", kind)?;
+                    fields.insert(field.clone(), Frame { position: frame.position.offset(dx, dy), ..frame }.to_json());
                 }
                 "points" | "waypoints" => {
                     let points = params::points(value, field, 100_000)?;
@@ -153,7 +147,7 @@ pub fn instantiate(
                 }
             }
         }
-        let id = tx.create(ELEMENT, fields)?;
+        let id = kition_board_kdm::create(tx, ELEMENT, fields)?;
         if let Some(text) = item.get("text").and_then(Value::as_str).filter(|text| !text.is_empty()) {
             tx.text_insert(&id, "text", 0, text)?;
             write_runs(tx, &id, item.get("runs"))?;
@@ -269,8 +263,9 @@ pub fn paste(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value)
                 // connector's ends and bends.
                 let ends = ["start", "end"].into_iter().filter_map(|terminal| item.get(terminal).and_then(End::parse)).map(|end| end.point);
                 let points = item
-                    .get("position")
-                    .and_then(Point::parse_object)
+                    .get("frame")
+                    .and_then(Frame::parse)
+                    .map(|frame| frame.position)
                     .into_iter()
                     .chain(item.get("points").map(Point::parse_list).unwrap_or_default())
                     .chain(item.get("waypoints").map(Point::parse_list).unwrap_or_default())
@@ -294,14 +289,21 @@ pub fn paste(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value)
     Ok(created(&ids))
 }
 
-/// `element.duplicate { ids, offset? }`: copies next to the originals (offset `[24, 24]`).
+/// `edit.duplicate { ids, page?, offset? }`: copies of the elements (with what is inside frames
+/// and groups) on their page, offset `[24, 24]` by default, or on the page `page` names, in the
+/// same place by default. Answers the copies' `{ ids }`, in the order the elements were given.
 pub fn duplicate(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let ids = params::ids(params, "ids")?;
-    let (_, page) = params::elements_on_one_page(model, &ids)?;
-    let offset = params::opt_point(params, "offset")?.unwrap_or(Point::new(24.0, 24.0));
+    let (_, from) = params::elements_on_one_page(model, &ids)?;
+    let page = match params::opt_string(params, "page")? {
+        Some(page) => model.page(&ObjectId::from_string(page)).ok_or_else(|| params::not_found(format!("no page {page}")))?,
+        None => from,
+    };
+    let still = if page.id == from.id { Point::new(24.0, 24.0) } else { Point::new(0.0, 0.0) };
+    let offset = params::opt_point(params, "offset")?.unwrap_or(still);
     let payload = payload(model, &ids)?;
     let items = payload.get("elements").and_then(Value::as_array).cloned().unwrap_or_default();
-    let (made, map) = instantiate(model, tx, page, &items, offset.x, offset.y, Keys::Drop)?;
-    let pairs: Map<String, Value> = map.into_iter().map(|(from, to)| (from, json!(to.as_str()))).collect();
-    Ok(json!({ "created": edit::id_list(&made), "copies": Value::Object(pairs) }))
+    let (_, map) = instantiate(model, tx, page, &items, offset.x, offset.y, Keys::Drop)?;
+    let copies: Vec<Value> = ids.iter().filter_map(|id| map.get(id.as_str())).map(|copy| json!(copy.as_str())).collect();
+    Ok(json!({ "ids": copies }))
 }

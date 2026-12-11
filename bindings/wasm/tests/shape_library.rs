@@ -23,10 +23,10 @@ fn shape(doc: &mut BoardDocument, shape: &str) -> String {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeKind": shape, "position": [100, 100], "size": [200, 120], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": shape, "frame": { "x": 100, "y": 100, "width": 200, "height": 120 }, "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
         )
         .unwrap();
-    made["created"][0].as_str().unwrap().to_owned()
+    made["ids"][0].as_str().unwrap().to_owned()
 }
 
 #[test]
@@ -63,10 +63,10 @@ fn open_shapes_are_not_filled() {
         let made = doc
             .execute(
                 "element.add",
-                json!({ "elements": [{ "kind": "shape", "shapeKind": name, "position": [100, 100], "size": [200, 120], "fillColor": { "rgb": "#000000" }, "fillStyle": "solid" }] }),
+                json!({ "elements": [{ "kind": "shape", "shapeKind": name, "frame": { "x": 100, "y": 100, "width": 200, "height": 120 }, "fillColor": { "rgb": "#000000" }, "fillStyle": "solid" }] }),
             )
             .unwrap();
-        let svg = fragment(&doc, made["created"][0].as_str().unwrap());
+        let svg = fragment(&doc, made["ids"][0].as_str().unwrap());
         assert!(!svg.contains("fill=\"#000000\""), "{name} is filled: {svg}");
     }
 }
@@ -93,10 +93,10 @@ fn degenerate_boxes_do_not_break_a_shape() {
             let made = doc
                 .execute(
                     "element.add",
-                    json!({ "elements": [{ "kind": "shape", "shapeKind": name, "position": [10, 10], "size": size, "text": "Label" }] }),
+                    json!({ "elements": [{ "kind": "shape", "shapeKind": name, "frame": { "x": 10, "y": 10, "width": size[0], "height": size[1] }, "text": "Label" }] }),
                 )
                 .unwrap();
-            let svg = fragment(&doc, made["created"][0].as_str().unwrap());
+            let svg = fragment(&doc, made["ids"][0].as_str().unwrap());
             assert!(!svg.contains("NaN") && !svg.contains("inf"), "{name} at {size:?}: {svg}");
         }
     }
@@ -124,10 +124,10 @@ fn a_callouts_label_stays_above_its_tail() {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeKind": "callout", "position": [0, 0], "size": [200, 200], "text": "Hello" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": "callout", "frame": { "x": 0, "y": 0, "width": 200, "height": 200 }, "text": "Hello" }] }),
         )
         .unwrap();
-    let svg = fragment(&doc, made["created"][0].as_str().unwrap());
+    let svg = fragment(&doc, made["ids"][0].as_str().unwrap());
     // One line, centred in the upper three quarters (0 to 150): its baseline is near 80, where the
     // whole box would put it near 105.
     let y = first_baseline(&svg);
@@ -140,10 +140,10 @@ fn an_actors_label_is_under_its_figure() {
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeKind": "actor", "position": [0, 0], "size": [120, 200], "text": "Buyer" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": "actor", "frame": { "x": 0, "y": 0, "width": 120, "height": 200 }, "text": "Buyer" }] }),
         )
         .unwrap();
-    let svg = fragment(&doc, made["created"][0].as_str().unwrap());
+    let svg = fragment(&doc, made["ids"][0].as_str().unwrap());
     // The figure takes the top 72% (to 144); the label's line is below it and inside the box.
     let y = first_baseline(&svg);
     assert!(y > 144.0 && y < 200.0, "the label's baseline is at {y}: {svg}");
@@ -234,15 +234,15 @@ fn a_persons_shape_change_keeps_the_connector_and_one_undo_restores_both() {
         .execute_as(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [80, 120], "size": [200, 120], "text": "Report" },
-                { "kind": "shape", "position": [480, 120], "size": [160, 100], "text": "Archive" },
+                { "kind": "shape", "frame": { "x": 80, "y": 120, "width": 200, "height": 120 }, "text": "Report" },
+                { "kind": "shape", "frame": { "x": 480, "y": 120, "width": 160, "height": 100 }, "text": "Archive" },
             ] }),
             &agent,
         )
         .unwrap();
-    let (a, b) = (made["created"][0].as_str().unwrap().to_owned(), made["created"][1].as_str().unwrap().to_owned());
-    let joined = doc.execute_as("connector.add", json!({ "from": { "element": a }, "to": { "element": b } }), &agent).unwrap();
-    let connector = joined["created"][0].as_str().unwrap().to_owned();
+    let (a, b) = (made["ids"][0].as_str().unwrap().to_owned(), made["ids"][1].as_str().unwrap().to_owned());
+    let joined = doc.execute_as("connector.add", json!({ "start": { "element": a }, "end": { "element": b } }), &agent).unwrap();
+    let connector = joined["id"].as_str().unwrap().to_owned();
     let stored = |doc: &mut BoardDocument, id: &str| -> Value {
         let payload = doc.execute("edit.copy", json!({ "ids": [id] })).unwrap();
         payload["elements"].as_array().unwrap().iter().find(|element| element["ref"] == id).cloned().unwrap()

@@ -167,6 +167,8 @@ export const targetHint = (end: EndTarget): ConnectHint | null => (end.element ?
 
 /** The element ids a command's answer names as made. */
 export function createdOf(answer: Record<string, unknown> | null): string[] {
-  const ids = answer?.created
+  // A command that makes one object answers its `id`; one that makes several, their `ids`.
+  if (typeof answer?.id === 'string') return [answer.id]
+  const ids = answer?.ids
   return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []
 }

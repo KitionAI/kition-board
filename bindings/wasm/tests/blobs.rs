@@ -21,9 +21,13 @@ fn reference(bytes: &[u8]) -> String {
 /// Inserts a picture of `bytes` as the editor does once the host kept them: by reference.
 fn add_picture(doc: &mut BoardDocument, bytes: &[u8]) -> String {
     let image = json!({ "asset": reference(bytes), "mime": "image/png", "size": bytes.len(), "name": "chart.png" });
-    let answer = doc.execute("image.insert", json!({ "image": image, "position": [10, 10], "size": [100, 80], "alt": "A chart" })).unwrap();
-    assert_eq!(answer["asset"], json!(reference(bytes)));
-    answer["created"][0].as_str().unwrap().to_owned()
+    let answer =
+        doc.execute("image.insert", json!({ "image": image, "frame": { "x": 10, "y": 10, "width": 100, "height": 80 }, "alt": "A chart" })).unwrap();
+    let id = answer["id"].as_str().unwrap().to_owned();
+    // The picture holds the asset reference it was given (image.insert answers the new element's id).
+    let held = doc.model().element(&kition_kit::kdm::ObjectId::from_string(&id)).unwrap().image.clone().unwrap();
+    assert_eq!(format!("kition-asset:{}", held.hash), reference(bytes));
+    id
 }
 
 /// Whether a `.kboard` file holds only `mimetype`, `meta.json` and `content.json`: no `blobs/`
@@ -114,12 +118,7 @@ fn a_board_opens_from_a_stored_replica_without_blobs() {
     // With the file too, edits only the file has are kept.
     let file = a.save(None).unwrap();
     let mut later = BoardDocument::open("Plan.kboard", &file).unwrap();
-    later
-        .execute(
-            "element.add",
-            json!({ "elements": [{ "kind": "shape", "position": { "x": 300, "y": 300 }, "size": { "width": 50, "height": 50 } }] }),
-        )
-        .unwrap();
+    later.execute("element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 300, "y": 300, "width": 50, "height": 50 } }] })).unwrap();
     let newer_file = later.save(None).unwrap();
     let both = BoardDocument::open_with_replica("Plan.kboard", &newer_file, &snapshot, &[]).unwrap();
     assert_eq!(both.doc_id(), a.doc_id());
@@ -132,15 +131,13 @@ fn a_board_opens_from_a_stored_replica_without_blobs() {
 #[test]
 fn saves_write_the_content_the_document_holds_now() {
     let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
-    let shapes: Vec<_> =
-        (0..40).map(|x| json!({ "kind": "shape", "position": { "x": x * 30, "y": 400 }, "size": { "width": 20, "height": 20 } })).collect();
+    let shapes: Vec<_> = (0..40).map(|x| json!({ "kind": "shape", "frame": { "x": x * 30, "y": 400, "width": 20, "height": 20 } })).collect();
     doc.execute("element.add", json!({ "elements": shapes })).unwrap();
     let first = doc.save(None).unwrap();
     doc.mark_saved();
     assert_eq!(doc.save(None).unwrap(), first, "a save of the version the file holds writes the same bytes");
     let mut doc = BoardDocument::open("Plan.kboard", &first).unwrap();
-    doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": { "x": 0, "y": 0 }, "size": { "width": 50, "height": 50 } }] }))
-        .unwrap();
+    doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 50, "height": 50 } }] })).unwrap();
     let second = doc.save(None).unwrap();
     assert!(doc.dirty(), "save leaves the document dirty until mark_saved");
     doc.mark_saved();
@@ -160,7 +157,7 @@ fn a_file_holds_no_picture_bytes_whatever_pictures_come_and_go() {
     doc.add_picture(&reference(OTHER), OTHER).unwrap();
     add_picture(&mut doc, PICTURE);
     let gone = add_picture(&mut doc, OTHER);
-    doc.execute("element.delete", json!({ "ids": [gone] })).unwrap();
+    doc.execute("edit.delete", json!({ "ids": [gone] })).unwrap();
     let file = doc.save(None).unwrap();
     assert!(only_content(&file));
     assert!(!holds(&file, PICTURE) && !holds(&file, OTHER), "no picture's bytes are in the file");

@@ -24,12 +24,12 @@ fn board() -> BoardDocument {
 
 /// Creates one shape at `[x, y]` as `origin` (the person's for `None`) and answers its id.
 fn shape(doc: &mut BoardDocument, x: f64, y: f64, origin: Option<&Origin>) -> String {
-    let params = json!({ "elements": [{ "kind": "shape", "position": [x, y], "size": [40.0, 30.0] }] });
+    let params = json!({ "elements": [{ "kind": "shape", "frame": { "x": x, "y": y, "width": 40.0, "height": 30.0 } }] });
     let created = match origin {
         Some(origin) => doc.execute_as("element.add", params, origin).unwrap(),
         None => doc.execute("element.add", params).unwrap(),
     };
-    created["created"][0].as_str().unwrap().to_owned()
+    created["ids"][0].as_str().unwrap().to_owned()
 }
 
 fn has(doc: &BoardDocument, id: &str) -> bool {
@@ -156,11 +156,12 @@ fn a_merge_the_repair_takes_back_whole_records_nothing() {
         doc.execute("frame.add", json!({ "frame": { "x": 500, "y": 0, "width": 400, "height": 300 } })).unwrap()["id"].as_str().unwrap().to_owned();
     let (mut draft, base) = draft_of(&doc);
     let agent = Origin::agent("agent:test");
-    draft.execute_as("element.set", json!({ "id": mine, "set": { "parent": frame } }), &agent).unwrap();
+    // Into the frame where it is in the stacking order (just behind the frame, as before).
+    draft.execute_as("element.reparent", json!({ "ids": [mine], "parent": frame, "before": frame }), &agent).unwrap();
     let changes = __export_changes(&draft, &base.encode()).unwrap();
 
     let with_frame = state(&doc);
-    doc.execute("element.delete", json!({ "ids": [frame] })).unwrap();
+    doc.execute("edit.delete", json!({ "ids": [frame] })).unwrap();
     assert!(!has(&doc, &frame));
     let (deleted, deleted_view, version, revision) = (state(&doc), view(&doc), doc.version(), doc.revision());
     let depth = doc.session().undo_depth(UndoScope::Person);

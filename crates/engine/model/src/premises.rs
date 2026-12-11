@@ -133,6 +133,25 @@ impl Needs {
     }
 }
 
+/// The editor's command that makes the change an `element.transform` makes, with its parameters.
+fn transform_as(params: &Value) -> Option<(&'static str, Value)> {
+    let ids = params.get("ids")?.clone();
+    let given = |key: &str| params.get(key).filter(|value| !value.is_null());
+    if let Some(frame) = given("frame") {
+        let id = ids.as_array()?.first()?.clone();
+        return Some(("element.resize", json!({ "id": id, "frame": frame })));
+    }
+    if given("dx").is_some() || given("dy").is_some() {
+        let delta = json!([given("dx").cloned().unwrap_or(json!(0)), given("dy").cloned().unwrap_or(json!(0))]);
+        return Some(("element.move", json!({ "ids": ids, "delta": delta })));
+    }
+    if let Some(angle) = given("rotateBy") {
+        return Some(("element.rotate", json!({ "ids": ids, "angle": angle })));
+    }
+    // A scale: the box the elements cover, mapped into a new one (`resize_many`).
+    Some(("element.resize", json!({ "ids": ids, "frame": { "x": 0, "y": 0, "width": 1, "height": 1 } })))
+}
+
 fn ids(params: &Value, key: &str) -> Vec<ObjectId> {
     match params.get(key) {
         Some(Value::String(id)) => vec![ObjectId::from_string(id)],
@@ -159,6 +178,11 @@ pub fn object_values<'a>(params: &'a Value, path: &str) -> Vec<&'a Value> {
 /// memberships that are not ownership (Element.parent); they deliberately hold more than one
 /// container's membership, because the SDK caches derived values per changed object.
 pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, params: &Value) -> Option<Under> {
+    // The agent's transform reads what the editor's move, resize or rotate of the same change reads.
+    if command == "element.transform" {
+        let (command, params) = transform_as(params)?;
+        return under(model, active, command, &params);
+    }
     let mut needs = Needs::default();
     let mut within = Vec::new();
     let targets = crate::acts::targets(command).map(|key| ids(params, key)).unwrap_or_default();
@@ -237,7 +261,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             }
         }
         // Each root moves by what its own bounds and the others' give.
-        "layout.align" | "layout.distribute" | "layout.stack" => needs.moving(model, &targets, true, &["position"], &[]),
+        "arrange.align" | "arrange.distribute" | "layout.stack" => needs.moving(model, &targets, true, &["position"], &[]),
         "element.resize" => {
             let many = params.get("ids").is_some_and(|v| !v.is_null());
             let targets = if many { ids(params, "ids") } else { targets };
@@ -282,7 +306,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             // A rebind to an explicit anchor reads no box: the binding is the element and the
             // anchor, and the stored point is a cache derived from them (design note 1.4).
             let anchored = command == "connector.bind" && params["to"].get("anchor").is_some_and(|anchor| !anchor.is_null());
-            for path in if command == "connector.add" { &["from.element", "to.element"][..] } else { &["to.element"][..] } {
+            for path in if command == "connector.add" { &["start.element", "end.element"][..] } else { &["to.element"][..] } {
                 for value in object_values(params, path) {
                     if let Some(id) = value.as_str() {
                         if anchored {
@@ -297,7 +321,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 // An end given an anchor aims the other end, bound without one, at its outline
                 // point: the other end's anchor is the edge facing it (`aim`).
                 let anchored = |end: &str| params[end].get("anchor").is_some_and(|anchor| !anchor.is_null());
-                for (end, other) in [("from", "to"), ("to", "from")] {
+                for (end, other) in [("start", "end"), ("end", "start")] {
                     if anchored(end)
                         && !anchored(other)
                         && params[other].get("element").is_some_and(Value::is_string)
@@ -308,7 +332,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 }
             }
             for id in &targets {
-                let terminal = params["terminal"].as_str().unwrap_or("start");
+                let terminal = params["end"].as_str().unwrap_or("start");
                 let other = if terminal == "start" { "end" } else { "start" };
                 needs.add(id, ["kind", "locked"]);
                 // The end replaced: an edit of it is lost by the rebind; a refreshed cache is not.
@@ -340,6 +364,13 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 needs.root("keys");
             }
         }
+        // A new container and place in the stack: each element's lock and container (the parent
+        // and the neighbour `before` names must be there: declared objects, above).
+        "element.reparent" => {
+            for id in &targets {
+                needs.add(id, ["kind", "locked", "parent"]);
+            }
+        }
         "arrange.group" | "frame.add" => {
             let targets = if command == "frame.add" { ids(params, "children") } else { targets };
             let containers = targets.iter().any(|id| model.element(id).is_some_and(|element| element.kind.can_contain()));
@@ -359,7 +390,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 }
             }
         }
-        "element.delete" | "element.duplicate" | "edit.copy" => {
+        "edit.delete" | "edit.duplicate" | "edit.copy" => {
             for id in &targets {
                 if model.element(id).is_some_and(|element| element.kind.can_contain()) {
                     needs.root("structure");
@@ -381,16 +412,16 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 }
             }
         }
-        "element.reorder" => {
-            // `front` and `back` put the selection at an end of the page's list, in its own order;
-            // `forward` and `backward` swap each with the next or previous one.
+        "arrange.bringToFront" | "arrange.bringForward" | "arrange.sendBackward" | "arrange.sendToBack" => {
+            // To the front or back puts the selection at an end of the page's list, in its own order;
+            // forward or backward swaps each with the next or previous one.
             // A container moves with what it holds (`subtree`): which elements are inside it
             // (their `parent`, the board's structure).
             let selected = targets.clone();
             let containers = selected.iter().any(|id| model.element(id).is_some_and(|element| element.kind.can_contain()));
             let targets = crate::edit::subtree(model, &selected);
             let several = targets.len() > 1;
-            let step = matches!(params["placement"].as_str(), Some("forward" | "backward"));
+            let step = matches!(command, "arrange.bringForward" | "arrange.sendBackward");
             for id in &targets {
                 needs.add(id, ["kind"]);
             }
@@ -407,7 +438,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             if step && let Some(page) = targets.first().and_then(|id| model.page_of(id)) {
                 for id in &targets {
                     if let Some(at) = page.elements.iter().position(|item| item == id) {
-                        let (from, to) = if params["placement"] == "forward" { (at, at + 2) } else { (at.saturating_sub(1), at + 1) };
+                        let (from, to) = if command == "arrange.bringForward" { (at, at + 2) } else { (at.saturating_sub(1), at + 1) };
                         within.push(Within {
                             parent: json!(page.id.as_str()),
                             field: "elements".into(),
@@ -429,11 +460,10 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             if command == "page.add" && params.get("name").is_none() {
                 needs.root("pageCount");
             }
-            let key = if command == "page.add" { "at" } else { "to" };
-            let at = params.get(key).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok());
-            if let Some(at) = at {
-                within.push(Within { parent: json!(root_id().as_str()), field: "pages".into(), from: at, to: at, time: None });
-            } else if command == "page.move" {
+            // The place is the page `before` names (a declared object: it must still be there),
+            // or the end: no index is read, so pages others add, delete or move elsewhere leave it.
+            // The editor's one-step move (`placement`) reads the neighbour it passes.
+            if command == "page.move" && params.get("placement").is_some_and(Value::is_string) {
                 // One step: the page and the neighbour it passes.
                 let index = ids(params, "page").first().and_then(|id| model.pages().iter().position(|page| &page.id == id));
                 if let Some(index) = index {
@@ -478,7 +508,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             if let Some(page) = &page {
                 needs.add(page, std::iter::empty::<String>());
             }
-            if (matches!(command, "card.add" | "image.insert") && params.get("position").is_none()
+            if (matches!(command, "card.add" | "image.insert") && params.get("frame").is_none()
                 || matches!(command, "template.insert" | "diagram.add" | "diagram.import") && params.get("at").is_none())
                 && let Some(page) = &page
             {
@@ -605,7 +635,9 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
         _ => return None,
     }
     let mut under = Under { premises: needs.finish(), within, ..Under::default() };
-    if command == "page.move" {
+    // The editor's one-step move reads where the page is; a move before a named page (or to the
+    // end) does not.
+    if command == "page.move" && params.get("placement").is_some_and(Value::is_string) {
         for premise in &mut under.premises {
             if ids(params, "page").iter().any(|id| premise.id == json!(id.as_str())) {
                 premise.positions = Some(vec!["pages".into()]);
@@ -636,17 +668,17 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
 /// and the comment's author and text, a delete of one comment the list and the comment whole, a
 /// delete of the thread the thread whole. None moves: no position is read.
 fn thread_premises(command: &str, params: &Value) -> Vec<Premise> {
-    let Some(thread) = params.get("id").and_then(Value::as_str) else { return Vec::new() };
-    let comment = params.get("comment").and_then(Value::as_str);
+    use kition_kit::comments::{COMMENT, THREAD};
+    let Some(id) = params.get("id").and_then(Value::as_str) else { return Vec::new() };
     let none = std::iter::empty::<String>;
     let on = |id: &str| Premise::on(json!(id)).positions(none());
-    match (command, comment) {
-        ("comment.reply", _) => vec![on(thread).fields(none())],
-        ("comment.resolve", _) => vec![on(thread).fields(["resolved"])],
-        ("comment.move", _) => vec![on(thread).fields(["anchor"])],
-        ("comment.edit", Some(comment)) => vec![on(thread).fields(["comments"]), on(comment).fields(["author", "body"])],
-        ("comment.delete", Some(comment)) => vec![on(thread).fields(["comments"]), on(comment)],
-        ("comment.delete", None) => vec![on(thread)],
+    match (command, id.strip_prefix(THREAD), id.strip_prefix(COMMENT)) {
+        ("comment.reply", Some(thread), _) => vec![on(thread).fields(none())],
+        ("comment.resolve", Some(thread), _) => vec![on(thread).fields(["resolved"])],
+        ("comment.move", Some(thread), _) => vec![on(thread).fields(["anchor"])],
+        ("comment.edit", _, Some(comment)) => vec![on(comment).fields(["author", "body"])],
+        ("comment.delete", _, Some(comment)) => vec![on(comment)],
+        ("comment.delete", Some(thread), _) => vec![on(thread)],
         _ => Vec::new(),
     }
 }
@@ -674,8 +706,31 @@ fn paste_sources(model: &BoardModel, params: &Value, needs: &mut Needs) {
 }
 
 fn element_fields(element: &Element) -> Vec<String> {
-    let mut fields = crate::fields::UPDATABLE.iter().map(|field| (*field).to_owned()).collect::<Vec<_>>();
-    fields.extend(["kind", "locked", "text", "start", "end", "waypoints", "card", "image", "alt"].map(str::to_owned));
+    // Every stored field of an element: its registers (style, shape, map fields), its box and
+    // place, and its content.
+    let mut fields = kition_board_kdm::element::PLAIN_REGISTERS.iter().map(|field| (*field).to_owned()).collect::<Vec<_>>();
+    for field in crate::fields::UPDATABLE.iter().copied().chain([
+        "kind",
+        "locked",
+        "parent",
+        "key",
+        "position",
+        "size",
+        "rotation",
+        "points",
+        "text",
+        "start",
+        "end",
+        "waypoints",
+        "card",
+        "image",
+        "alt",
+        "sourceRefIds",
+    ]) {
+        if !fields.iter().any(|held| held == field) {
+            fields.push(field.to_owned());
+        }
+    }
     if element.kind == Kind::Connector {
         fields.push("~area".into());
     }

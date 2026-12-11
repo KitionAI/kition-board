@@ -193,6 +193,25 @@ pub fn geometry_in(model: &BoardModel, tx: &Tx<'_>, id: &ObjectId, fresh: &Fresh
     Some((Rect::new(position.x, position.y, position.x + size.w, position.y + size.h), rotation))
 }
 
+/// Puts the top-left corner of `id`'s box at `position` (its `position` register alone, so it
+/// merges with another writer's resize or turn).
+pub fn set_position(tx: &mut Tx<'_>, id: &ObjectId, position: Point) -> Result<()> {
+    tx.set(id, "position", position.to_object())?;
+    Ok(())
+}
+
+/// Gives `id`'s box the size `size` (its `size` register).
+pub fn set_size(tx: &mut Tx<'_>, id: &ObjectId, size: Size) -> Result<()> {
+    tx.set(id, "size", size.to_json())?;
+    Ok(())
+}
+
+/// Turns `id`'s box to `rotation` degrees (its `rotation` register).
+pub fn set_rotation(tx: &mut Tx<'_>, id: &ObjectId, rotation: f64) -> Result<()> {
+    tx.set(id, "rotation", json!(rotation))?;
+    Ok(())
+}
+
 /// Where `end` is now in the transaction: derived from its bindable target on `page` (on the
 /// target's outline, design note 1.4), else its stored point.
 pub fn end_point(model: &BoardModel, tx: &Tx<'_>, page: &ObjectId, end: &End) -> Point {
@@ -279,7 +298,7 @@ pub fn translate(tx: &mut Tx<'_>, element: &Element, dx: f64, dy: f64) -> Result
         }
         _ => {
             if let Some(position) = element.position {
-                tx.set(&element.id, "position", position.offset(dx, dy).to_object())?;
+                set_position(tx, &element.id, position.offset(dx, dy))?;
             }
         }
     }
@@ -368,7 +387,7 @@ pub fn check_key_free(model: &BoardModel, page: &PageView, key: &str, except: Op
 
 /// The JSON a command answers for created ids.
 pub fn created(ids: &[ObjectId]) -> Value {
-    json!({ "created": ids.iter().map(ObjectId::as_str).collect::<Vec<_>>() })
+    json!({ "ids": ids.iter().map(ObjectId::as_str).collect::<Vec<_>>() })
 }
 
 /// Ids as a JSON list.

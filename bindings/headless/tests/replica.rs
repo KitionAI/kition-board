@@ -36,7 +36,7 @@ fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pi
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let mut board = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
-    board.execute("image.insert", json!({ "image": picture(), "position": [0, 0] })).unwrap();
+    board.execute("image.insert", json!({ "image": picture(), "frame": { "x": 0, "y": 0, "width": 320, "height": 240 } })).unwrap();
     std::fs::write(root.join("Plan.kboard"), board.save(None).unwrap()).unwrap();
 
     let mut kit = Headless::<BoardDocument>::with_replica_port(
@@ -45,8 +45,17 @@ fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pi
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let file = kit.open(OpenRequest { file: &folder.file("Plan.kboard").unwrap(), read_only: false, create: None }).unwrap().id;
-    kit.execute(&file, "element.add", params(json!({ "elements": [{ "kind": "shape", "position": [300, 0], "text": "Idea" }] })), Origin::Agent)
-        .unwrap();
+    // The page an agent's element.add names, as the agent reads it.
+    let page = kit.describe(&file).unwrap().state["pages"][0]["id"].clone();
+    kit.execute(
+        &file,
+        "element.add",
+        params(
+            json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": 300, "y": 0, "width": 160, "height": 100 }, "text": "Idea" }] }),
+        ),
+        Origin::Agent,
+    )
+    .unwrap();
     let before = state(&mut kit, &file);
     assert_eq!(before["assets"], json!([picture()["asset"]]), "{before}");
 
@@ -71,7 +80,13 @@ fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pi
     assert!(refused.is_err(), "a board's changes carry no blobs");
 
     // The replica takes edits of its own and leaves the file's board alone.
-    kit.execute(&replica, "element.add", params(json!({ "elements": [{ "kind": "shape", "position": [600, 0] }] })), Origin::Agent).unwrap();
+    kit.execute(
+        &replica,
+        "element.add",
+        params(json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": 600, "y": 0, "width": 160, "height": 100 } }] })),
+        Origin::Agent,
+    )
+    .unwrap();
     assert_eq!(state(&mut kit, &file), before);
     assert_ne!(state(&mut kit, &replica), before);
     let saved = kit.model("model.save", json!({ "documentId": replica })).unwrap();

@@ -77,7 +77,7 @@ function bigPayload() {
     if ((k === 7 || k === 8) && last) elements.push({ ref: `e${i}`, kind: 'connector', start: { point: [0, 0], binding: { target: last, anchor: [1, 0.5] } }, end: { point: [x + 160, y + 100] } })
     else if (k >= 7) elements.push({ ref: `e${i}`, kind: 'stroke', points: Array.from({ length: 12 }, (_, j) => [x + 10 + j * 13, y + 30 + (j % 2) * 40]) })
     else {
-      elements.push({ ref: `e${i}`, kind: 'shape', shapeStyle: 'flowNode', position: { x: x + 30, y: y + 30 }, size: { width: 160, height: 80 }, text: i % 3 ? `Node ${i}` : `Review step ${i}` })
+      elements.push({ ref: `e${i}`, kind: 'shape', shapeStyle: 'flowNode', frame: { x: x + 30, y: y + 30, width: 160, height: 80 }, text: i % 3 ? `Node ${i}` : `Review step ${i}` })
       last = `e${i}`
     }
   }
@@ -290,10 +290,10 @@ try {
   const pageBefore = await personPage()
   const agentRun = await ai([
     { command: 'page.add', params: { name: 'Agent', activate: true } },
-    { command: 'element.add', params: { elements: [{ kind: 'shape', position: { x: 0, y: 0 }, size: { width: 40, height: 40 } }] } },
+    { command: 'element.add', params: { elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 40, height: 40 } }] } },
   ])
   const agentPage = agentRun.completed[0].result.page
-  const agentMade = agentRun.completed[1].result.created[0]
+  const agentMade = agentRun.completed[1].result.ids[0]
   const agentPageElements = async () => (await inspect()).pages.find((listed) => listed.id === agentPage)?.elements
   await page.waitForTimeout(300)
   step(
@@ -470,18 +470,18 @@ try {
   await until(async () => (await selected()).length === 2)
   step('a marquee selects both boxes and shows the handles', (await selected()).length === 2 && (await kit.getByTestId('board-handle-south-east').count()) === 1, JSON.stringify(await selected()))
   await drag(await screen(360, 520), await screen(490, 590), 10)
-  await until(async () => (await storedOf([right]))[0]?.size?.height > 100)
+  await until(async () => (await storedOf([right]))[0]?.frame?.height > 100)
   const [l1, r1] = [(await storedOf([left]))[0], (await storedOf([right]))[0]]
   const sx = 390 / 260
   const near = (a, b) => Math.abs(a - b) < 1.5
   step(
     'dragging a handle of the selection scales both in one element.resize',
-    near(l1.size.width, 100 * sx) && near(l1.size.height, 140) && near(r1.position.x, 100 + (310 - 100) * sx - (100 * sx) / 2) && near(r1.size.height, 140),
-    `${JSON.stringify(l1.position)} ${JSON.stringify(l1.size)} ${JSON.stringify(r1.position)} ${JSON.stringify(r1.size)}`,
+    near(l1.frame.width, 100 * sx) && near(l1.frame.height, 140) && near(r1.frame.x, 100 + (310 - 100) * sx - (100 * sx) / 2) && near(r1.frame.height, 140),
+    `${JSON.stringify(l1.frame)} ${JSON.stringify(r1.frame)}`,
   )
   await page.keyboard.press(`${mod}+z`)
-  await until(async () => near((await storedOf([right]))[0]?.size?.height ?? 0, 70))
-  step('one undo takes the whole scale back', near((await storedOf([left]))[0].size.height, 70) && near((await storedOf([right]))[0].size.height, 70))
+  await until(async () => near((await storedOf([right]))[0]?.frame?.height ?? 0, 70))
+  step('one undo takes the whole scale back', near((await storedOf([left]))[0].frame.height, 70) && near((await storedOf([right]))[0].frame.height, 70))
 
   await ai([{ command: 'element.rotate', params: { ids: [right], angle: 90 } }])
   await page.keyboard.press('Escape')
@@ -498,12 +498,12 @@ try {
   const east = await eastHandle()
   step('a rotated box shows its handles on its own edges', east && near(east.x + east.width / 2, eastAt.x) && near(east.y + east.height / 2, eastAt.y), `${JSON.stringify(east)} vs ${JSON.stringify(eastAt)}`)
   await drag(eastAt, await screen(310, 575), 8)
-  await until(async () => near((await storedOf([right]))[0]?.size?.width ?? 0, 140))
+  await until(async () => near((await storedOf([right]))[0]?.frame?.width ?? 0, 140))
   const r2 = (await storedOf([right]))[0]
   // The west handle stays on the board where it was: (310, 435).
-  const c2 = { x: r2.position.x + r2.size.width / 2, y: r2.position.y + r2.size.height / 2 }
-  const west = { x: c2.x, y: c2.y - r2.size.width / 2 }
-  step('a rotated box resizes in its own frame, the opposite handle kept', near(r2.size.width, 140) && near(r2.size.height, 70) && r2.rotation === 90 && near(west.x, 310) && near(west.y, 435), `${JSON.stringify(r2.position)} ${JSON.stringify(r2.size)} west ${JSON.stringify(west)}`)
+  const c2 = { x: r2.frame.x + r2.frame.width / 2, y: r2.frame.y + r2.frame.height / 2 }
+  const west = { x: c2.x, y: c2.y - r2.frame.width / 2 }
+  step('a rotated box resizes in its own frame, the opposite handle kept', near(r2.frame.width, 140) && near(r2.frame.height, 70) && r2.frame.rotation === 90 && near(west.x, 310) && near(west.y, 435), `${JSON.stringify(r2.position)} ${JSON.stringify(r2.size)} west ${JSON.stringify(west)}`)
   await page.keyboard.press('Escape')
 
   // 12. Frames: a shape dropped into a frame becomes its child (one element.move), dropped out it is free again.
@@ -527,14 +527,14 @@ try {
   step('a shape dropped into a frame becomes its child', (await parentOf(left)) === frameId)
   await page.keyboard.press(`${mod}+z`)
   await until(async () => (await parentOf(left)) == null)
-  const backAt = (await storedOf([left]))[0].position
+  const backAt = (await storedOf([left]))[0].frame
   step('one undo takes back the move and the parent', (await parentOf(left)) == null && near(backAt.x, 100) && near(backAt.y, 450), JSON.stringify(backAt))
   await page.keyboard.press(`${mod}+Shift+z`)
   await until(async () => (await parentOf(left)) === frameId)
   // Moving the frame takes its child along.
   await ai([{ command: 'element.move', params: { ids: [frameId], delta: [20, 0] } }])
-  await until(async () => near((await storedOf([left]))[0].position.x, 100 + 630 + 20))
-  step('moving the frame moves its child', near((await storedOf([left]))[0].position.x, 750), JSON.stringify((await storedOf([left]))[0].position))
+  await until(async () => near((await storedOf([left]))[0].frame.x, 100 + 630 + 20))
+  step('moving the frame moves its child', near((await storedOf([left]))[0].frame.x, 750), JSON.stringify((await storedOf([left]))[0].frame))
   await page.keyboard.press('Escape')
   await page.keyboard.down(mod)
   await drag(await screen(800, 530), await screen(170, 485))

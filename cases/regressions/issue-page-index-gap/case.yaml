@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-page-index-gap
 feature: board.agent.guard
-intent: An independent writer inserting before a page insertion index must refuse the stale write; inserting after the window must apply. This exposes the pinned SDK's empty-window replay defect.
+intent: An agent inserts a page before the page `before` names (an id that follows its page); an independent writer inserting a page before or after that place leaves it, and the write applies there; the named page deleted refuses the stale write.
 layer: gate
 source: {kind: synthetic, from: bindings/headless/tests/outside.rs, license: Apache-2.0}
 input: []

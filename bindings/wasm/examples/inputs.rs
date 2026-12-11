@@ -41,14 +41,14 @@ pub fn retro() -> Result<Vec<u8>, String> {
         doc.execute("page.rename", json!({ "page": first, "name": "Plan" }))?;
         let mut made = sprint(doc, None)?;
         let retro = doc.execute("page.add", json!({ "name": "Retro" }))?;
-        let retro = text_at(&retro, "/page");
+        let retro = text_at(&retro, "/id");
         let frame =
             doc.execute("frame.add", json!({ "page": retro, "frame": { "x": 0, "y": 0, "width": 640, "height": 320 }, "text": "Went well" }))?;
         let frame = text_at(&frame, "/id");
-        let sticky = json!({ "kind": "shape", "shapeStyle": "sticky", "parent": frame, "position": [40, 80], "size": [160, 120], "text": "Demo" });
+        let sticky = json!({ "kind": "shape", "shapeStyle": "sticky", "parent": frame, "frame": { "x": 40, "y": 80, "width": 160, "height": 120 }, "text": "Demo" });
         let sticky = doc.execute("element.add", json!({ "page": retro, "elements": [sticky] }))?;
         made.push(frame);
-        made.push(text_at(&sticky, "/created/0"));
+        made.push(text_at(&sticky, "/ids/0"));
         Ok(made)
     })
 }
@@ -70,16 +70,16 @@ pub fn sample() -> Result<Vec<u8>, String> {
         let shapes = doc.execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [140, 180], "size": [200, 110], "text": "Idea", "fillColor": { "preset": "yellow" }, "shapeStyle": "sticky" },
-                { "kind": "shape", "position": [520, 180], "size": [200, 110], "text": "Ship", "shapeKind": "pill", "fillColor": { "preset": "purple" } },
+                { "kind": "shape", "frame": { "x": 140, "y": 180, "width": 200, "height": 110 }, "text": "Idea", "fillColor": { "preset": "yellow" }, "shapeStyle": "sticky" },
+                { "kind": "shape", "frame": { "x": 520, "y": 180, "width": 200, "height": 110 }, "text": "Ship", "shapeKind": "pill", "fillColor": { "preset": "purple" } },
             ] }),
         )?;
         let shapes = all_created(&shapes);
         let (Some(idea), Some(ship)) = (shapes.first().cloned(), shapes.get(1).cloned()) else { return Err("no shapes".into()) };
         let frame = doc
             .execute("frame.add", json!({ "frame": { "x": 80, "y": 80, "width": 760, "height": 320 }, "text": "Plan", "children": [idea, ship] }))?;
-        let connector = doc.execute("connector.add", json!({ "from": { "element": idea }, "to": { "element": ship }, "text": "build" }))?;
-        Ok(vec![idea, ship, text_at(&frame, "/id"), text_at(&connector, "/created/0")])
+        let connector = doc.execute("connector.add", json!({ "start": { "element": idea }, "end": { "element": ship }, "text": "build" }))?;
+        Ok(vec![idea, ship, text_at(&frame, "/id"), text_at(&connector, "/id")])
     })
 }
 

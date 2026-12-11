@@ -44,9 +44,8 @@ Protocol rows.
       "elements": { "kind": "list", "of": "Element" } } },
     "Element": { "fields": {
       "kind":        { "kind": "enum", "values": ["shape", "text", "stroke", "connector", "image", "card", "frame", "group"] },
-      "position":    { "kind": "json", "optional": true },
-      "size":        { "kind": "json", "optional": true },
-      "rotation":    { "kind": "number", "optional": true },
+      "id":          { "kind": "string", "optional": true, "readOnly": true },
+      "frame":       { "kind": "map", "position": true },
       "locked":      { "kind": "boolean", "optional": true },
       "parent":      { "kind": "ref", "of": "Element", "optional": true },
       "key":         { "kind": "string", "optional": true },
@@ -99,8 +98,8 @@ The two comment types are the kition-sdk constants `COMMENT_THREAD_TYPE_JSON` an
 | Field | Kind | Values and units | Why |
 | --- | --- | --- | --- |
 | `kind` | enum | `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame`, `group`; read-only after creation | frames and groups are kinds of their own, as in both common interchange formats |
-| `position` | json | `{ "x": number, "y": number }`, board units (1 unit = 1 CSS pixel at 100%), top-left of the unrotated box, world coordinates (not relative to `parent`) | M3/H4: one register, so concurrent moves never mix x of one writer with y of another. Absent on `stroke` and `connector` (their geometry is `points` / `start`+`end`) |
-| `size` | json | `{ "width": number, "height": number }`, both ≥ 0 | M3/H4. On `text`: absent = auto width (one line per paragraph, measured with the engine's text metrics); present = fixed width: the lines wrap at `width`, and the box is `height` or the wrapped lines' height, whichever is taller (`geometry::text_size`), so a text's box always holds its text. Absent on `stroke`, `connector` |
+| `id` | string | the element's own object id, read-only | what an agent names it by: `shape:<id>` (the schema's `toolId`); repair rule V10 writes it when missing |
+| `frame` | map | members `x`, `y`, `width`?, `height`?, `rotation`?, read and written as one `{ x, y, width?, height?, rotation? }` (the canvas kits' one `frame`, decision D2), board units (1 unit = 1 CSS pixel at 100%): top-left of the unturned box in world coordinates (not relative to `parent`), its size (both ≥ 0) and its turn in degrees clockwise about its centre (absent: 0) | M3/H4: each member is its own value (section 1.3), and a command writes only the members it changes, so a concurrent move and resize both apply. On `text`: without `width` and `height` = auto width (one line per paragraph, measured with the engine's text metrics); with them = fixed width: the lines wrap at `width`, and the box is `height` or the wrapped lines' height, whichever is taller (`geometry::text_size`). Empty on `stroke`, `connector`, `group` (their geometry is `points` / `start`+`end` / their members) |
 | `start`, `end` | json | `{ "point": [x, y], "binding"?: { "target": "<element id>", "anchor": [ax, ay] } }`; `anchor` normalised to the target's unrotated box, each in [0, 1] | M3/H4: an end and its binding are one value (a concurrent rebind and drag cannot leave a binding pointing one way and a point another) |
 | `waypoints` | json | `[[x, y], ...]`, world coordinates, in path order; absent = automatic route (no bends is never stored as an empty list, M28) | multi-point connectors |
 | `labelPosition` | number | 0..1 along the route, default 0.5 | the label itself is the element's `text` |
@@ -123,13 +122,13 @@ Which fields each kind uses (others stay absent; a command refuses them with `in
 
 | kind | geometry | content | style |
 | --- | --- | --- | --- |
-| `shape` | `position`, `size`, `rotation` | `text` (label), `textFormat` | `shapeKind`, `shapeStyle`, colours, fill, dash, stroke, opacity, roundness, font fields; mind-map fields for `mindNode` |
-| `text` | `position`, `size?`, `rotation` | `text`, `textFormat` | font fields, `strokeColor` (text colour), opacity |
+| `shape` | `frame` | `text` (label), `textFormat` | `shapeKind`, `shapeStyle`, colours, fill, dash, stroke, opacity, roundness, font fields; mind-map fields for `mindNode` |
+| `text` | `frame` (width and height optional) | `text`, `textFormat` | font fields, `strokeColor` (text colour), opacity |
 | `stroke` | `points` | — | `strokeColor`, `strokeSize`, `opacity` (the highlighter is the pen with its own default style; no field marks it) |
 | `connector` | `start`, `end`, `waypoints` | `text` (label), `labelPosition` | `connectorKind`, arrowheads, `connectorRole`, `dashStyle`, `strokeSize`, `strokeColor` |
-| `image` | `position`, `size`, `rotation` | `image`, `alt` | `opacity` |
-| `card` | `position`, `size` | `card`, `text` (optional caption) | `fillColor`, `strokeColor` |
-| `frame` | `position`, `size` | `text` (title) | `fillColor`, `strokeColor` |
+| `image` | `frame` | `image`, `alt` | `opacity` |
+| `card` | `frame` (no turn) | `card`, `text` (optional caption) | `fillColor`, `strokeColor` |
+| `frame` | `frame` (no turn) | `text` (title) | `fillColor`, `strokeColor` |
 | `group` | none (bounds derived from children) | — | — |
 
 ### 1.3 Coupled geometry in one `json` register (H4, M3)
@@ -138,8 +137,7 @@ Kit-standard has no `atomic` groups (`spec/sets/model.md`: `json` is "for couple
 
 | Coupled values | Register | What a split would allow | Why the rest stays separate |
 | --- | --- | --- | --- |
-| x and y | `position` | A writer's x with another's y: a position nobody chose | — |
-| width and height | `size` | An aspect nobody chose (a resized square becomes a strip) | `size` and `position` stay separate: a concurrent move and resize both apply and give a valid box (resize from the top-left handle writes both in one transaction, so one writer still wins both) |
+| x and y; width and height | `frame` (a map: each member its own value) | A writer's x with another's y; an aspect nobody chose (a resized square becomes a strip) | A move writes `x` and `y` together and a resize `width` and `height` together, in one transaction, so two moves (or two resizes) at once collide on the same members rather than mix. The size and the position stay separate: a concurrent move and resize both apply and give a valid box (resize from the top-left handle writes both in one transaction, so one writer still wins both). The turn (`rotation`) is separate too |
 | an end's point and its binding | `start`, `end` | A binding to shape B with a point at shape A | `start` and `end` separate: a concurrent drag of each end is two people's intents, both valid |
 | route bends | `waypoints` | — (one list, replaced whole) | separate from the ends: moving a bound target changes the ends, not the bends |
 | a card's type and target | `card` | A note card naming a `.ktable` | — |
@@ -149,7 +147,7 @@ Kit-standard has no `atomic` groups (`spec/sets/model.md`: `json` is "for couple
 
 ### 1.4 Bound ends are derived
 
-Rule: **when an end has a `binding` whose target exists on the same page, every reader (the engine's view, render, export, inspect, check) computes the end point from the target's `position`, `size`, `rotation`, `shapeKind` and the `anchor`: it is the point where the ray from the target box's centre through the anchor's point leaves the target's outline; the stored `point` is ignored.** Commands still write the freshly computed `point` (so a reader of the raw KDM JSON, such as `state_json` or a third-party tool, sees a near value), but nothing depends on it being current.
+Rule: **when an end has a `binding` whose target exists on the same page, every reader (the engine's view, render, export, inspect, check) computes the end point from the target's `frame`, `shapeKind` and the `anchor`: it is the point where the ray from the target box's centre through the anchor's point leaves the target's outline; the stored `point` is ignored.** Commands still write the freshly computed `point` (so a reader of the raw KDM JSON, such as `state_json` or a third-party tool, sees a near value), but nothing depends on it being current.
 
 - The outline (`kition_board_kdm::outline::outline_point`, the one derivation every reader and every cache write goes through): the ellipse inscribed in the box for `ellipse`, `summingJunction` and `orJunction`; the polygon of `outline::POLYGONS` for a shape in that table, and the hexagon and the parallelogram with the insets they are drawn with; for the curved `document`, `delay`, `display` and `storedData`, whose curves are fixed fractions of the box, the polygon of `outline::CURVES`, each Bezier of the drawing sampled at equal steps (within 0.3% of the box of the drawn curve; used for ends only, the renderer still draws the curves); the box for every other shape (the star, cloud, heart, cylinder, pill, multiDocument, note, the single arrows, the open marks) and every other kind. Rectangles, sticky notes, frames, cards, pictures and text therefore resolve exactly to the anchor's point on the box, as they always did. An anchor at the centre, a box with a zero side, or anything not finite resolves to the anchor's point on the box.
 - The anchor stays a point on the box (`nearest_edge_anchor` picks it when a connector is dropped on an element's body, facing the other end), so a board written before ends met outlines keeps its anchors and draws its ends on the outline without any write; a save of it without edits writes the same bytes. A new `shapeKind` (`element.set`) writes the bound ends' cached points on the new outline in the same command.
@@ -215,7 +213,7 @@ Units. A board keeps its domain's units, not points (M29): it is an infinite can
 
 | Value | Unit |
 | --- | --- |
-| `position`, `size`, `points`, a connector's `start.point` and `end.point`, `waypoints`, `roundness`, `fontSize`, `Board.size`, a comment anchor's `point` | board units (1 unit = 1 CSS pixel at 100% zoom), y down; positions and points are world coordinates |
+| a `frame`, `points`, a connector's `start.point` and `end.point`, `waypoints`, `roundness`, `fontSize`, `Board.size`, a comment anchor's `point` | board units (1 unit = 1 CSS pixel at 100% zoom), y down; positions and points are world coordinates |
 | `rotation` | degrees, clockwise on the screen, about the box centre |
 | `opacity` | a fraction, 0 to 1 |
 | `labelPosition` | a fraction of the connector's route, 0 to 1 from its start |
@@ -333,7 +331,7 @@ The engine knows a target's state from a lent `host::size` on the handle (headle
 | --- | --- |
 | resolved, readable | — |
 | a board card's stored `docId` differs from the one its target board's file names now | `board.card-target-changed` (warning; fix `card.setTarget`) |
-| the host says the target does not exist | `board.card-target-missing` (error; fix `card.setTarget` or `element.delete`) |
+| the host says the target does not exist | `board.card-target-missing` (error; fix `card.setTarget` or `edit.delete`) |
 | the host lends no files, or the reader has no right to read | **no diagnostic**: the reader cannot tell missing from unreadable, and an error for every co-editor without the file would be noise |
 
 Other targets' `docId`s come only from the host (`links/resolve`), which gives them to no engine, so `board.card-target-changed` checks board cards only.
@@ -341,7 +339,7 @@ Other targets' `docId`s come only from the host (`links/resolve`), which gives t
 ### 3.4 Insertion and rename
 
 - **Insert:** the editor's card tool places a file or link card and runs `card.add`.
-- **Agent:** `board_run card.add { file: <file, access read>, kind?, view?, position?, size? }` (A28 typed parameter) or `{ url, title? }`.
+- **Agent:** `board_run card.add { page, file: <file, access read>, kind?, view?, frame? }` (A28 typed parameter) or `{ url, title? }`.
 - **Rename and move:** the host's `link.retarget { from, to }` on the board (KHP-0005 LK2) rewrites `card.target.path` of matching cards in one transaction, keeps `docId`, `view` and caption; idempotent.
 
 ### 3.5 Previews in the page
@@ -374,7 +372,7 @@ answer:   { "fragments": [ { "id", "rev", "svg", "box": [x0, y0, x1, y1], "frame
 
 | Rule | Detail |
 | --- | --- |
-| Coordinates | `svg` of a boxed kind is in the element's **local** frame: origin at `position`, unrotated. The editor places it with a transform from the page replica, so a move or rotation needs no new fragment. Connectors and strokes have world coordinates (their geometry is their appearance) |
+| Coordinates | `svg` of a boxed kind is in the element's **local** frame: origin at the frame's top-left corner, unturned. The editor places it with a transform from the page replica, so a move or rotation needs no new fragment. Connectors and strokes have world coordinates (their geometry is their appearance) |
 | `rev` (appearance revision) | moves whenever a fragment's text or box changes; an element's own position and rotation are not in a local fragment, so moving it keeps its revision; a connector's route is, so moving its target moves it. Revisions come from one counter per document and never repeat |
 | Cache | the editor caches fragments by `(id, rev)` and asks only for the visible elements whose `rev` it lacks, so panning and zooming within one LOD fetch nothing |
 | Colours | tokens are emitted as CSS custom properties with a literal fallback (`fill="var(--kb-stroke-purple, #5645d4)"`); a theme change restyles without invalidating the cache. Hex colours are literal. In the host's dark scheme `web/src/app.css` gives the properties the engine's dark palette (`style::DARK_PALETTE`: lines and text at WCAG AA on the dark paper `#1e1e1e`), and the minimap is drawn with the extra `renderScheme(scheme, x, y, scale, width, height)`; `render`, `renderArea`, `file.render` and `file.export` are always light, and nothing about the scheme is stored |
@@ -465,7 +463,7 @@ Conventions: every command has an id, title, menu path or none, shortcut or none
 | | `file.inspect`, `file.properties` | `{}` | the whole board's structure (title, pages, element counts), and its facts as `{ facts, metadata }` for File ▸ Properties… (a board has no metadata to change) |
 | | `file.render` | a view (a page, a frame, an element or an area) | a PNG for looking at the board, without changing it |
 | Links | `link.retarget` | `{ from, to }` | KHP-0005 LK2; host-run with origin `system` |
-| Comments | `comment.list` | `{ resolved?, author?, page? }` → `{ threads: [{ id, anchor, resolved, comments, page?, orphaned? }] }` | `mutates: false`; `page` is where a thread shows now, `orphaned` when its elements or page are gone |
+| Comments | `comment.list` | `{ resolved?, author? }` → `{ threads: [{ id, anchor, resolved, comments, orphaned? }] }` | `mutates: false`; `anchor.page` is where a thread shows now (its first element's page), `orphaned` when its elements or page are gone |
 | | `comment.add` | `{ anchor, body, author?, name?, created? }` → `{ thread, comment }` | anchor on elements of one page or a point of a page (1.2); written as the caller (`author` only the page's own person names); `created` now by default (`kition_board_model::comments`) |
 | | `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete` | `{ id, ... }` | a reply; a comment's new text by its author only; resolved or open again; another anchor; one comment (the last takes the thread) or the whole thread. Each writes only comment threads: one undo step, never the board's content (`collaboration.comments.commands`) |
 | Edit | `edit.undo`, `edit.redo` | `{ scope? }` | per person and per agent |

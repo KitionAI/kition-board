@@ -11,7 +11,7 @@
 use std::collections::BTreeSet;
 
 use kition_board_kdm::asset::ImageRef;
-use kition_board_kdm::{BoardModel, ELEMENT, Kind, Point, Rect, Size};
+use kition_board_kdm::{BoardModel, ELEMENT, Frame, Kind, Point, Rect, Size};
 use kition_kit::kdm::{ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
@@ -128,27 +128,25 @@ fn default_position(model: &BoardModel, page: &kition_board_kdm::PageView) -> Po
     model.content_bounds(page).map_or(Point::new(40.0, 40.0), |bounds: Rect| Point::new(bounds.x1 + 40.0, bounds.y0))
 }
 
-/// `card.add { page?, file? | url?, kind?, view?, position?, size?, caption?, title? }`.
+/// `card.add { page, file? | url?, kind?, view?, frame?, text?, title? }`.
 pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
     let title = params::opt_string(params, "title")?;
     let card = card_value(ctx, params, title)?;
-    let position = params::opt_point(params, "position")?.unwrap_or_else(|| default_position(model, page));
-    let size = match params.get("size").filter(|value| !value.is_null()) {
-        Some(size) => params::size(size, "size")?,
-        None => Size::new(320.0, 200.0),
+    let frame = match params.get("frame").filter(|value| !value.is_null()) {
+        Some(frame) => params::frame(frame, "frame", Kind::Card)?,
+        None => Frame { position: default_position(model, page), size: Some(Size::new(320.0, 200.0)), rotation: 0.0 },
     };
     let mut fields = Map::new();
     fields.insert("kind".into(), json!(Kind::Card.as_str()));
-    fields.insert("position".into(), position.to_object());
-    fields.insert("size".into(), size.to_json());
+    fields.insert("frame".into(), frame.to_json());
     fields.insert("card".into(), card.clone());
-    let id = tx.create(ELEMENT, fields)?;
+    let id = kition_board_kdm::create(tx, ELEMENT, fields)?;
     if let Some(caption) = params::opt_string(params, "text")?.filter(|caption| !caption.is_empty()) {
         tx.text_insert(&id, "text", 0, caption)?;
     }
     edit::append(tx, &page.id, &id)?;
-    Ok(json!({ "created": [id.as_str()], "card": card }))
+    Ok(json!({ "id": id.as_str() }))
 }
 
 /// `card.setTarget { id, file? | url?, kind?, view?, title? }`: the caption stays.
@@ -166,10 +164,10 @@ pub fn set_target(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &V
     Ok(json!({ "updated": [id.as_str()], "card": card }))
 }
 
-/// `image.insert { page?, image, position?, size?, alt? }`: `image` is the picture's asset reference
+/// `image.insert { page, image, frame?, alt? }`: `image` is the picture's asset reference
 /// with its properties, `{ asset: "kition-asset:<sha256>", mime, size, name?, width?, height? }`, as
 /// the host's asset store answered it. The board stores the reference, never the bytes; without
-/// `size` the picture takes its pixel size (at most 800 wide), else 320 × 240.
+/// `frame` the picture takes its pixel size (at most 800 wide), else 320 × 240.
 pub fn image_insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
     let image = params.get("image").filter(|value| !value.is_null()).ok_or_else(|| {
@@ -179,29 +177,30 @@ pub fn image_insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, para
     if image.size > MAX_IMAGE_BYTES as u64 {
         return Err(invalid(format!("the picture is larger than {MAX_IMAGE_BYTES} bytes")));
     }
-    let size = match params.get("size").filter(|value| !value.is_null()) {
-        Some(size) => params::size(size, "size")?,
-        None => match image.pixels {
-            Some((w, h)) => {
-                let scale = (800.0 / f64::from(w)).min(1.0);
-                Size::new(f64::from(w) * scale, f64::from(h) * scale)
-            }
-            None => Size::new(320.0, 240.0),
-        },
+    let frame = match params.get("frame").filter(|value| !value.is_null()) {
+        Some(frame) => params::frame(frame, "frame", Kind::Image)?,
+        None => {
+            let size = match image.pixels {
+                Some((w, h)) => {
+                    let scale = (800.0 / f64::from(w)).min(1.0);
+                    Size::new(f64::from(w) * scale, f64::from(h) * scale)
+                }
+                None => Size::new(320.0, 240.0),
+            };
+            Frame { position: default_position(model, page), size: Some(size), rotation: 0.0 }
+        }
     };
-    let position = params::opt_point(params, "position")?.unwrap_or_else(|| default_position(model, page));
     let alt = params::opt_string(params, "alt")?;
     let mut fields = Map::new();
     fields.insert("kind".into(), json!(Kind::Image.as_str()));
-    fields.insert("position".into(), position.to_object());
-    fields.insert("size".into(), size.to_json());
+    fields.insert("frame".into(), frame.to_json());
     fields.insert("image".into(), image.to_json());
     if let Some(alt) = alt {
         fields.insert("alt".into(), json!(alt));
     }
-    let id = tx.create(ELEMENT, fields)?;
+    let id = kition_board_kdm::create(tx, ELEMENT, fields)?;
     edit::append(tx, &page.id, &id)?;
-    Ok(json!({ "created": [id.as_str()], "asset": image.reference() }))
+    Ok(json!({ "id": id.as_str() }))
 }
 
 /// `image.setAlt { id, alt }`.

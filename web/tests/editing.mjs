@@ -71,10 +71,10 @@ const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGMIc73yH4QZYAwAUnYJuZK5ts8AAAAASUVORK5CYII='
 const PNG_REF = `kition-asset:${createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex')}`
 
-/** A stored element's box, whichever form its position and size take. */
+/** A stored element's box, its `frame`. */
 const boxOf = (element) => {
-  const [x, y] = Array.isArray(element?.position) ? element.position : [element?.position?.x, element?.position?.y]
-  const [w, h] = Array.isArray(element?.size) ? element.size : [element?.size?.width, element?.size?.height]
+  const [x, y] = [element?.frame?.x, element?.frame?.y]
+  const [w, h] = [element?.frame?.width, element?.frame?.height]
   return [x, y, w, h].every(Number.isFinite) ? { x, y, w, h } : null
 }
 const near = (a, b, tolerance = 1) => Number.isFinite(a) && Math.abs(a - b) <= tolerance
@@ -152,17 +152,17 @@ try {
       params: {
         page: shownPage,
         elements: [
-          { kind: 'shape', position: { x: 60, y: 60 }, size: { width: 140, height: 90 }, text: 'A' },
-          { kind: 'shape', position: { x: 60, y: 300 }, size: { width: 120, height: 80 }, text: 'B' },
-          { kind: 'shape', position: { x: 300, y: 300 }, size: { width: 120, height: 80 }, text: 'C' },
-          { kind: 'shape', position: { x: 60, y: 480 }, size: { width: 120, height: 80 }, text: 'D' },
+          { kind: 'shape', frame: { x: 60, y: 60, width: 140, height: 90 }, text: 'A' },
+          { kind: 'shape', frame: { x: 60, y: 300, width: 120, height: 80 }, text: 'B' },
+          { kind: 'shape', frame: { x: 300, y: 300, width: 120, height: 80 }, text: 'C' },
+          { kind: 'shape', frame: { x: 60, y: 480, width: 120, height: 80 }, text: 'D' },
         ],
       },
     },
   ])
-  const [a, b, c, d] = setup.completed[0].result.created
-  const joined = await ai([{ command: 'connector.add', params: { page: shownPage, from: { element: b }, to: { element: c } } }])
-  const connector = joined.completed[0].result.created[0]
+  const [a, b, c, d] = setup.completed[0].result.ids
+  const joined = await ai([{ command: 'connector.add', params: { page: shownPage, start: { element: b }, end: { element: c } } }])
+  const connector = joined.completed[0].result.id
   await until(async () => (await shown()).length === 5)
 
   // 1. Cmd/Ctrl+C then V: one copy, selected, as one command; one undo takes it away.
@@ -498,17 +498,17 @@ try {
       params: {
         page: marksPage,
         elements: [
-          { kind: 'shape', position: { x: 80, y: 120 }, size: { width: 200, height: 120 }, text: 'Report' },
-          { kind: 'shape', position: { x: 480, y: 120 }, size: { width: 160, height: 100 }, text: 'Archive' },
-          { kind: 'shape', position: { x: 80, y: 400 }, size: { width: 360, height: 120 }, text: 'Ship the plan' },
-          { kind: 'shape', position: { x: 520, y: 400 }, size: { width: 240, height: 120 }, text: '**Notes**', textFormat: 'markdown' },
+          { kind: 'shape', frame: { x: 80, y: 120, width: 200, height: 120 }, text: 'Report' },
+          { kind: 'shape', frame: { x: 480, y: 120, width: 160, height: 100 }, text: 'Archive' },
+          { kind: 'shape', frame: { x: 80, y: 400, width: 360, height: 120 }, text: 'Ship the plan' },
+          { kind: 'shape', frame: { x: 520, y: 400, width: 240, height: 120 }, text: '**Notes**', textFormat: 'markdown' },
         ],
       },
     },
   ])
-  const [rectangle, archive, labelled, markdown] = madeForMarks.completed[0].result.created
-  const joinedForShape = await ai([{ command: 'connector.add', params: { page: marksPage, from: { element: rectangle }, to: { element: archive } } }])
-  const shapeConnector = joinedForShape.completed[0].result.created[0]
+  const [rectangle, archive, labelled, markdown] = madeForMarks.completed[0].result.ids
+  const joinedForShape = await ai([{ command: 'connector.add', params: { page: marksPage, start: { element: rectangle }, end: { element: archive } } }])
+  const shapeConnector = joinedForShape.completed[0].result.id
   await until(async () => (await shown()).length === 5)
   const shapeKind = kit.getByTestId('board-style-shapeKind')
 
@@ -648,14 +648,14 @@ try {
       params: {
         page: fixesPage,
         elements: [
-          { kind: 'shape', position: { x: 60, y: 80 }, size: { width: 200, height: 100 }, text: 'xx' },
-          { kind: 'shape', position: { x: 320, y: 80 }, size: { width: 200, height: 100 }, text: 'yy' },
-          { kind: 'shape', position: { x: 580, y: 80 }, size: { width: 200, height: 100 }, text: '😀😀' },
+          { kind: 'shape', frame: { x: 60, y: 80, width: 200, height: 100 }, text: 'xx' },
+          { kind: 'shape', frame: { x: 320, y: 80, width: 200, height: 100 }, text: 'yy' },
+          { kind: 'shape', frame: { x: 580, y: 80, width: 200, height: 100 }, text: '😀😀' },
         ],
       },
     },
   ])
-  const [runX, runY, runEmoji] = madeForFixes.completed[0].result.created
+  const [runX, runY, runEmoji] = madeForFixes.completed[0].result.ids
   await until(async () => (await shown()).length === 3)
   /**
    * Opens the label at world point (x, y), selects its last character with the keys, marks it with
@@ -723,8 +723,8 @@ try {
   // 16. A link address with its scheme in capitals (regressions/issue-link-scheme): "docs" in "Read
   // the docs" linked to HTTPS://Example.com/Docs, then "Read" made bold, one commit: the link is
   // stored with https in lower case and the bold made after it is stored too, with no notice.
-  const madeForScheme = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 60, y: 260 }, size: { width: 300, height: 100 }, text: 'Read the docs' }] } }])
-  const [schemed] = madeForScheme.completed[0].result.created
+  const madeForScheme = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', frame: { x: 60, y: 260, width: 300, height: 100 }, text: 'Read the docs' }] } }])
+  const [schemed] = madeForScheme.completed[0].result.ids
   await until(async () => (await shown()).includes(schemed))
   const schemeOpened = await openLabel(210, 280)
   await editor.evaluate((field) => field.setSelectionRange(9, 13))
@@ -765,8 +765,8 @@ try {
   // focus to the field; a click on the empty canvas then commits and closes the box (nothing linked,
   // the text kept), and the canvas takes presses again (the empty canvas clears the selection, the
   // shape is selected).
-  const madeForField = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 420, y: 260 }, size: { width: 300, height: 100 }, text: 'Close the box' }] } }])
-  const [closing] = madeForField.completed[0].result.created
+  const madeForField = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', frame: { x: 420, y: 260, width: 300, height: 100 }, text: 'Close the box' }] } }])
+  const [closing] = madeForField.completed[0].result.ids
   await until(async () => (await shown()).includes(closing))
   const fieldOpened = await openLabel(570, 280)
   await editor.evaluate((field) => field.setSelectionRange(0, 5))
@@ -796,8 +796,8 @@ try {
   // 18. Cmd/Ctrl+X and Delete on a locked shape (regressions/issue-locked-cut-key): as the canvas
   // menu has Cut and Delete off, the keys do nothing: the shape stays and stays selected.
   await page.keyboard.press('Escape')
-  const madeLocked = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', position: { x: 60, y: 420 }, size: { width: 160, height: 80 }, text: 'Kept' }] } }])
-  const [kept] = madeLocked.completed[0].result.created
+  const madeLocked = await ai([{ command: 'element.add', params: { page: fixesPage, elements: [{ kind: 'shape', frame: { x: 60, y: 420, width: 160, height: 80 }, text: 'Kept' }] } }])
+  const [kept] = madeLocked.completed[0].result.ids
   await until(async () => (await shown()).includes(kept))
   await ai([{ command: 'element.lock', params: { ids: [kept], locked: true } }])
   // Once the lock is on the page, the shape's menu offers Unlock.

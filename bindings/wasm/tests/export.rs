@@ -13,8 +13,8 @@ fn board() -> (BoardDocument, String) {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "position": [0, 0], "size": [160, 100], "text": "Idea", "fillColor": { "preset": "purple" } },
-            { "kind": "shape", "position": [300, 200], "size": [100, 100], "shapeKind": "ellipse" },
+            { "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 100 }, "text": "Idea", "fillColor": { "preset": "purple" } },
+            { "kind": "shape", "frame": { "x": 300, "y": 200, "width": 100, "height": 100 }, "shapeKind": "ellipse" },
         ] }),
     )
     .unwrap();
@@ -64,8 +64,9 @@ fn a_frame_exports_alone_and_bad_requests_are_refused() {
     let (_, svg) = export(&mut doc, json!({ "format": "svg", "frame": frame }));
     assert!(!String::from_utf8(svg).unwrap().to_ascii_lowercase().contains("#ece9fb"), "what is outside the frame is left out");
     // Too large at its scale, a PNG is refused, or drawn smaller with `fit`.
-    let big = doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 0], "size": [40000, 100] }] })).unwrap();
-    assert!(big["created"].is_array());
+    let big =
+        doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 40000, "height": 100 } }] })).unwrap();
+    assert!(big["ids"].is_array());
     assert!(doc.execute("file.export", json!({ "format": "png", "scale": 1 })).unwrap_err().starts_with("invalid-params"));
     let (fitted, _) = export(&mut doc, json!({ "format": "png", "scale": 1, "fit": true }));
     assert!(fitted["width"].as_f64().unwrap() <= 16384.0, "{fitted}");
@@ -91,7 +92,7 @@ fn a_damaged_picture_is_drawn_as_missing_in_a_pdf() {
     let damaged = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, damaged).unwrap();
     let reference = format!("kition-asset:{}", kition_kit::session::sha256_hex(&damaged));
     let image = json!({ "asset": reference, "mime": "image/png", "size": damaged.len(), "pixelWidth": 2, "pixelHeight": 2 });
-    doc.execute("image.insert", json!({ "image": image, "position": [0, 400] })).unwrap();
+    doc.execute("image.insert", json!({ "image": image, "frame": { "x": 0, "y": 400, "width": 320, "height": 240 } })).unwrap();
     // The editor hands the engine the bytes it read from the host's store.
     assert!(doc.add_picture(&reference, &damaged).unwrap());
     let (_, bytes) = export(&mut doc, json!({ "format": "pdf" }));
@@ -111,8 +112,12 @@ fn pdf_pages(bytes: &[u8]) -> usize {
 #[test]
 fn common_pages_and_format_parameters() {
     let (mut doc, frame) = board();
-    let second = doc.execute("page.add", json!({ "name": "Later" })).unwrap()["page"].as_str().unwrap().to_owned();
-    doc.execute("element.add", json!({ "page": second, "elements": [{ "kind": "shape", "position": [0, 0], "size": [100, 100] }] })).unwrap();
+    let second = doc.execute("page.add", json!({ "name": "Later" })).unwrap()["id"].as_str().unwrap().to_owned();
+    doc.execute(
+        "element.add",
+        json!({ "page": second, "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 } }] }),
+    )
+    .unwrap();
     let (_, both) = export(&mut doc, json!({ "format": "pdf", "pages": "1-2" }));
     assert_eq!(pdf_pages(&both), 2, "a range is one PDF page per board page");
     let (_, one) = export(&mut doc, json!({ "format": "pdf", "pages": "2" }));
@@ -171,7 +176,7 @@ fn print_answers_the_pages_as_one_pdf() {
 #[test]
 fn inspect_and_properties_read_the_board() {
     let (mut doc, _) = board();
-    let second = doc.execute("page.add", json!({ "name": "Later", "activate": true })).unwrap()["page"].as_str().unwrap().to_owned();
+    let second = doc.execute("page.add", json!({ "name": "Later", "activate": true })).unwrap()["id"].as_str().unwrap().to_owned();
     let inspected = doc.execute("file.inspect", json!({})).unwrap();
     assert_eq!(inspected["pages"].as_array().map(Vec::len), Some(2));
     assert_eq!(inspected["pages"][1]["id"].as_str(), Some(second.as_str()));
@@ -186,6 +191,9 @@ fn inspect_and_properties_read_the_board() {
         .collect();
     assert!(facts.contains(&("Pages".to_owned(), "2".to_owned())), "{facts:?}");
     assert!(facts.contains(&("Frames".to_owned(), "1".to_owned())), "{facts:?}");
-    assert_eq!(properties["metadata"], json!({}));
-    assert!(doc.execute("file.properties", json!({ "set": { "title": "x" } })).unwrap_err().starts_with("invalid-params"));
+    // What `set` changes, the title (decision: file.properties {set: {title}}).
+    assert_eq!(properties["metadata"], json!({ "title": doc.model().title() }));
+    let set = doc.execute("file.properties", json!({ "set": { "title": "Launch plan" } })).unwrap();
+    assert_eq!(set["metadata"], json!({ "title": "Launch plan" }));
+    assert!(doc.execute("file.properties", json!({ "set": { "author": "x" } })).unwrap_err().starts_with("invalid-params"));
 }

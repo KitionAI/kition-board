@@ -172,6 +172,9 @@ const NUDGE_IDLE = 2000
 type Active = { gesture: Gesture; pointerId: number; start: Point; dragging: boolean; svg: Element; before: readonly string[]; waiting?: boolean; finishAt?: PointerInput; dropLease?: () => void }
 
 /** Where the overlay draws the selection's frame and the hover outline (board coordinates), for the tests' `overlay()`. */
+/** The shared stacking-order command of each place an element can go (the commands standard's ids). */
+const ORDER_COMMAND = { front: 'arrange.bringToFront', forward: 'arrange.bringForward', backward: 'arrange.sendBackward', back: 'arrange.sendToBack' } as const
+
 type OverlayInfo = { selection: { box: Rect; rotation: number } | null; hover: { id: string; box: Rect } | null; handles: number }
 
 /** How far `p` is from the edge of the box `r` turned by `rotation` (0 on it, inside or out). */
@@ -971,9 +974,9 @@ export function BoardCanvas(props: Props) {
         const style = current.style ?? {}
         // A fixed-width text stores its width and one line's height: its box grows with its lines.
         const lineHeight = Number(style.fontSize ?? textDefaults.current.fontSize) * textDefaults.current.ratio
-        const size = current.width != null ? { size: [current.width, lineHeight] } : {}
-        void commit('element.add', { elements: [{ kind: 'text', position: [at.x, at.y], text: value, ...styleParams(style), ...size, ...(parent ? { parent } : {}) }] }).then(async (answer) => {
-          const created = (answer?.created as string[] | undefined) ?? []
+        const frame = current.width != null ? { x: at.x, y: at.y, width: current.width, height: lineHeight } : { x: at.x, y: at.y }
+        void commit('element.add', { elements: [{ kind: 'text', frame, text: value, ...styleParams(style), ...(parent ? { parent } : {}) }] }).then(async (answer) => {
+          const created = (answer?.ids as string[] | undefined) ?? []
           if (created.length === 1) afterEdit.current = created[0]
           if (created.length) latest.current.onSelection(created)
           if (created.length === 1 && marks.length) await commitMarks(created[0], value, marks)
@@ -999,10 +1002,10 @@ export function BoardCanvas(props: Props) {
   /** Adds a branch to `node` (a child, or with `sibling` a sibling), selects it and opens its text. */
   const growMap = useCallback(
     (node: string, sibling: boolean, side?: 'left' | 'right') => {
-      const params: Record<string, unknown> = { node }
+      const params: Record<string, unknown> = { id: node }
       if (side) params.side = side
       void commit(sibling ? 'mindmap.addSibling' : 'mindmap.addChild', params).then((answer) => {
-        const made = typeof answer?.node === 'string' ? answer.node : null
+        const made = typeof answer?.id === 'string' ? answer.id : null
         if (!made) return
         latest.current.onSelection([made])
         window.setTimeout(() => openText(made), 0)
@@ -1017,7 +1020,7 @@ export function BoardCanvas(props: Props) {
     if (latest.current.readOnly || editingNow.current || active.current || ids.length !== 1) return
     const graph = isMindNode(sync.view.elements.get(ids[0])) ? graphOf(sync.view, ids[0]) : null
     if (!graph || graph.root === ids[0] || !(graph.map.children.get(ids[0])?.length ?? 0) || sync.view.elements.get(ids[0])?.locked) return
-    void commit('mindmap.collapse', { node: ids[0] })
+    void commit('mindmap.collapse', { id: ids[0], collapsed: !sync.view.elements.get(ids[0])?.mindMapCollapsed })
   }
   const foldRef = useRef(fold)
   foldRef.current = fold
@@ -1049,9 +1052,9 @@ export function BoardCanvas(props: Props) {
   /** Cut: nothing at all (no copy, the selection kept) when something in it is locked. */
   const cutIds = (ids: readonly string[]) => {
     if (lockedIn(ids)) return
-    const key = boardScope(sync.view, page, 'element.delete', { ids })
+    const key = boardScope(sync.view, page, 'edit.delete', { ids })
     void withObjectLease(host, key, async () => {
-      if (await clipboard.copy(latest.current.query, ids)) await commit('element.delete', { ids: [...ids] })
+      if (await clipboard.copy(latest.current.query, ids)) await commit('edit.delete', { ids: [...ids] })
     })
   }
   /**
@@ -1186,7 +1189,7 @@ export function BoardCanvas(props: Props) {
     latest.current.onSelection([...new Set((pageView?.elements ?? []).map((id) => sync.view.selectable(id)))])
   }
   const duplicateIds = (ids: readonly string[], offset?: Point, done?: () => void) => {
-    void commit('element.duplicate', { ids: [...ids], ...(offset ? { offset: [offset.x, offset.y] } : {}) }, done).then((answer) => selectMade(createdOf(answer)))
+    void commit('edit.duplicate', { ids: [...ids], ...(offset ? { offset: [offset.x, offset.y] } : {}) }, done).then((answer) => selectMade(createdOf(answer)))
   }
   /**
    * Deletes `ids` in one element.delete (one undo step). A mind-map node goes with everything below
@@ -1197,13 +1200,13 @@ export function BoardCanvas(props: Props) {
     if (lockedIn(doomed)) return
     const lone = ids.length === 1 && isMindNode(sync.view.elements.get(ids[0])) ? graphOf(sync.view, ids[0]) : null
     const parent = lone ? (lone.map.parent.get(ids[0]) ?? null) : null
-    void commit('element.delete', { ids: doomed }).then((answer) => {
+    void commit('edit.delete', { ids: doomed }).then((answer) => {
       if (answer && parent && sync.view.elements.has(parent)) latest.current.onSelection([parent])
     })
   }
   const groupIds = (ids: readonly string[]) => {
     void commit('arrange.group', { ids: [...ids] }).then((answer) => {
-      if (typeof answer?.group === 'string') latest.current.onSelection([answer.group])
+      if (typeof answer?.id === 'string') latest.current.onSelection([answer.id])
     })
   }
   /** The groups among `ids` taken apart; their members stay selected with the rest (as a new group is). */
@@ -1211,8 +1214,8 @@ export function BoardCanvas(props: Props) {
     const groups = ids.filter((id) => sync.view.elements.get(id)?.kind === 'group')
     if (!groups.length) return
     const others = ids.filter((id) => !groups.includes(id))
-    void commit('arrange.ungroup', { groupIds: groups }).then((answer) => {
-      const members = Array.isArray(answer?.members) ? answer.members.filter((id): id is string => typeof id === 'string') : []
+    void commit('arrange.ungroup', { ids: groups }).then((answer) => {
+      const members = Array.isArray(answer?.ids) ? answer.ids.filter((id): id is string => typeof id === 'string') : []
       if (members.length) latest.current.onSelection([...others, ...members].filter((id) => sync.view.elements.has(id)))
     })
   }
@@ -1272,7 +1275,7 @@ export function BoardCanvas(props: Props) {
       return
     }
     setDraft(null)
-    const element: Record<string, unknown> = { kind: 'shape', shapeKind: shape, position: [made.x0, made.y0], size: [made.x1 - made.x0, made.y1 - made.y0], ...styleParams(styleFor('shape', latest.current.drawStyle)) }
+    const element: Record<string, unknown> = { kind: 'shape', shapeKind: shape, frame: { x: made.x0, y: made.y0, width: made.x1 - made.x0, height: made.y1 - made.y0 }, ...styleParams(styleFor('shape', latest.current.drawStyle)) }
     const parent = frameUnder(center(made))
     if (parent) element.parent = parent
     container.current?.focus({ preventScroll: true })
@@ -1305,7 +1308,7 @@ export function BoardCanvas(props: Props) {
       case 'forward':
       case 'backward':
       case 'back':
-        void commit('element.reorder', { ids, placement: action })
+        void commit(ORDER_COMMAND[action], { ids })
         break
       case 'group':
         groupIds(ids)
@@ -2180,12 +2183,11 @@ export function BoardCanvas(props: Props) {
     },
     align: (edge) => {
       // The bar's six edges: three line up across (horizontal), three up and down (vertical).
-      const across = edge === 'left' || edge === 'center' || edge === 'right'
-      void commit('layout.align', { ids: [...selection], ...(across ? { horizontal: edge } : { vertical: edge === 'middle' ? 'center' : edge }) })
+      void commit('arrange.align', { ids: [...selection], edge })
       backToCanvas()
     },
     distribute: (axis) => {
-      void commit('layout.distribute', { ids: [...selection], axis })
+      void commit('arrange.distribute', { ids: [...selection], axis })
       backToCanvas()
     },
     tidy: () => {
@@ -2201,7 +2203,7 @@ export function BoardCanvas(props: Props) {
       backToCanvas()
     },
     order: (placement) => {
-      void commit('element.reorder', { ids: [...selection], placement })
+      void commit(ORDER_COMMAND[placement], { ids: [...selection] })
       backToCanvas()
     },
     remove: () => {
@@ -2450,7 +2452,7 @@ export function BoardCanvas(props: Props) {
                       event.stopPropagation()
                       if (!single) return
                       if (control.kind === 'add') growMap(single.id, false, lane.direction === 'down' ? undefined : lane.direction)
-                      else void commit('mindmap.collapse', { node: single.id })
+                      else void commit('mindmap.collapse', { id: single.id, collapsed: !sync.view.elements.get(single.id)?.mindMapCollapsed })
                     }}
                   >
                     <circle cx={control.center.x} cy={control.center.y} r={17 * px} fill="transparent" />
@@ -2519,7 +2521,8 @@ export function BoardCanvas(props: Props) {
           styleBar={styleBar}
           onStyle={styleEdited}
           commitRef={commitEditor}
-          live={liveText && editing.id ? {
+          // A connector's label is written once, by connector.setLabel, when the field commits.
+          live={liveText && editing.id && editing.kind !== 'connector' ? {
             text: sync.view.elements.get(editing.id)?.text ?? '',
             write: (baseText, text) => commit('element.setText', { id: editing.id, baseText, text }),
           } : undefined}

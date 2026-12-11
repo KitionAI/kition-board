@@ -225,10 +225,10 @@ try {
     await drag(await screen(x0, y0), await screen(x0 + w, y0 + h))
     return newest(count + 1)
   }
-  /** A stored element's box, whichever form its position and size take. */
+  /** A stored element's box, its `frame`. */
   const boxOf = (element) => {
-    const [x, y] = Array.isArray(element?.position) ? element.position : [element?.position?.x, element?.position?.y]
-    const [w, h] = Array.isArray(element?.size) ? element.size : [element?.size?.width, element?.size?.height]
+    const [x, y] = [element?.frame?.x, element?.frame?.y]
+    const [w, h] = [element?.frame?.width, element?.frame?.height]
     return [x, y, w, h].every(Number.isFinite) ? { cx: x + w / 2, cy: y + h / 2, hw: w / 2, hh: h / 2 } : null
   }
   const diamond = await drawShape('diamond', 420, 120, 200, 120)

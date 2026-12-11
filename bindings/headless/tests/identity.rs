@@ -44,17 +44,17 @@ fn board() -> Vec<u8> {
         .execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [0, 0], "text": "Kept" },
-                { "kind": "shape", "position": [300, 0], "text": "Also kept" },
-                { "kind": "shape", "position": [600, 0], "text": SECRET },
+                { "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 100 }, "text": "Kept" },
+                { "kind": "shape", "frame": { "x": 300, "y": 0, "width": 160, "height": 100 }, "text": "Also kept" },
+                { "kind": "shape", "frame": { "x": 600, "y": 0, "width": 160, "height": 100 }, "text": SECRET },
             ] }),
         )
         .unwrap();
-    let secret = made["created"][2].clone();
+    let secret = made["ids"][2].clone();
     let first = doc.save(None).unwrap();
     let mut doc = BoardDocument::open("Plan.kboard", &first).unwrap();
     let before = doc.session().version();
-    doc.execute("element.delete", json!({ "ids": [secret] })).unwrap();
+    doc.execute("edit.delete", json!({ "ids": [secret] })).unwrap();
     let saved = doc.save(None).unwrap();
     assert!(holds(&doc.session().export_changes(&before).unwrap(), SECRET), "the control: the session's change log holds the deleted text");
     let mut parts = kition_board_kboard::read(&saved).unwrap();
@@ -134,7 +134,12 @@ async fn a_board_tells_its_identity_and_forks_into_a_new_document_without_histor
     // The fork edits, saves and opens again as any board, under its own id.
     let mut opened = BoardDocument::open("Fork.kboard", &fork_bytes).unwrap();
     assert_eq!(opened.doc_id(), fork_id);
-    opened.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 300], "text": "New" }] })).unwrap();
+    opened
+        .execute(
+            "element.add",
+            json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 300, "width": 160, "height": 100 }, "text": "New" }] }),
+        )
+        .unwrap();
     let edited = opened.save(None).unwrap();
     let reopened = BoardDocument::open("Fork.kboard", &edited).unwrap();
     assert_eq!((reopened.doc_id(), reopened.model().element_count()), (fork_id.clone(), opened.model().element_count()));
@@ -154,7 +159,12 @@ async fn a_board_tells_its_identity_and_forks_into_a_new_document_without_histor
     assert_eq!(objects(&kit, "Again.kboard").await, objects(&kit, "Plan.kboard").await);
     let again_bytes = std::fs::read(dir.join("Again.kboard")).unwrap();
     let mut again_doc = BoardDocument::open("Again.kboard", &again_bytes).unwrap();
-    again_doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [300, 300], "text": "Again" }] })).unwrap();
+    again_doc
+        .execute(
+            "element.add",
+            json!({ "elements": [{ "kind": "shape", "frame": { "x": 300, "y": 300, "width": 160, "height": 100 }, "text": "Again" }] }),
+        )
+        .unwrap();
     let again_edited = again_doc.save(None).unwrap();
     let again_reopened = BoardDocument::open("Again.kboard", &again_edited).unwrap();
     assert_eq!(again_reopened.doc_id(), again, "and keeps its id after an edit, a save and a reopen");

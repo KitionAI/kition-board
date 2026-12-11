@@ -256,8 +256,28 @@ impl BoardDocument {
                 fact("Connectors", count(Kind::Connector).to_string()),
                 fact("Pictures", count(Kind::Image).to_string()),
             ],
-            "metadata": {},
+            "metadata": { "title": model.title() },
         }))
+    }
+
+    /// `file.properties { set: { title } }`: the board's title, one step of the caller; answers the
+    /// properties as a read does.
+    fn set_properties(&mut self, params: &Value, origin: &Origin) -> Result<Value, String> {
+        let set = params.get("set").and_then(Value::as_object).ok_or("invalid-params: `set` is { title }")?;
+        if let Some(other) = set.keys().filter(|key| *key != "title").min() {
+            return Err(format!("invalid-params: `set.{other}` is not a property of a board: `set` is {{ title }}"));
+        }
+        let title = set.get("title").and_then(Value::as_str).ok_or("invalid-params: `set.title` is the board's title, a string")?;
+        if title.trim().is_empty() || title.chars().count() > 500 {
+            return Err("invalid-params: `set.title` is 1 to 500 characters, not blank".into());
+        }
+        let title = title.to_owned();
+        let (_, damage) = self.session.execute(origin, |_, tx| {
+            tx.set(&kition_board_kdm::root_id(), "title", json!(title))?;
+            Ok(json!({}))
+        })?;
+        self.changed(&damage);
+        self.file_properties(params)
     }
 
     /// The asset references (`kition-asset:<sha256>`) the board's pictures name, sorted.
@@ -280,6 +300,30 @@ impl BoardDocument {
         let hash = kition_kit::kdm::asset::asset_hash_of(reference)
             .ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?;
         self.blobs.insert(hash, bytes)
+    }
+
+    /// `id` (a replica id) as an agent reads it when it names a page or an element, live or
+    /// deleted: `page:…`, `shape:…` (the schema's tool ids); any other value as it is.
+    fn typed(&self, id: &mut Value) {
+        let Some(text) =
+            id.as_str().filter(|text| !text.starts_with(kition_board_model::ids::SHAPE) && !text.starts_with(kition_board_model::ids::PAGE))
+        else {
+            return;
+        };
+        let object = ObjectId::from_string(text);
+        let model = self.session.model();
+        let ty = if model.page(&object).is_some() {
+            Some(kition_board_kdm::PAGE.to_owned())
+        } else if model.element(&object).is_some() {
+            Some(kition_board_kdm::ELEMENT.to_owned())
+        } else {
+            self.session.replica().object_type(&object).ok()
+        };
+        match ty.as_deref() {
+            Some(kition_board_kdm::PAGE) => *id = json!(kition_board_model::ids::page(text)),
+            Some(kition_board_kdm::ELEMENT) => *id = json!(kition_board_model::ids::shape(text)),
+            _ => {}
+        }
     }
 
     /// The version the session is at, encoded (for tests and hosts).
@@ -312,22 +356,61 @@ impl KitDocument for BoardDocument {
             let premises = touches
                 .into_iter()
                 .map(|touch| kition_kit::Premise {
-                    id: Value::String(touch.id),
+                    id: {
+                        let mut id = Value::String(touch.id);
+                        self.typed(&mut id);
+                        id
+                    },
                     fields: touch.fields.map(|fields| fields.into_iter().collect()),
                     ..Default::default()
                 })
                 .collect();
             return Ok(Some(kition_kit::Under { premises, ..Default::default() }));
         }
-        Ok(kition_board_model::premises::under(self.model(), self.active_page().map(|page| &page.id), command, params))
+        // The guard asks for an agent's step: its objects named by their typed ids (`shape:…`,
+        // `page:…`), as the answer names them too (the schema's tool ids).
+        let params = kition_board_model::ids::lenient(command, params);
+        let under = kition_board_model::premises::under(self.model(), self.active_page().map(|page| &page.id), command, &params);
+        Ok(under.map(|mut under| {
+            for premise in &mut under.premises {
+                self.typed(&mut premise.id);
+            }
+            under.objects.iter_mut().for_each(|id| self.typed(id));
+            for within in &mut under.within {
+                self.typed(&mut within.parent);
+            }
+            for order in &mut under.orders {
+                self.typed(&mut order.parent);
+                order.objects.iter_mut().for_each(|id| self.typed(id));
+            }
+            for content in &mut under.content {
+                self.typed(&mut content.id);
+            }
+            under
+        }))
     }
 
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        Ok(kition_board_model::premises::derived(self.model(), ids, names))
+        let ids: Vec<Value> = ids.iter().map(|id| kition_board_model::ids::lenient("", id)).collect();
+        let mut values = kition_board_model::premises::derived(self.model(), &ids, names);
+        for value in &mut values {
+            self.typed(&mut value.id);
+        }
+        Ok(values)
     }
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
-        Ok(kition_board_model::premises::covered(self.model(), command, params, objects))
+        let params = kition_board_model::ids::lenient(command, params);
+        let objects: Vec<kition_kit::CoveredAsk> =
+            objects.iter().map(|ask| kition_kit::CoveredAsk { id: kition_board_model::ids::lenient("", &ask.id), ..ask.clone() }).collect();
+        let covered = kition_board_model::premises::covered(self.model(), command, &params, &objects);
+        Ok(covered.map(|mut covered| {
+            covered.under.iter_mut().for_each(|id| self.typed(id));
+            for item in &mut covered.covered {
+                self.typed(&mut item.id);
+            }
+            covered
+        }))
     }
 
     /// Opens a `.kboard` file. Refuses other names and files that are not boards
@@ -529,13 +612,39 @@ impl KitSessionDocument for BoardDocument {
     /// with `activate`) keep their effect. A person's commands run as they always did.
     fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
+        // An agent names elements `shape:…` and pages `page:…` (what it reads); the engine reads
+        // their identities.
+        let params = if agent && params.is_object() {
+            kition_board_model::ids::untyped(command, &params).map_err(|error| format!("invalid-params: {error}"))?
+        } else {
+            params
+        };
         if !agent || context::moves_the_editor(command, &params) {
             return self.run_command(command, params, origin);
         }
         let kept = self.active_page.clone();
-        let result = self.run_command(command, params, origin);
+        let mut result = self.run_command(command, params, origin);
         self.active_page = kept;
         self.settle();
+        // The answer names objects as the agent reads them (`shape:…`, `page:…`): what a create
+        // made (`id`, `ids`), which a later step of the run takes by `as`, also in the guard's
+        // premise plan, and what a delete removed (gone, so typed as the elements they were).
+        if let Ok(Value::Object(answer)) = &mut result {
+            for key in ["id", "ids"] {
+                match answer.get_mut(key) {
+                    Some(Value::Array(items)) => items.iter_mut().for_each(|id| self.typed(id)),
+                    Some(id) => self.typed(id),
+                    None => {}
+                }
+            }
+            if let Some(Value::Array(deleted)) = answer.get_mut("deleted") {
+                for id in deleted.iter_mut() {
+                    if let Some(text) = id.as_str().filter(|text| !text.starts_with(kition_board_model::ids::SHAPE)) {
+                        *id = json!(kition_board_model::ids::shape(text));
+                    }
+                }
+            }
+        }
         result
     }
 
@@ -613,6 +722,7 @@ impl BoardDocument {
             "file.export" => self.export_file(&params),
             "file.print" => self.print_file(&params),
             "file.inspect" => self.file_inspect(&params),
+            "file.properties" if params.get("set").is_some_and(|set| !set.is_null()) => self.set_properties(&params, origin),
             "file.properties" => self.file_properties(&params),
             "file.render" => self.render_view(&params),
             "comment.list" => self.comment_list(&params),
@@ -625,14 +735,10 @@ impl BoardDocument {
             _ if !kition_board_model::mutates(command) => Ok(kition_board_model::read(self.session.model(), command, &params)?),
             _ => {
                 let doc_id = self.doc_id();
-                // An agent's command works in the page it was told about: one another writer
-                // deleted is refused (`params::page`), not replaced by the page the editor falls
-                // back to showing, which is where a person's command works.
-                let stale = self.active_page.clone().filter(|id| self.session.model().page(id).is_none());
-                let active = match stale {
-                    Some(stale) if origin.kind == kition_kit::kdm::OriginKind::Agent => Some(stale),
-                    _ => self.active_page().map(|page| page.id.clone()),
-                };
+                // An agent names the page in the command's own `page` (decision D17): the page the
+                // editor shows is the person's, never where an agent's command works.
+                let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
+                let active = if agent { None } else { self.active_page().map(|page| page.id.clone()) };
                 let (value, damage) = self.session.execute(origin, |model, tx| {
                     let mut ctx = kition_board_model::Ctx { doc_id: &doc_id, active_page: active.as_ref() };
                     kition_board_model::run(model, tx, &mut ctx, command, &params)
@@ -640,7 +746,7 @@ impl BoardDocument {
                 self.changed(&damage);
                 if command == "page.add" && params.get("activate").and_then(Value::as_bool) == Some(true) {
                     let shown = self.active_page().map(|page| page.id.clone());
-                    self.active_page = value.get("page").and_then(Value::as_str).map(ObjectId::from_string);
+                    self.active_page = value.get("id").and_then(Value::as_str).map(ObjectId::from_string);
                     // An agent's run keeps its own editor state; only the person goes back.
                     if origin.kind != kition_kit::kdm::OriginKind::Agent {
                         self.came_from = shown;
@@ -654,69 +760,42 @@ impl BoardDocument {
 }
 
 impl BoardDocument {
-    /// A comment command (`kition_board_model::comments`): one transaction of the caller, written
-    /// as them, at the time of the page's clock unless `created` says otherwise.
+    /// A comment command (`kition_kit::comments`, the board's anchor): one transaction of the
+    /// caller, written as them, at the time of the page's clock.
     fn comment_write(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
-        let now = clock::now();
-        let caller = kition_board_model::comments::Caller { principal: &origin.principal, local: *origin == local_person(), now: &now };
-        let (value, damage) = self.session.execute(origin, |model, tx| kition_board_model::comments::write(model, tx, command, params, &caller))?;
+        let caller = kition_kit::comments::Caller::at(origin, clock::now());
+        let anchors = kition_board_model::comments::BoardAnchors;
+        let (value, damage) = self.session.execute(origin, |_, tx| kition_kit::comments::write(tx, command, params, &caller, &anchors))?;
         self.changed(&damage);
         Ok(value)
     }
 
-    /// `comment.list { resolved?, author?, page? }` → `{ threads }`: each thread with its anchor
-    /// as written, its comments in order, and the page it shows on now (`page`), or `orphaned`
-    /// when its elements or its page are gone.
+    /// `comment.list { resolved?, author? }` → `{ threads }`: kition-sdk's list
+    /// (`kition_kit::comments::list`), each thread's `anchor.page` the page it shows on now (that
+    /// of its first element still on the board), and `orphaned: true` on a thread whose elements
+    /// or page are gone (KitCommon CM-C4).
     fn comment_list(&self, params: &Value) -> Result<Value, String> {
-        let resolved = match params.get("resolved") {
-            None | Some(Value::Null) => None,
-            Some(Value::Bool(flag)) => Some(*flag),
-            Some(_) => return Err("invalid-params: `resolved` must be true or false".into()),
-        };
-        let text = |key: &str| match params.get(key) {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::String(text)) => Ok(Some(text.as_str())),
-            Some(_) => Err(format!("invalid-params: `{key}` must be a string")),
-        };
-        let (author, page) = (text("author")?, text("page")?);
+        let mut listed = kition_kit::comments::list(self.session.replica(), params)?;
         let model = self.session.model();
-        let threads = kition_kit::kdm::comment::threads(self.session.replica()).map_err(|error| error.to_string())?;
-        let listed: Vec<Value> = threads
-            .iter()
-            .filter(|thread| resolved.is_none_or(|wanted| thread.resolved == wanted))
-            .filter(|thread| author.is_none_or(|author| thread.comments.iter().any(|comment| comment.author == author)))
-            .filter_map(|thread| {
-                let shown = thread.anchor().and_then(|anchor| kition_board_model::comments::shown_on(model, &anchor));
-                if page.is_some_and(|page| shown.as_ref().map(ObjectId::as_str) != Some(page)) {
-                    return None;
+        for thread in listed.get_mut("threads").and_then(Value::as_array_mut).into_iter().flatten() {
+            let Some(anchor) =
+                thread.get("anchor").cloned().and_then(|anchor| serde_json::from_value::<kition_kit::kdm::comment::CommentAnchor>(anchor).ok())
+            else {
+                continue;
+            };
+            match (kition_board_model::comments::shown_on(model, &anchor), thread.as_object_mut()) {
+                (Some(page), Some(fields)) => {
+                    if let Some(anchor) = fields.get_mut("anchor").and_then(Value::as_object_mut) {
+                        anchor.insert("page".into(), json!(page.as_str()));
+                    }
                 }
-                let comments: Vec<Value> = thread
-                    .comments
-                    .iter()
-                    .map(|comment| {
-                        let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
-                        if let Some(fields) = out.as_object_mut() {
-                            if let Some(created) = &comment.created {
-                                fields.insert("created".into(), json!(created));
-                            }
-                            if let Some(name) = &comment.name {
-                                fields.insert("name".into(), json!(name));
-                            }
-                        }
-                        out
-                    })
-                    .collect();
-                let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
-                if let Some(fields) = out.as_object_mut() {
-                    match &shown {
-                        Some(page) => fields.insert("page".into(), json!(page.as_str())),
-                        None => fields.insert("orphaned".into(), json!(true)),
-                    };
+                (None, Some(fields)) => {
+                    fields.insert("orphaned".into(), json!(true));
                 }
-                Some(out)
-            })
-            .collect();
-        Ok(json!({ "threads": listed }))
+                _ => {}
+            }
+        }
+        Ok(listed)
     }
 }
 

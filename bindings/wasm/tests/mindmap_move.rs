@@ -52,7 +52,7 @@ fn center(doc: &BoardDocument, id: &str) -> (f64, f64) {
 }
 
 fn add(doc: &mut BoardDocument, node: &str, text: &str) -> String {
-    run(doc, "mindmap.addChild", json!({ "node": node, "text": text }))["node"].as_str().unwrap().to_owned()
+    run(doc, "mindmap.addChild", json!({ "id": node, "text": text }))["id"].as_str().unwrap().to_owned()
 }
 
 /// Root "Plan" growing right with A (A1, A2 below it), B and C.
@@ -60,9 +60,9 @@ fn map(doc: &mut BoardDocument, direction: &str) -> (String, String, String, Str
     let made = run(
         doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": direction }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 0, "y": 0, "width": 160, "height": 60 }, "text": "Plan", "mindMapDirection": direction }] }),
     );
-    let root = made["created"][0].as_str().unwrap().to_owned();
+    let root = made["ids"][0].as_str().unwrap().to_owned();
     let a = add(doc, &root, "A");
     let b = add(doc, &root, "B");
     let c = add(doc, &root, "C");
@@ -76,7 +76,7 @@ fn a_node_and_its_subtree_go_under_another_node_in_one_step() {
     let mut doc = board();
     let (root, a, b, c, a1, a2) = map(&mut doc, "right");
     let before = state(&doc);
-    let answer = run(&mut doc, "mindmap.move", json!({ "node": a, "parent": c }));
+    let answer = run(&mut doc, "mindmap.move", json!({ "id": a, "parent": c }));
     assert_eq!(answer["root"], json!(root));
     assert_eq!(parent(&doc, &a).as_deref(), Some(c.as_str()), "re-parented");
     assert_eq!(kids(&doc, &a), [a1.clone(), a2.clone()], "its subtree came along, in order");
@@ -97,17 +97,18 @@ fn a_node_and_its_subtree_go_under_another_node_in_one_step() {
 fn a_node_takes_the_place_among_its_siblings_that_index_gives() {
     let mut doc = board();
     let (root, a, b, c, _, _) = map(&mut doc, "right");
-    run(&mut doc, "mindmap.move", json!({ "node": c, "parent": root, "index": 0 }));
+    // `before` names the sibling it goes before (the place an index gave: 0 is before the first).
+    run(&mut doc, "mindmap.move", json!({ "id": c, "parent": root, "before": a }));
     assert_eq!(kids(&doc, &root), [c.clone(), a.clone(), b.clone()]);
     assert!(center(&doc, &c).1 < center(&doc, &a).1 && center(&doc, &a).1 < center(&doc, &b).1, "laid out in the new order");
-    run(&mut doc, "mindmap.move", json!({ "node": c, "parent": root, "index": 1 }));
+    run(&mut doc, "mindmap.move", json!({ "id": c, "parent": root, "before": b }));
     assert_eq!(kids(&doc, &root), [a.clone(), c.clone(), b.clone()]);
-    // Without an index, last.
-    run(&mut doc, "mindmap.move", json!({ "node": a, "parent": root }));
+    // Without `before`, last.
+    run(&mut doc, "mindmap.move", json!({ "id": a, "parent": root }));
     assert_eq!(kids(&doc, &root), [c.clone(), b.clone(), a.clone()]);
     // Into another node at a place among its children.
     let a_kids = kids(&doc, &a);
-    run(&mut doc, "mindmap.move", json!({ "node": b, "parent": a, "index": 1 }));
+    run(&mut doc, "mindmap.move", json!({ "id": b, "parent": a, "before": a_kids[1] }));
     assert_eq!(kids(&doc, &a), [a_kids[0].clone(), b.clone(), a_kids[1].clone()]);
 }
 
@@ -115,57 +116,60 @@ fn a_node_takes_the_place_among_its_siblings_that_index_gives() {
 fn never_a_cycle_never_across_maps_and_typed_errors() {
     let mut doc = board();
     let (root, a, b, _, a1, _) = map(&mut doc, "right");
-    fails(&mut doc, json!({ "node": a, "parent": a }), "invalid-params");
-    fails(&mut doc, json!({ "node": a, "parent": a1 }), "invalid-params");
-    fails(&mut doc, json!({ "node": root, "parent": b }), "invalid-params");
-    fails(&mut doc, json!({ "node": a, "parent": b, "index": 1 }), "invalid-params");
-    fails(&mut doc, json!({ "node": a, "parent": b, "index": -1 }), "invalid-params");
-    fails(&mut doc, json!({ "node": a, "parent": b, "index": 0.5 }), "invalid-params");
-    fails(&mut doc, json!({ "node": a, "parent": b, "index": "first" }), "invalid-params");
-    fails(&mut doc, json!({ "node": a, "parent": b, "side": "up" }), "invalid-params");
-    fails(&mut doc, json!({ "node": a }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": a }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": a1 }), "invalid-params");
+    fails(&mut doc, json!({ "id": root, "parent": b }), "invalid-params");
+    // `before` names a child of the new parent: b has none, a1 is not one.
+    fails(&mut doc, json!({ "id": a, "parent": b, "before": a1 }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": b, "before": -1 }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": b, "before": 0.5 }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": b, "before": "first" }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": b, "side": "up" }), "invalid-params");
+    fails(&mut doc, json!({ "id": a }), "invalid-params");
     fails(&mut doc, json!({ "parent": a }), "invalid-params");
-    fails(&mut doc, json!({ "node": a, "parent": "00000000-0000-0000-0000-000000000000" }), "not-found");
-    let plain = run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [900, 900], "size": [10, 10] }] }))["created"][0]
+    fails(&mut doc, json!({ "id": a, "parent": "00000000-0000-0000-0000-000000000000" }), "not-found");
+    let plain =
+        run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 900, "y": 900, "width": 10, "height": 10 } }] }))["ids"]
+            [0]
         .as_str()
         .unwrap()
         .to_owned();
-    fails(&mut doc, json!({ "node": a, "parent": plain }), "invalid-params");
-    fails(&mut doc, json!({ "node": plain, "parent": a }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": plain }), "invalid-params");
+    fails(&mut doc, json!({ "id": plain, "parent": a }), "invalid-params");
     // Another map's node.
     let other = run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 2000], "size": [160, 60], "text": "Other" }] }),
-    )["created"][0]
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 0, "y": 2000, "width": 160, "height": 60 }, "text": "Other" }] }),
+    )["ids"][0]
         .as_str()
         .unwrap()
         .to_owned();
-    fails(&mut doc, json!({ "node": a, "parent": other }), "invalid-params");
-    fails(&mut doc, json!({ "node": other, "parent": a }), "invalid-params");
+    fails(&mut doc, json!({ "id": a, "parent": other }), "invalid-params");
+    fails(&mut doc, json!({ "id": other, "parent": a }), "invalid-params");
     // A locked node of the map refuses the layout.
     run(&mut doc, "element.lock", json!({ "ids": [b], "locked": true }));
-    fails(&mut doc, json!({ "node": a1, "parent": root }), "locked");
+    fails(&mut doc, json!({ "id": a1, "parent": root }), "locked");
 }
 
 #[test]
 fn a_collapsed_parent_opens_and_sides_follow_in_a_two_way_map() {
     let mut doc = board();
     let (root, a, b, c, a1, _) = map(&mut doc, "both");
-    run(&mut doc, "mindmap.collapse", json!({ "node": a, "collapsed": true }));
-    run(&mut doc, "mindmap.move", json!({ "node": b, "parent": a }));
+    run(&mut doc, "mindmap.collapse", json!({ "id": a, "collapsed": true }));
+    run(&mut doc, "mindmap.move", json!({ "id": b, "parent": a }));
     let page = doc.model().pages()[0].clone();
     assert!(kition_board_kdm::mindmap::hidden(doc.model(), &page).is_empty(), "the parent opened to show what moved under it");
     let element = |doc: &BoardDocument, id: &str| doc.model().element(&ObjectId::from_string(id)).cloned().unwrap();
     assert_eq!(element(&doc, &b).register("mindMapBranchSide"), None, "a node below the first level has no side");
     // Under the root of a two-way map: the side asked for, else the side its branch was on.
     let side_of_a = element(&doc, &a).register("mindMapBranchSide").cloned().unwrap();
-    run(&mut doc, "mindmap.move", json!({ "node": a1, "parent": root }));
+    run(&mut doc, "mindmap.move", json!({ "id": a1, "parent": root }));
     assert_eq!(element(&doc, &a1).register("mindMapBranchSide"), Some(&side_of_a));
-    run(&mut doc, "mindmap.move", json!({ "node": a1, "parent": root, "side": "left" }));
+    run(&mut doc, "mindmap.move", json!({ "id": a1, "parent": root, "side": "left" }));
     assert_eq!(element(&doc, &a1).register("mindMapBranchSide"), Some(&json!("left")));
     assert!(center(&doc, &a1).0 < center(&doc, &root).0, "drawn on the left");
-    run(&mut doc, "mindmap.move", json!({ "node": c, "parent": root, "side": "right" }));
+    run(&mut doc, "mindmap.move", json!({ "id": c, "parent": root, "side": "right" }));
     assert!(center(&doc, &c).0 > center(&doc, &root).0, "drawn on the right");
 }
 
@@ -173,7 +177,7 @@ fn a_collapsed_parent_opens_and_sides_follow_in_a_two_way_map() {
 fn a_map_growing_down_reorders_along_its_rows() {
     let mut doc = board();
     let (root, a, b, c, _, _) = map(&mut doc, "down");
-    run(&mut doc, "mindmap.move", json!({ "node": c, "parent": root, "index": 0 }));
+    run(&mut doc, "mindmap.move", json!({ "id": c, "parent": root, "before": a }));
     assert_eq!(kids(&doc, &root), [c.clone(), a.clone(), b.clone()]);
     assert!(center(&doc, &c).0 < center(&doc, &a).0 && center(&doc, &a).0 < center(&doc, &b).0, "left to right in the new order");
 }
@@ -185,13 +189,13 @@ fn agents_map(doc: &mut BoardDocument, siblings: usize) -> (String, Vec<String>)
     let made = doc
         .execute_as(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "mindMapDirection": "right", "position": [120, 300], "size": [160, 60], "text": "Plan" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "mindMapDirection": "right", "frame": { "x": 120, "y": 300, "width": 160, "height": 60 }, "text": "Plan" }] }),
             &agent,
         )
         .unwrap();
-    let root = made["created"][0].as_str().unwrap().to_owned();
+    let root = made["ids"][0].as_str().unwrap().to_owned();
     let add = |doc: &mut BoardDocument, node: &str, text: String| {
-        doc.execute_as("mindmap.addChild", json!({ "node": node, "text": text }), &agent).unwrap()["node"].as_str().unwrap().to_owned()
+        doc.execute_as("mindmap.addChild", json!({ "id": node, "text": text }), &agent).unwrap()["id"].as_str().unwrap().to_owned()
     };
     let mut nodes = Vec::new();
     for i in 0..siblings {
@@ -220,9 +224,12 @@ fn one_person_undo_of_a_move_gives_back_the_whole_state_before_whatever_the_sibl
         for node in &nodes {
             for target in &everyone {
                 for index in [None, Some(0)] {
-                    let mut params = json!({ "node": node, "parent": target });
-                    if let Some(index) = index {
-                        params["index"] = json!(index);
+                    let mut params = json!({ "id": node, "parent": target });
+                    // Index 0: before the first of the target's other children.
+                    if let Some(index) = index
+                        && let Some(first) = kids(&doc, target).into_iter().filter(|kid| kid.as_str() != node.as_str()).nth(index)
+                    {
+                        params["before"] = json!(first);
                     }
                     let before = state(&doc);
                     let kids_before: Vec<_> = everyone.iter().map(|id| kids(&doc, id)).collect();

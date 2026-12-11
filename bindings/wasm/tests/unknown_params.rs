@@ -35,16 +35,16 @@ fn keys_commands_read_are_in_their_schemas() {
         .execute(
             "element.add",
             serde_json::json!({ "elements": [
-                { "kind": "shape", "shapeKind": "rectangle", "position": [0, 0], "size": [100, 60] },
-                { "kind": "shape", "shapeKind": "rectangle", "position": [300, 0], "size": [100, 60] },
+                { "kind": "shape", "shapeKind": "rectangle", "frame": { "x": 0, "y": 0, "width": 100, "height": 60 } },
+                { "kind": "shape", "shapeKind": "rectangle", "frame": { "x": 300, "y": 0, "width": 100, "height": 60 } },
             ] }),
         )
         .unwrap();
-    let ids = shapes["created"].as_array().unwrap();
+    let ids = shapes["ids"].as_array().unwrap();
     board
         .execute(
             "connector.add",
-            serde_json::json!({ "from": { "element": ids[0] }, "to": { "element": ids[1] }, "style": { "strokeColor": { "rgb": "#5645D4" } } }),
+            serde_json::json!({ "start": { "element": ids[0] }, "end": { "element": ids[1] }, "style": { "strokeColor": { "rgb": "#5645D4" } } }),
         )
         .unwrap();
 }

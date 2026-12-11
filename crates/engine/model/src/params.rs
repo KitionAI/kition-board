@@ -1,7 +1,7 @@
 //! Reading command parameters: every missing or malformed parameter is a typed `invalid-params`
 //! error naming it, never a panic (requirement E3).
 
-use kition_board_kdm::{BoardModel, Element, PageView, Point, Size};
+use kition_board_kdm::{BoardModel, Element, Frame, Kind, PageView, Point, Size};
 use kition_kit::kdm::ObjectId;
 use kition_kit::session::KitError;
 use serde_json::Value;
@@ -96,9 +96,10 @@ fn coordinate(value: f64, what: &str) -> Result<f64> {
     if value.abs() <= MAX_COORDINATE { Ok(value) } else { Err(invalid(format!("`{what}` is outside ±{MAX_COORDINATE}"))) }
 }
 
-/// A point: `[x, y]` or `{ "x", "y" }`, within the board's range.
+/// A point: `[x, y]`, the one form of a point (decision D12), within the board's range.
 pub fn point(value: &Value, what: &str) -> Result<Point> {
-    let parsed = Point::parse_any(value).ok_or_else(|| invalid(format!("`{what}` must be [x, y] or {{ x, y }} with finite numbers")))?;
+    let parsed =
+        Point::parse_pair(value).ok_or_else(|| invalid(format!("`{what}` is {value}: a point is [x, y], two finite numbers, as `[120, 80]`")))?;
     Ok(Point::new(coordinate(parsed.x, what)?, coordinate(parsed.y, what)?))
 }
 
@@ -110,28 +111,6 @@ pub fn opt_point(params: &Value, key: &str) -> Result<Option<Point>> {
     }
 }
 
-/// A size: `[width, height]` or `{ "width", "height" }`, each in [0, MAX_DIMENSION].
-pub fn size(value: &Value, what: &str) -> Result<Size> {
-    let shape = || invalid(format!("`{what}` must be [width, height] or {{ width, height }} with finite numbers, not {value}"));
-    let (w, h) = match value {
-        Value::Array(pair) if pair.len() == 2 => (pair.first(), pair.get(1)),
-        Value::Object(map) => {
-            // The first unknown member in key order, so the refusal does not depend on how the map keeps keys.
-            if let Some(unknown) = map.keys().filter(|key| !matches!(key.as_str(), "width" | "height")).min() {
-                return Err(invalid(format!("`{what}.{unknown}` is not a member of a size; write [width, height] or {{ width, height }}")));
-            }
-            (map.get("width"), map.get("height"))
-        }
-        _ => (None, None),
-    };
-    let finite = |side: Option<&Value>| side.and_then(Value::as_f64).filter(|v| v.is_finite()).ok_or_else(shape);
-    let (w, h) = (finite(w)?, finite(h)?);
-    if !(0.0..=MAX_DIMENSION).contains(&w) || !(0.0..=MAX_DIMENSION).contains(&h) {
-        return Err(invalid(format!("`{what}` must be between 0 and {MAX_DIMENSION} on each side")));
-    }
-    Ok(Size::new(w, h))
-}
-
 /// A list of points (`[[x, y], ...]`), at most `max`.
 pub fn points(value: &Value, what: &str, max: usize) -> Result<Vec<Point>> {
     let list = value.as_array().ok_or_else(|| invalid(format!("`{what}` must be a list of [x, y] points")))?;
@@ -141,33 +120,66 @@ pub fn points(value: &Value, what: &str, max: usize) -> Result<Vec<Point>> {
     list.iter().map(|item| point(item, what)).collect()
 }
 
-/// A position and size `{ x, y, width, height }` in board units: the box it spans, and the size as
-/// written (so a stored size reads back as it was given).
-pub fn frame(value: &Value, what: &str) -> Result<(kition_board_kdm::Rect, Size)> {
-    let shape = || invalid(format!("`{what}` must be {{ x, y, width, height }} in board units"));
+/// The one form of an element's box (decision D2): `{ x, y, width, height, rotation? }` in board
+/// units, the top-left corner of the unturned box, its size and its turn in degrees clockwise about
+/// its centre. A text may leave out `width` and `height` together to size itself to its letters;
+/// only the kinds that turn (shapes, texts, pictures) take `rotation`.
+pub fn frame(value: &Value, what: &str, kind: Kind) -> Result<Frame> {
+    let form = "{ x, y, width, height, rotation? }";
+    let shape =
+        || invalid(format!("`{what}` is {value}: a frame is {form} in board units, as `{{\"x\": 0, \"y\": 0, \"width\": 160, \"height\": 100}}`"));
     let object = value.as_object().ok_or_else(shape)?;
-    if let Some(unknown) = object.keys().filter(|key| !matches!(key.as_str(), "x" | "y" | "width" | "height")).min() {
-        return Err(invalid(format!("`{what}.{unknown}` is not a member of a frame; write {{ x, y, width, height }}")));
+    // The first unknown member in key order, so the refusal does not depend on how the map keeps keys.
+    if let Some(unknown) = object.keys().filter(|key| !matches!(key.as_str(), "x" | "y" | "width" | "height" | "rotation")).min() {
+        return Err(invalid(format!("`{what}.{unknown}` is not a member of a frame; write {form}")));
     }
-    let member = |key: &str| -> Result<f64> { number(object.get(key).ok_or_else(shape)?, &format!("{what}.{key}")) };
-    let (x, y) = (coordinate(member("x")?, what)?, coordinate(member("y")?, what)?);
-    let (width, height) = (member("width")?, member("height")?);
-    if !(0.0..=MAX_DIMENSION).contains(&width) || !(0.0..=MAX_DIMENSION).contains(&height) {
-        return Err(invalid(format!("`{what}.width` and `{what}.height` must be between 0 and {MAX_DIMENSION}")));
+    let member = |key: &str| -> Result<Option<f64>> { object.get(key).map(|value| number(value, &format!("{what}.{key}"))).transpose() };
+    let (Some(x), Some(y)) = (member("x")?, member("y")?) else { return Err(shape()) };
+    let size = match (member("width")?, member("height")?) {
+        (Some(width), Some(height)) => {
+            if !(0.0..=MAX_DIMENSION).contains(&width) || !(0.0..=MAX_DIMENSION).contains(&height) {
+                return Err(invalid(format!("`{what}.width` and `{what}.height` must be between 0 and {MAX_DIMENSION}")));
+            }
+            coordinate(x + width, what)?;
+            coordinate(y + height, what)?;
+            Some(Size::new(width, height))
+        }
+        (None, None) if kind == Kind::Text => None,
+        (None, None) => return Err(invalid(format!("`{what}` needs `width` and `height`: a frame is {form}"))),
+        _ => return Err(invalid(format!("`{what}` gives `width` and `height` together: a frame is {form}"))),
+    };
+    let rotation = member("rotation")?.unwrap_or(0.0);
+    if rotation != 0.0 && !kind.turns() {
+        return Err(invalid(format!("a {} does not turn: leave `{what}.rotation` out", kind.as_str())));
     }
-    Ok((kition_board_kdm::Rect::new(x, y, coordinate(x + width, what)?, coordinate(y + height, what)?), Size::new(width, height)))
+    if rotation.abs() > 3600.0 {
+        return Err(invalid(format!("`{what}.rotation` must be within ±3600 degrees")));
+    }
+    Ok(Frame { position: Point::new(coordinate(x, what)?, coordinate(y, what)?), size, rotation })
 }
 
-/// The page a command works on: `page` when given, else the active page.
+/// An area `{ x, y, width, height }` (a frame without `rotation`): the box it spans and its size.
+pub fn area(value: &Value, what: &str) -> Result<(kition_board_kdm::Rect, Size)> {
+    if value.get("rotation").is_some() {
+        return Err(invalid(format!("`{what}` is an area {{ x, y, width, height }}: leave `rotation` out")));
+    }
+    let frame = frame(value, what, Kind::Card)?;
+    let size = frame.size.unwrap_or_default();
+    let at = frame.position;
+    Ok((kition_board_kdm::Rect::new(at.x, at.y, at.x + size.w, at.y + size.h), size))
+}
+
+/// The page a command works on: `page` when given, else the page the editor shows (a person's
+/// command; an agent's has none and must name its page).
 pub fn page<'a>(model: &'a BoardModel, params: &Value, active: Option<&ObjectId>) -> Result<&'a PageView> {
     match opt_string(params, "page")? {
         Some(page) => model.page(&ObjectId::from_string(page)).ok_or_else(|| not_found(format!("no page {page}"))),
-        // The page the editor shows; one another writer deleted is not replaced by another page.
+        // The page the editor shows (a person's command); an agent names its page.
         None => match active {
             Some(id) => {
                 model.page(id).ok_or_else(|| not_found(format!("the page {} the editor showed is gone; name the `page` to work in", id.as_str())))
             }
-            None => model.pages().first().ok_or_else(|| invalid("the board has no page")),
+            None => Err(invalid("`page` is required: the page to work in, `page:…` as board_inspect lists it")),
         },
     }
 }

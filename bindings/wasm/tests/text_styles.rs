@@ -20,7 +20,10 @@ fn inter() {
 }
 
 fn created(value: &Value) -> Vec<String> {
-    value["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    value
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| value["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 fn fragment(doc: &BoardDocument, id: &str) -> String {
@@ -43,20 +46,20 @@ fn marks_and_markdown_are_drawn() {
         &doc.execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "text", "position": [0, 0], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
-                { "kind": "text", "position": [0, 200], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
-                { "kind": "text", "position": [0, 400], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
-                { "kind": "shape", "position": [600, 0], "size": [400, 100], "text": words, "strokeColor": { "rgb": "#000000" } },
-                { "kind": "text", "position": [600, 200], "size": [600, 300], "textFormat": "markdown", "strokeColor": { "rgb": "#000000" },
+                { "kind": "text", "frame": { "x": 0, "y": 0, "width": 400, "height": 100 }, "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "text", "frame": { "x": 0, "y": 200, "width": 400, "height": 100 }, "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "text", "frame": { "x": 0, "y": 400, "width": 400, "height": 100 }, "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "shape", "frame": { "x": 600, "y": 0, "width": 400, "height": 100 }, "text": words, "strokeColor": { "rgb": "#000000" } },
+                { "kind": "text", "frame": { "x": 600, "y": 200, "width": 600, "height": 300 }, "textFormat": "markdown", "strokeColor": { "rgb": "#000000" },
                   "text": "# Launch plan\nShip **on time** and *on budget*.\n- Tests pass\n- Docs `ready`\n> Keep [the list](https://example.com) short" },
             ] }),
         )
         .unwrap(),
     );
     let all = words.chars().count();
-    doc.execute("text.mark", json!({ "id": ids[1], "range": [0, all], "mark": "bold" })).unwrap();
-    doc.execute("text.mark", json!({ "id": ids[2], "range": [0, all], "mark": "italic" })).unwrap();
-    doc.execute("text.mark", json!({ "id": ids[3], "range": [0, 9], "mark": "bold" })).unwrap();
+    doc.execute("text.mark", json!({ "id": ids[1], "range": { "start": 0, "end": all }, "mark": "bold" })).unwrap();
+    doc.execute("text.mark", json!({ "id": ids[2], "range": { "start": 0, "end": all }, "mark": "italic" })).unwrap();
+    doc.execute("text.mark", json!({ "id": ids[3], "range": { "start": 0, "end": 9 }, "mark": "bold" })).unwrap();
 
     // Bold draws heavier, in the SVG (the weight axis, as the browser sets it) and the raster.
     let bold = fragment(&doc, &ids[1]);

@@ -41,7 +41,7 @@ impl Builder {
         let mut builder = Builder { items: Vec::new(), nodes: HashMap::new(), root: None, next: 0 };
         if framed {
             let root = builder.reference();
-            builder.items.push(json!({ "ref": root, "kind": "frame", "position": { "x": 0, "y": 0 }, "size": { "width": w, "height": h } }));
+            builder.items.push(json!({ "ref": root, "kind": "frame", "frame": { "x": 0, "y": 0, "width": w, "height": h } }));
             builder.root = Some(root);
         }
         builder
@@ -66,8 +66,7 @@ impl Builder {
     fn frame(&mut self, x: f64, y: f64, w: f64, h: f64) -> String {
         let mut item = Map::new();
         item.insert("kind".into(), json!("frame"));
-        item.insert("position".into(), json!({ "x": x, "y": y }));
-        item.insert("size".into(), json!({ "width": w, "height": h }));
+        item.insert("frame".into(), json!({ "x": x, "y": y, "width": w, "height": h }));
         self.push(item, None)
     }
 
@@ -76,8 +75,7 @@ impl Builder {
     fn node(&mut self, key: &'static str, x: f64, y: f64, w: f64, h: f64, text: &str, style: Value, parent: Option<&str>) -> String {
         let mut item = Map::new();
         item.insert("kind".into(), json!("shape"));
-        item.insert("position".into(), json!({ "x": x, "y": y }));
-        item.insert("size".into(), json!({ "width": w, "height": h }));
+        item.insert("frame".into(), json!({ "x": x, "y": y, "width": w, "height": h }));
         item.insert("text".into(), json!(text));
         for (field, value) in [
             ("shapeKind", json!("rectangle")),
@@ -102,7 +100,7 @@ impl Builder {
     fn text(&mut self, x: f64, y: f64, text: &str, size: f64, color: &str, parent: Option<&str>) -> String {
         let mut item = Map::new();
         item.insert("kind".into(), json!("text"));
-        item.insert("position".into(), json!({ "x": x, "y": y }));
+        item.insert("frame".into(), json!({ "x": x, "y": y }));
         item.insert("text".into(), json!(text));
         item.insert("fontSize".into(), json!(size));
         item.insert("strokeColor".into(), json!(color));
@@ -365,7 +363,7 @@ pub fn insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|item| item.get("position").and_then(kition_board_kdm::Point::parse_object))
+        .filter_map(|item| item.get("frame").and_then(kition_board_kdm::Frame::parse).map(|frame| frame.position))
         .fold((f64::INFINITY, f64::INFINITY), |(x, y), point| (x.min(point.x), y.min(point.y)));
     let corner = if corner.0.is_finite() && corner.1.is_finite() { corner } else { (0.0, 0.0) };
     let mut paste = Map::new();

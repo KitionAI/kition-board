@@ -14,20 +14,37 @@ fn board(a_shape: &str) -> (BoardDocument, [Value; 4]) {
         .execute(
             "element.add",
             json!({"elements":[
-                {"kind":"shape","shapeKind":a_shape,"position":[0,0],"size":[100,100],"text":"A"},
-                {"kind":"shape","shapeKind":"diamond","position":[300,200],"size":[100,100],"text":"B"},
-                {"kind":"shape","position":[700,0],"size":[100,100],"text":"C"},
-                {"kind":"text","position":[700,400],"text":"T"}
+                {"kind":"shape","shapeKind":a_shape,"frame":{"x":0,"y":0,"width":100,"height":100},"text":"A"},
+                {"kind":"shape","shapeKind":"diamond","frame":{"x":300,"y":200,"width":100,"height":100},"text":"B"},
+                {"kind":"shape","frame":{"x":700,"y":0,"width":100,"height":100},"text":"C"},
+                {"kind":"text","frame":{"x":700,"y":400},"text":"T"}
             ]}),
         )
         .unwrap();
-    let ids = made["created"].as_array().unwrap();
+    let ids = made["ids"].as_array().unwrap();
     (doc, [ids[0].clone(), ids[1].clone(), ids[2].clone(), ids[3].clone()])
 }
 
+/// `value` with every element id as an agent names it (`shape:…`): what the guard asks the kit
+/// about, and how the premises it answers name the elements.
+fn typed(doc: &BoardDocument, value: &Value) -> Value {
+    match value {
+        Value::String(text) if doc.model().element(&kition_kit::kdm::ObjectId::from_string(text)).is_some() => json!(format!("shape:{text}")),
+        Value::Array(items) => Value::Array(items.iter().map(|item| typed(doc, item)).collect()),
+        Value::Object(map) => Value::Object(map.iter().map(|(key, value)| (key.clone(), typed(doc, value))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The premises the guard is told for an agent's `command` with `params`.
+fn under(doc: &BoardDocument, command: &str, params: &Value) -> kition_kit::Under {
+    doc.under(command, &typed(doc, params)).unwrap().expect("an explicit per-call premise")
+}
+
 fn held(doc: &BoardDocument, command: &str, params: &Value, id: &Value) -> Vec<String> {
-    let under = doc.under(command, params).unwrap().expect("an explicit per-call premise");
-    let mut fields = under.premises.iter().find(|premise| &premise.id == id).and_then(|premise| premise.fields.clone()).unwrap_or_default();
+    let under = under(doc, command, params);
+    let id = typed(doc, id);
+    let mut fields = under.premises.iter().find(|premise| premise.id == id).and_then(|premise| premise.fields.clone()).unwrap_or_default();
     fields.sort();
     fields
 }
@@ -39,19 +56,19 @@ fn holds(fields: &[String], field: &str) -> bool {
 #[test]
 fn a_connectors_route_holds_the_outline_of_the_shapes_it_ends_on() {
     let (mut doc, [a, b, c, t]) = board("rectangle");
-    let k = doc.execute("connector.add", json!({"from":{"element":a},"to":{"element":b}})).unwrap()["created"][0].clone();
-    let text = doc.execute("connector.add", json!({"from":{"element":c},"to":{"element":t}})).unwrap()["created"][0].clone();
+    let k = doc.execute("connector.add", json!({"start":{"element":a},"end":{"element":b}})).unwrap()["id"].clone();
+    let text = doc.execute("connector.add", json!({"start":{"element":c},"end":{"element":t}})).unwrap()["id"].clone();
     // Aligning the connectors moves them by their bounds, whose ends are on A's, B's and C's
     // outlines and on T's box.
-    let params = json!({"ids":[k, text],"horizontal": "left"});
+    let params = json!({"ids":[k, text],"edge": "left"});
     for (id, name) in [(&a, "A"), (&b, "B"), (&c, "C")] {
-        let fields = held(&doc, "layout.align", &params, id);
+        let fields = held(&doc, "arrange.align", &params, id);
         assert!(holds(&fields, "shapeKind") && holds(&fields, "~area"), "{name}: {fields:?}");
     }
-    let fields = held(&doc, "layout.align", &params, &t);
+    let fields = held(&doc, "arrange.align", &params, &t);
     assert!(!holds(&fields, "shapeKind") && holds(&fields, "~area"), "T ends on its box: {fields:?}");
     // Aligning the shapes themselves reads their boxes, not their outlines.
-    let fields = held(&doc, "layout.align", &json!({"ids":[a, c],"horizontal": "left"}), &a);
+    let fields = held(&doc, "arrange.align", &json!({"ids":[a, c],"edge": "left"}), &a);
     assert!(!holds(&fields, "shapeKind"), "{fields:?}");
 }
 
@@ -62,15 +79,21 @@ fn an_anchored_end_aims_the_other_end_from_its_outline() {
     let mut ends = Vec::new();
     for shape in ["rectangle", "diamond"] {
         let (mut doc, [a, b, _, _]) = board(shape);
-        let params = json!({"from":{"element":a,"anchor":[1,0]},"to":{"element":b}});
+        let params = json!({"start":{"element":a,"anchor":[1,0]},"end":{"element":b}});
         assert!(holds(&held(&doc, "connector.add", &params, &a), "shapeKind"), "{shape}: the anchored end's outline");
         assert!(!holds(&held(&doc, "connector.add", &params, &b), "shapeKind"), "{shape}: B's point is only a cache");
-        ends.push(doc.execute("connector.add", params.clone()).unwrap()["end"].clone());
+        let k = doc.execute("connector.add", params.clone()).unwrap()["id"].clone();
+        // The point connector.add resolved for B's end, as it stored it.
+        ends.push(
+            doc.model().element(&kition_kit::kdm::ObjectId::from_string(k.as_str().unwrap())).unwrap().end.clone().unwrap().to_json()["point"]
+                .clone(),
+        );
     }
     assert_ne!(ends[0], ends[1], "B's end follows A's outline");
     // Without anchors each end aims at the other's centre; with both anchored nothing is aimed.
     let (doc, [a, b, _, _]) = board("diamond");
-    for params in [json!({"from":{"element":a},"to":{"element":b}}), json!({"from":{"element":a,"anchor":[1,0]},"to":{"element":b,"anchor":[0,0.5]}})]
+    for params in
+        [json!({"start":{"element":a},"end":{"element":b}}), json!({"start":{"element":a,"anchor":[1,0]},"end":{"element":b,"anchor":[0,0.5]}})]
     {
         for id in [&a, &b] {
             assert!(!holds(&held(&doc, "connector.add", &params, id), "shapeKind"), "{params}");
@@ -81,10 +104,14 @@ fn an_anchored_end_aims_the_other_end_from_its_outline() {
 #[test]
 fn a_new_shape_kind_is_held_like_a_new_position() {
     let (mut doc, [a, b, _, _]) = board("rectangle");
-    let k = doc.execute("connector.add", json!({"from":{"element":a},"to":{"element":b}})).unwrap()["created"][0].clone();
-    for set in [json!({"shapeKind":"ellipse"}), json!({"position":[10,10]})] {
-        let params = json!({"id":a,"set":set});
-        let under = doc.under("element.set", &params).unwrap().unwrap();
+    let k = doc.execute("connector.add", json!({"start":{"element":a},"end":{"element":b}})).unwrap()["id"].clone();
+    // A new shapeKind (element.set) and a new position (element.transform's frame).
+    for (command, params) in [
+        ("element.set", json!({"id":a,"set":{"shapeKind":"ellipse"}})),
+        ("element.transform", json!({"ids":[a],"frame":{"x":10,"y":10,"width":100,"height":100}})),
+    ] {
+        let under = under(&doc, command, &params);
+        let k = typed(&doc, &k);
         // The connector's stored ends are refreshed in the same command (a cache, design note
         // 1.4): no premise on it.
         assert!(under.premises.iter().all(|premise| premise.id != k), "{params}: {:?}", under.premises);

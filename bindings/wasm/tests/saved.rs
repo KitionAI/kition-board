@@ -56,12 +56,12 @@ fn every_fixture_and_representative_command_reopens_as_the_exact_in_memory_state
             &mut doc,
             "element.add",
             json!({"elements":[
-                {"kind":"shape","position":[0.1,1.0/3.0],"size":[120.123456789,60.987654321],"text":"Alpha"},
-                {"kind":"text","position":[400.1,30.2],"text":"Beta"}
+                {"kind":"shape","frame":{"x":0.1,"y":1.0/3.0,"width":120.123456789,"height":60.987654321},"text":"Alpha"},
+                {"kind":"text","frame":{"x":400.1,"y":30.2},"text":"Beta"}
             ]}),
             &mut commands,
         );
-        let (a, b) = (made["created"][0].clone(), made["created"][1].clone());
+        let (a, b) = (made["ids"][0].clone(), made["ids"][1].clone());
         let frame = run(
             &mut doc,
             "frame.add",
@@ -75,29 +75,34 @@ fn every_fixture_and_representative_command_reopens_as_the_exact_in_memory_state
             ("element.resize", json!({"id":a,"frame": { "x": 0.123, "y": 0.456, "width": 120.666, "height": 59.556 }})),
             ("element.rotate", json!({"ids":[a],"angle":17.123456789})),
             ("element.setText", json!({"id":b,"text":"Changed text"})),
-            ("text.mark", json!({"id":b,"range":[0,7],"mark":"bold","value":true})),
+            ("text.mark", json!({"id":b,"range":{ "start": 0, "end": 7 },"mark":"bold","value":true})),
             ("frame.fit", json!({"id":frame,"padding":12.3456789})),
-            ("layout.align", json!({"ids":[a,b],"vertical": "top"})),
+            ("arrange.align", json!({"ids":[a,b],"edge": "top"})),
             ("layout.stack", json!({"ids":[a,b],"axis":"horizontal","gap":1.0/3.0})),
         ] {
             run(&mut doc, command, params, &mut commands);
         }
-        let connector =
-            run(&mut doc, "connector.add", json!({"from":{"element":a},"to":{"element":b},"text":"Edge"}), &mut commands)["created"][0].clone();
+        let connector = run(&mut doc, "connector.add", json!({"start":{"element":a},"end":{"element":b},"text":"Edge"}), &mut commands)["id"].clone();
         for (command, params) in [
             ("connector.setLabel", json!({"id":connector,"text":"Next","labelPosition":1.0/3.0})),
             ("connector.setWaypoints", json!({"id":connector,"waypoints":[[222.222,111.111]]})),
-            ("connector.bind", json!({"id":connector,"terminal":"end","to":{"point":[500.123456789,300.987654321]}})),
+            ("connector.bind", json!({"id":connector,"end":"end","to":{"point":[500.123456789,300.987654321]}})),
         ] {
             run(&mut doc, command, params, &mut commands);
         }
-        let group = run(&mut doc, "arrange.group", json!({"ids":[a,b]}), &mut commands)["group"].clone();
-        run(&mut doc, "arrange.ungroup", json!({"groupIds":[group]}), &mut commands);
-        let duplicate = run(&mut doc, "element.duplicate", json!({"ids":[a],"offset":[0.1,0.2]}), &mut commands)["created"].clone();
-        run(&mut doc, "element.delete", json!({"ids":duplicate}), &mut commands);
+        let group = run(&mut doc, "arrange.group", json!({"ids":[a,b]}), &mut commands)["id"].clone();
+        run(&mut doc, "arrange.ungroup", json!({"ids":[group]}), &mut commands);
+        let duplicate = run(&mut doc, "edit.duplicate", json!({"ids":[a],"offset":[0.1,0.2]}), &mut commands)["ids"].clone();
+        run(&mut doc, "edit.delete", json!({"ids":duplicate}), &mut commands);
         run(&mut doc, "stroke.add", json!({"points":[[1.123456789,2.987654321],[100.1,200.2]]}), &mut commands);
-        run(&mut doc, "card.add", json!({"url":"https://example.com","position":[123.123456789,321.987654321]}), &mut commands);
-        run(&mut doc, "page.add", json!({"name":"Invariant","at":0}), &mut commands);
+        run(
+            &mut doc,
+            "card.add",
+            json!({"url":"https://example.com","frame":{"x":123.123456789,"y":321.987654321, "width": 320, "height": 200 }}),
+            &mut commands,
+        );
+        let first_page = doc.model().pages()[0].id.as_str().to_owned();
+        run(&mut doc, "page.add", json!({"name":"Invariant","before":first_page}), &mut commands);
     }
     println!("in-memory == saved: {} fixture files, {commands} commands, 0 replica/view/derived/receipt mismatches", paths.len());
 }

@@ -137,7 +137,7 @@ fn an_outline_becomes_one_mind_map_in_one_undo_step() {
     let again = import(&mut doc, "outline", "- a\n- b\n");
     let root = again["root"].as_str().unwrap().to_owned();
     assert_eq!(element(&doc, &root).text, "Outline", "several top-level items get a root of their own");
-    run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "c" }));
+    run(&mut doc, "mindmap.addChild", json!({ "id": root, "text": "c" }));
     assert_eq!(parents(&doc).get("c"), Some(&Some("Outline".to_owned())));
 }
 
@@ -271,11 +271,11 @@ fn the_same_text_gives_the_same_board() {
 #[test]
 fn without_at_it_goes_right_of_the_content_and_on_the_page_named() {
     let mut doc = board();
-    run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 0], "size": [100, 60] }] }));
+    run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 60 } }] }));
     let answer = run(&mut doc, "diagram.import", json!({ "format": "mermaid", "text": "graph\nA-->B" }));
     let b = [answer["area"]["x"].as_f64().unwrap()];
     assert!(b[0] >= 100.0 + 80.0 - 1e-6, "{b:?}");
-    let page = run(&mut doc, "page.add", json!({}))["page"].as_str().unwrap().to_owned();
+    let page = run(&mut doc, "page.add", json!({}))["id"].as_str().unwrap().to_owned();
     let answer = run(&mut doc, "diagram.import", json!({ "format": "outline", "text": "- one", "page": page }));
     let root = answer["root"].as_str().unwrap();
     assert_eq!(doc.model().page_of(&ObjectId::from_string(root)).unwrap().id.as_str(), page);

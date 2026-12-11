@@ -25,6 +25,7 @@ pub mod diagram;
 pub mod edit;
 pub mod elements;
 pub mod fields;
+pub mod ids;
 pub mod import;
 pub mod layered;
 pub mod layout;
@@ -92,18 +93,23 @@ fn dispatch(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, id: &str, pa
     match id {
         "element.add" => elements::create(model, tx, ctx, params),
         "element.set" => elements::update(model, tx, params),
-        "element.delete" => elements::delete(model, tx, params),
+        "edit.delete" => elements::delete(model, tx, params),
+        "element.transform" => elements::transform(model, tx, params),
+        "element.reparent" => elements::reparent_into(model, tx, params),
         "element.move" => elements::move_elements(model, tx, params),
         "element.resize" => elements::resize(model, tx, params),
         "element.rotate" => elements::rotate(model, tx, params),
         "element.style" => elements::style(model, tx, params),
         "element.setText" => elements::set_text(model, tx, params),
         "text.mark" => elements::mark(model, tx, params),
-        "element.reorder" => elements::reorder(model, tx, params),
+        "arrange.bringToFront" => elements::arrange(model, tx, id, params),
+        "arrange.bringForward" => elements::arrange(model, tx, id, params),
+        "arrange.sendBackward" => elements::arrange(model, tx, id, params),
+        "arrange.sendToBack" => elements::arrange(model, tx, id, params),
         "element.lock" => elements::lock(model, tx, params),
         "arrange.group" => elements::group(model, tx, params),
         "arrange.ungroup" => elements::ungroup(model, tx, params),
-        "element.duplicate" => clipboard::duplicate(model, tx, params),
+        "edit.duplicate" => clipboard::duplicate(model, tx, params),
         "edit.paste" => clipboard::paste(model, tx, ctx, params),
         "frame.add" => elements::frame_create(model, tx, ctx, params),
         "frame.fit" => elements::frame_fit(model, tx, params),
@@ -117,8 +123,8 @@ fn dispatch(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, id: &str, pa
         "image.insert" => cards::image_insert(model, tx, ctx, params),
         "image.setAlt" => cards::image_set_alt(model, tx, params),
         "link.retarget" => cards::retarget(model, tx, params),
-        "layout.align" => layout::align(model, tx, params),
-        "layout.distribute" => layout::distribute(model, tx, params),
+        "arrange.align" => layout::align(model, tx, params),
+        "arrange.distribute" => layout::distribute(model, tx, params),
         "layout.stack" => layout::stack(model, tx, params),
         "layout.apply" => diagram::tidy(model, tx, ctx, params),
         "diagram.add" => diagram::add(model, tx, ctx, params),

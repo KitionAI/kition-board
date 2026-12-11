@@ -1,0 +1,22 @@
+format: 1
+id: board.agent.one-way/read-equals-write
+feature: board.agent.one-way
+intent: >-
+  An element board_query reads (its typed id, frame, look and kind), written back with element.transform, element.style and element.set, reads the same: what is read is what is written.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-board
+      test: one_way
+      filter: an_element_read_and_written_back_is_the_same
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

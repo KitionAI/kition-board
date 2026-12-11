@@ -10,19 +10,19 @@ async fn container_membership_ignores_isolated_creation_but_holds_new_children()
     for child in [false, true] {
         let f = Fixture::new();
         let basis = f.basis().await;
-        let mut element = json!({"kind":"shape","position":[900,0],"text":"Colleague"});
+        let mut element = json!({"kind":"shape","frame":{"x":900,"y":0,"width":160,"height":100},"text":"Colleague"});
         if child {
             element["parent"] = f.frame.clone();
         }
         f.outside(&[("element.add", json!({"page":f.page,"elements":[element]}))]);
         let before = f.file();
-        let result = f.write(basis, "element.move", json!({"ids":[f.frame],"delta":[20,0]})).await;
+        let result = f.write(basis, "element.transform", json!({"ids":[f.frame],"dx":20,"dy":0})).await;
         if child {
             assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
             assert_eq!(f.file(), before);
         } else {
             result.unwrap();
-            assert_eq!(f.doc().model().element(&ObjectId::from_string(f.child.as_str().unwrap())).unwrap().position.unwrap().x, 50.0);
+            assert_eq!(f.doc().model().element(&ObjectId::from_string(bare(&f.child))).unwrap().position.unwrap().x, 50.0);
         }
         f.shutdown().await;
     }
@@ -34,7 +34,7 @@ async fn keys_are_held_only_when_creation_checks_uniqueness() {
         let f = Fixture::new();
         let basis = f.basis().await;
         f.outside(&[("element.set", json!({"id":f.b,"set":{"key":"agent"}}))]);
-        let mut element = json!({"kind":"shape","position":[900,0]});
+        let mut element = json!({"kind":"shape","frame":{"x":900,"y":0,"width":160,"height":100}});
         if keyed {
             element["key"] = json!("agent");
         }
@@ -54,7 +54,7 @@ async fn keys_are_held_only_when_creation_checks_uniqueness() {
 async fn link_summaries_ignore_view_changes_but_hold_target_paths() {
     for target in [false, true] {
         let f = Fixture::new();
-        f.outside(&[("card.add", json!({"page":f.page,"file":"notes/A.md","position":[900,0]}))]);
+        f.outside(&[("card.add", json!({"page":f.page,"file":"notes/A.md","frame":{"x":900,"y":0, "width": 320, "height": 200 }}))]);
         let card = f.doc().model().elements_of(&f.doc().model().pages()[0]).find(|e| e.card.is_some()).unwrap().id.clone();
         let basis = f.basis().await;
         f.outside(&[("card.setTarget", json!({"id":card.as_str(),"file":if target {"notes/B.md"} else {"notes/A.md"},"view":{"heading":["New"]}}))]);
@@ -117,17 +117,23 @@ async fn page_move_destinations_hold_the_gap_before_removing_the_source() {
             let f = Fixture::new();
             f.outside(&[("page.add", json!({"name":"Third"})), ("page.add", json!({"name":"Fourth"}))]);
             let doc = f.doc();
-            let source = if forward { f.page.clone() } else { json!(doc.model().pages()[3].id.as_str()) };
+            let pages: Vec<serde_json::Value> = doc.model().pages().iter().map(|page| json!(format!("page:{}", page.id.as_str()))).collect();
+            let source = if forward { f.page.clone() } else { pages[3].clone() };
+            // Its place: index 1, before the page there once the source leaves (`to: 1` was).
+            let neighbour = if forward { pages[2].clone() } else { pages[1].clone() };
             let basis = f.basis().await;
-            f.outside(&[("page.add", json!({"name":"Colleague","at":if before {0} else {4}}))]);
-            let bytes = f.file();
-            let result = f.write(basis, "page.move", json!({"page":source,"to":1})).await;
-            if before {
-                assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-                assert_eq!(f.file(), bytes);
-            } else {
-                result.unwrap();
-                assert_eq!(f.doc().model().pages()[1].id.as_str(), source.as_str().unwrap());
+            f.outside(&[if before { ("page.add", json!({"name":"Colleague","before":f.page})) } else { ("page.add", json!({"name":"Colleague"})) }]);
+            let result = f.write(basis, "page.move", json!({"page":source,"before":neighbour})).await;
+            // The place is the page `before` names (an id that follows its page, decision D4): a
+            // page another added before it leaves that place, and the move applies there
+            // (translated from HEAD's index `to: 1`, which that addition shifted and so refused).
+            result.unwrap();
+            let doc = f.doc();
+            let order: Vec<&str> = doc.model().pages().iter().map(|page| page.id.as_str()).collect();
+            let at = order.iter().position(|id| *id == bare(&source)).unwrap();
+            assert_eq!(order[at + 1], bare(&neighbour), "the source sits just before the page `before` names");
+            if !before {
+                assert_eq!(order[1], bare(&source));
             }
             f.shutdown().await;
         }
@@ -139,7 +145,10 @@ async fn link_discovery_ignores_other_paths_and_holds_new_matching_cards() {
     for matching in [false, true] {
         let f = Fixture::new();
         let basis = f.basis().await;
-        f.outside(&[("card.add", json!({"page":f.page,"file":if matching {"notes/A.md"} else {"other/A.md"},"position":[900,0]}))]);
+        f.outside(&[(
+            "card.add",
+            json!({"page":f.page,"file":if matching {"notes/A.md"} else {"other/A.md"},"frame":{"x":900,"y":0,"width":320,"height":200}}),
+        )]);
         let before = f.file();
         let result = f.write(basis, "link.retarget", json!({"from":"notes","to":"archive"})).await;
         if matching {
@@ -158,12 +167,15 @@ async fn duplicate_drops_keys_but_still_holds_membership() {
         let f = Fixture::new();
         let basis = f.basis().await;
         if child {
-            f.outside(&[("element.add", json!({"page":f.page,"elements":[{"kind":"shape","parent":f.frame,"position":[50,450]}]}))]);
+            f.outside(&[(
+                "element.add",
+                json!({"page":f.page,"elements":[{"kind":"shape","parent":f.frame,"frame":{"x":50,"y":450,"width":160,"height":100}}]}),
+            )]);
         } else {
             f.outside(&[("element.set", json!({"id":f.b,"set":{"key":"colleague"}}))]);
         }
         let before = f.file();
-        let result = f.write(basis, "element.duplicate", json!({"ids":[f.frame]})).await;
+        let result = f.write(basis, "edit.duplicate", json!({"ids":[f.frame]})).await;
         if child {
             assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
             assert_eq!(f.file(), before);
@@ -179,8 +191,10 @@ async fn keyed_creation_ignores_stacking_order_of_existing_keys() {
     let f = Fixture::new();
     f.outside(&[("element.set", json!({"id":f.a,"set":{"key":"a"}})), ("element.set", json!({"id":f.b,"set":{"key":"b"}}))]);
     let basis = f.basis().await;
-    f.outside(&[("element.reorder", json!({"ids":[f.a],"placement":"front"}))]);
-    f.write(basis, "element.add", json!({"page":f.page,"elements":[{"kind":"shape","position":[900,0],"key":"new"}]})).await.unwrap();
+    f.outside(&[("arrange.bringToFront", json!({"ids":[f.a]}))]);
+    f.write(basis, "element.add", json!({"page":f.page,"elements":[{"kind":"shape","frame":{"x":900,"y":0,"width":160,"height":100},"key":"new"}]}))
+        .await
+        .unwrap();
     f.shutdown().await;
 }
 
@@ -188,11 +202,14 @@ async fn keyed_creation_ignores_stacking_order_of_existing_keys() {
 async fn link_deletion_ignores_other_paths_but_holds_matching_cards() {
     for matching in [false, true] {
         let f = Fixture::new();
-        f.outside(&[("card.add", json!({"page":f.page,"file":if matching {"notes/A.md"} else {"other/A.md"},"position":[900,0]}))]);
+        f.outside(&[(
+            "card.add",
+            json!({"page":f.page,"file":if matching {"notes/A.md"} else {"other/A.md"},"frame":{"x":900,"y":0,"width":320,"height":200}}),
+        )]);
         let doc = f.doc();
         let card = doc.model().elements_of(&doc.model().pages()[0]).find(|element| element.card.is_some()).unwrap().id.clone();
         let basis = f.basis().await;
-        f.outside(&[("element.delete", json!({"ids":[card.as_str()]}))]);
+        f.outside(&[("edit.delete", json!({"ids":[card.as_str()]}))]);
         let before = f.file();
         let result = f.write(basis, "link.retarget", json!({"from":"notes","to":"archive"})).await;
         if matching {

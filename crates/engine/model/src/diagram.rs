@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kition_board_kdm::mindmap::is_node;
 use kition_board_kdm::outline::outline_point;
-use kition_board_kdm::{Binding, BoardModel, Element, End, Kind, PageView, Point, Rect, Size};
+use kition_board_kdm::{Binding, BoardModel, Element, End, Frame, Kind, PageView, Point, Rect, Size};
 use kition_board_text::{Family, LABEL_SIZE, SEMIBOLD, Style, layout};
 use kition_kit::kdm::{ObjectId, Tx};
 use serde_json::{Map, Value, json};
@@ -305,8 +305,10 @@ pub(crate) fn node_fields(node: &NodeSpec, rect: Rect) -> Map<String, Value> {
     fields.insert("kind".into(), json!("shape"));
     fields.insert("shapeKind".into(), json!(node.shape));
     fields.insert("shapeStyle".into(), json!("flowNode"));
-    fields.insert("position".into(), Point::new(rect.x0, rect.y0).to_object());
-    fields.insert("size".into(), Size::new(rect.width(), rect.height()).to_json());
+    fields.insert(
+        "frame".into(),
+        Frame { position: Point::new(rect.x0, rect.y0), size: Some(Size::new(rect.width(), rect.height())), rotation: 0.0 }.to_json(),
+    );
     fields.insert("fillColor".into(), kition_board_kdm::color::color_json(fill));
     fields.insert("strokeColor".into(), kition_board_kdm::color::color_json(stroke));
     if let Some(radius) = node.roundness {
@@ -596,8 +598,8 @@ pub fn tidy(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) 
             let needed = Rect::new(content.x0 - FRAME_PAD, content.y0 - FRAME_PAD, content.x1 + FRAME_PAD, content.y1 + FRAME_PAD);
             if !rect.contains_rect(&needed) {
                 let grown = rect.union(needed);
-                tx.set(&frame.id, "position", Point::new(grown.x0, grown.y0).to_object())?;
-                tx.set(&frame.id, "size", Size::new(grown.width(), grown.height()).to_json())?;
+                edit::set_position(tx, &frame.id, Point::new(grown.x0, grown.y0))?;
+                edit::set_size(tx, &frame.id, Size::new(grown.width(), grown.height()))?;
                 moved.insert(frame.id.clone());
                 updated.push(frame.id.clone());
             }
@@ -633,7 +635,7 @@ fn write_set(
     for (element, rect) in members.iter().zip(&boxes) {
         let to = Point::new(rect.x0, rect.y0);
         if element.position.is_none_or(|now| (now.x - to.x).abs() > 1e-9 || (now.y - to.y).abs() > 1e-9) {
-            tx.set(&element.id, "position", to.to_object())?;
+            edit::set_position(tx, &element.id, to)?;
             moved.insert(element.id.clone());
         }
     }

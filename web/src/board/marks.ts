@@ -135,7 +135,7 @@ export function address(text: string): string | null {
 }
 
 /** The parameters of one `text.mark` the editor sends (UTF-16 offsets). */
-export type MarkParams = { id: string; range: [number, number]; mark: MarkName; units: 'utf16'; value?: MarkValue }
+export type MarkParams = { id: string; range: { start: number; end: number }; mark: MarkName; units: 'utf16'; value?: MarkValue }
 
 /**
  * Sends the waiting `marks` of the committed `text` of `id`, one `text.mark` each in the order they
@@ -148,7 +148,7 @@ export async function sendMarks(id: string, text: string, marks: readonly TextMa
   for (const { start, end, mark, value } of marks) {
     const to = Math.min(end, text.length)
     if (start >= to) continue
-    const reason = await send({ id, range: [start, to], mark, units: 'utf16', ...(value === true ? {} : { value }) })
+    const reason = await send({ id, range: { start, end: to }, mark, units: 'utf16', ...(value === true ? {} : { value }) })
     if (reason != null) refused.push(reason)
   }
   return refused

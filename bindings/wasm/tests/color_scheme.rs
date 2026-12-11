@@ -18,15 +18,18 @@ fn board() -> BoardDocument {
         .execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [100, 100], "size": [400, 240], "text": "Plan the launch" },
-                { "kind": "shape", "position": [900, 100], "size": [300, 300], "shapeStyle": "sticky", "text": "Ask Ana" },
-                { "kind": "text", "position": [100, 600], "text": "Notes for the week" },
-                { "kind": "shape", "position": [900, 600], "size": [200, 200], "fillColor": { "rgb": "#FF0000" } },
+                { "kind": "shape", "frame": { "x": 100, "y": 100, "width": 400, "height": 240 }, "text": "Plan the launch" },
+                { "kind": "shape", "frame": { "x": 900, "y": 100, "width": 300, "height": 300 }, "shapeStyle": "sticky", "text": "Ask Ana" },
+                { "kind": "text", "frame": { "x": 100, "y": 600 }, "text": "Notes for the week" },
+                { "kind": "shape", "frame": { "x": 900, "y": 600, "width": 200, "height": 200 }, "fillColor": { "rgb": "#FF0000" } },
             ] }),
         )
         .unwrap();
-    let ids: Vec<String> = made["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect();
-    doc.execute("connector.add", json!({ "from": { "element": ids[0] }, "to": { "element": ids[1] } })).unwrap();
+    let ids: Vec<String> = made
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| made["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect());
+    doc.execute("connector.add", json!({ "start": { "element": ids[0] }, "end": { "element": ids[1] } })).unwrap();
     doc
 }
 
@@ -105,9 +108,10 @@ fn previews_and_exports_are_drawn_light_after_the_dark_minimap() {
 fn cards() -> BoardDocument {
     let mut doc = BoardDocument::create("Cards.kboard", 1920, 1080).unwrap();
     for (index, file) in ["plans/Roadmap.md", "data/Budget.ktable", "Other.kboard", "docs/Spec.pdf"].into_iter().enumerate() {
-        doc.execute("card.add", json!({ "file": file, "position": [index as f64 * 400.0, 0.0] })).unwrap();
+        doc.execute("card.add", json!({ "file": file, "frame": { "x": index as f64 * 400.0, "y": 0.0, "width": 320, "height": 200 } })).unwrap();
     }
-    doc.execute("card.add", json!({ "url": "https://kition.ai", "title": "Kition", "position": [0, 400] })).unwrap();
+    doc.execute("card.add", json!({ "url": "https://kition.ai", "title": "Kition", "frame": { "x": 0, "y": 400, "width": 320, "height": 200 } }))
+        .unwrap();
     doc
 }
 

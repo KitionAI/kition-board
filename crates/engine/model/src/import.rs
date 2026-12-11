@@ -20,7 +20,7 @@
 //! keys of 200 and texts of 1000 characters; subgraphs at most 8 deep. A refusal names the line and
 //! changes nothing; the same text gives the same board.
 
-use kition_board_kdm::{BoardModel, PageView, Point, Rect, Size};
+use kition_board_kdm::{BoardModel, Frame, PageView, Point, Rect, Size};
 use kition_kit::kdm::{ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
@@ -250,8 +250,10 @@ fn write_block(
         let rect = shifted(rect, offset);
         let mut fields = Map::new();
         fields.insert("kind".into(), json!("frame"));
-        fields.insert("position".into(), Point::new(rect.x0, rect.y0).to_object());
-        fields.insert("size".into(), Size::new(rect.width(), rect.height()).to_json());
+        fields.insert(
+            "frame".into(),
+            Frame { position: Point::new(rect.x0, rect.y0), size: Some(Size::new(rect.width(), rect.height())), rotation: 0.0 }.to_json(),
+        );
         if let Some(parent) = parent {
             fields.insert("parent".into(), json!(parent.as_str()));
         }

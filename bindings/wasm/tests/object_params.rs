@@ -19,9 +19,26 @@ const NOT_NAMES: &[(&str, &str, &str)] = &[
 fn references(command: &str) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::new();
     let target = match command {
-        "element.delete" | "element.move" | "element.rotate" | "element.style" | "element.getStyle" | "element.duplicate" | "element.reorder"
-        | "element.lock" | "arrange.group" | "edit.copy" | "layout.align" | "layout.distribute" | "layout.stack" | "layout.apply" => "ids",
-        "arrange.ungroup" => "groupIds",
+        "edit.delete"
+        | "element.move"
+        | "element.rotate"
+        | "element.style"
+        | "element.getStyle"
+        | "edit.duplicate"
+        | "element.transform"
+        | "element.reparent"
+        | "arrange.bringToFront"
+        | "arrange.bringForward"
+        | "arrange.sendBackward"
+        | "arrange.sendToBack"
+        | "element.lock"
+        | "arrange.group"
+        | "edit.copy"
+        | "arrange.align"
+        | "arrange.distribute"
+        | "layout.stack"
+        | "layout.apply" => "ids",
+        "arrange.ungroup" => "ids",
         "element.set"
         | "element.resize"
         | "element.setText"
@@ -32,8 +49,7 @@ fn references(command: &str) -> Vec<(&'static str, &'static str)> {
         | "connector.setWaypoints"
         | "card.setTarget"
         | "image.setAlt" => "id",
-        "mindmap.addChild" | "mindmap.addSibling" | "mindmap.collapse" | "mindmap.setDirection" | "mindmap.move" => "node",
-        "layout.mindmap" => "root",
+        "mindmap.addChild" | "mindmap.addSibling" | "mindmap.collapse" | "mindmap.setDirection" | "mindmap.move" | "layout.mindmap" => "id",
         _ => "",
     };
     if !target.is_empty() {
@@ -41,22 +57,24 @@ fn references(command: &str) -> Vec<(&'static str, &'static str)> {
     }
     match command {
         "element.add" => out.extend([("page", "Page"), ("elements[].parent", "Element")]),
-        "element.set" => out.push(("set.parent", "Element")),
+        "edit.duplicate" => out.push(("page", "Page")),
         "element.resize" => out.push(("ids", "Element")),
         "edit.paste" | "stroke.add" | "template.insert" | "card.add" | "image.insert" | "diagram.add" | "diagram.import" | "layout.apply" => {
             out.push(("page", "Page"))
         }
         "frame.add" => out.extend([("page", "Page"), ("children", "Element")]),
-        "connector.add" => out.extend([("page", "Page"), ("from.element", "Element"), ("to.element", "Element")]),
+        "connector.add" => out.extend([("page", "Page"), ("start.element", "Element"), ("end.element", "Element")]),
         "connector.bind" => out.push(("to.element", "Element")),
-        "mindmap.move" => out.push(("parent", "Element")),
+        "mindmap.move" => out.extend([("parent", "Element"), ("before", "Element")]),
+        "page.add" => out.push(("before", "Page")),
         "connector.getRoute" => out.extend([
             ("connectors[].id", "Element"),
-            ("connectors[].from.element", "Element"),
-            ("connectors[].to.element", "Element"),
+            ("connectors[].start.element", "Element"),
+            ("connectors[].end.element", "Element"),
             ("move.ids", "Element"),
         ]),
-        "page.rename" | "page.duplicate" | "page.delete" | "page.move" | "page.activate" => out.push(("page", "Page")),
+        "page.rename" | "page.duplicate" | "page.delete" | "page.activate" => out.push(("page", "Page")),
+        "page.move" => out.extend([("page", "Page"), ("before", "Page")]),
         "file.export" => out.push(("frame", "Element")),
         "file.render" => out.extend([("target.frame", "Element"), ("target.objectId", "Element")]),
         _ => {}
@@ -86,7 +104,7 @@ fn every_uuid_resolver_is_marked_and_typed() {
     assert!(gaps(&commands).is_empty(), "undeclared UUID references:\n{}", gaps(&commands).join("\n"));
     let count: usize = commands.iter().map(|command| references(&command.id).len()).sum();
     println!("UUID references marked/typed: {count}; integer scanner allows: 0");
-    for (id, path) in [("element.add", "elements[].parent"), ("element.set", "set.parent"), ("connector.add", "from.element")] {
+    for (id, path) in [("element.add", "elements[].parent"), ("edit.duplicate", "page"), ("connector.add", "start.element")] {
         let mut broken = commands.clone();
         broken.iter_mut().find(|command| command.id == id).unwrap().objects = &[];
         assert!(gaps(&broken).iter().any(|gap| gap.starts_with(&format!("{id} {path}:"))));

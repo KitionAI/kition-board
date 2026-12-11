@@ -19,11 +19,15 @@ fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
 }
 
 fn ids(value: &Value) -> Vec<String> {
-    value["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    value
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| value["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 fn shape(doc: &mut BoardDocument, x: f64, y: f64, text: &str) -> String {
-    ids(&run(doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [x, y], "size": [120, 60], "text": text }] }))).remove(0)
+    ids(&run(doc, "element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": x, "y": y, "width": 120, "height": 60 }, "text": text }] })))
+        .remove(0)
 }
 
 fn element(doc: &BoardDocument, id: &str) -> kition_board_kdm::Element {
@@ -50,9 +54,9 @@ fn round_trip(doc: &mut BoardDocument) -> BoardDocument {
 fn text_marks_survive_save_and_reopen() {
     let mut doc = board();
     let a = shape(&mut doc, 0.0, 0.0, "Ship the Q4 plan 中文 🚀");
-    run(&mut doc, "text.mark", json!({ "id": a, "range": [0, 4], "mark": "bold" }));
-    run(&mut doc, "text.mark", json!({ "id": a, "range": [9, 11], "mark": "italic" }));
-    run(&mut doc, "text.mark", json!({ "id": a, "range": [12, 16], "mark": "link", "value": { "href": "https://kition.ai" } }));
+    run(&mut doc, "text.mark", json!({ "id": a, "range": { "start": 0, "end": 4 }, "mark": "bold" }));
+    run(&mut doc, "text.mark", json!({ "id": a, "range": { "start": 9, "end": 11 }, "mark": "italic" }));
+    run(&mut doc, "text.mark", json!({ "id": a, "range": { "start": 12, "end": 16 }, "mark": "link", "value": { "href": "https://kition.ai" } }));
     let edited = element(&doc, &a);
     let shown = format!("{edited:?}");
     assert!(shown.contains("bold") && shown.contains("https://kition.ai"), "{shown}");
@@ -87,8 +91,8 @@ fn connectors_with_labels_and_waypoints_survive_save_and_reopen() {
     let a = shape(&mut doc, 0.0, 0.0, "Plan");
     let b = shape(&mut doc, 400.0, 0.0, "Ship");
     let c = shape(&mut doc, 400.0, 300.0, "Review");
-    let connector = ids(&run(&mut doc, "connector.add", json!({ "from": { "element": a }, "to": { "element": b } }))).remove(0);
-    run(&mut doc, "connector.bind", json!({ "id": connector, "terminal": "end", "to": { "element": c } }));
+    let connector = ids(&run(&mut doc, "connector.add", json!({ "start": { "element": a }, "end": { "element": b } }))).remove(0);
+    run(&mut doc, "connector.bind", json!({ "id": connector, "end": "end", "to": { "element": c } }));
     run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "then", "labelPosition": 0.25 }));
     run(&mut doc, "connector.setWaypoints", json!({ "id": connector, "waypoints": [[200, 0], [200, 300]] }));
     let edited = element(&doc, &connector);
@@ -104,8 +108,8 @@ fn layout_moves_survive_save_and_reopen() {
     let a = shape(&mut doc, 0.0, 10.0, "A");
     let b = shape(&mut doc, 300.0, 80.0, "B");
     let c = shape(&mut doc, 700.0, 40.0, "C");
-    run(&mut doc, "layout.align", json!({ "ids": [a, b, c], "vertical": "top" }));
-    run(&mut doc, "layout.distribute", json!({ "ids": [a, b, c], "axis": "horizontal" }));
+    run(&mut doc, "arrange.align", json!({ "ids": [a, b, c], "edge": "top" }));
+    run(&mut doc, "arrange.distribute", json!({ "ids": [a, b, c], "axis": "horizontal" }));
     run(&mut doc, "layout.stack", json!({ "ids": [a, b, c], "axis": "vertical", "gap": 10 }));
     let positions = |doc: &BoardDocument| [&a, &b, &c].map(|id| element(doc, id).position);
     let edited = positions(&doc);
@@ -120,15 +124,15 @@ fn mind_maps_survive_save_and_reopen() {
     let root = ids(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 0, "y": 0, "width": 160, "height": 60 }, "text": "Plan", "mindMapDirection": "right" }] }),
     ))
     .remove(0);
-    let goals = run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }))["node"].as_str().unwrap().to_owned();
-    run(&mut doc, "mindmap.addChild", json!({ "node": goals, "text": "Q4" }));
-    run(&mut doc, "mindmap.addSibling", json!({ "node": goals, "text": "Risks" }));
-    run(&mut doc, "mindmap.collapse", json!({ "node": goals }));
-    run(&mut doc, "mindmap.setDirection", json!({ "node": root, "direction": "left" }));
-    run(&mut doc, "layout.mindmap", json!({ "root": root }));
+    let goals = run(&mut doc, "mindmap.addChild", json!({ "id": root, "text": "Goals" }))["id"].as_str().unwrap().to_owned();
+    run(&mut doc, "mindmap.addChild", json!({ "id": goals, "text": "Q4" }));
+    run(&mut doc, "mindmap.addSibling", json!({ "id": goals, "text": "Risks" }));
+    run(&mut doc, "mindmap.collapse", json!({ "id": goals, "collapsed": true }));
+    run(&mut doc, "mindmap.setDirection", json!({ "id": root, "direction": "left" }));
+    run(&mut doc, "layout.mindmap", json!({ "id": root }));
     let count = doc.model().pages()[0].elements.len();
     assert!(count >= 7, "root, three nodes and their branches: {count}");
     let back = round_trip(&mut doc);
@@ -140,11 +144,12 @@ fn pages_survive_save_and_reopen() {
     let mut doc = board();
     shape(&mut doc, 0.0, 0.0, "First page");
     let first = doc.model().pages()[0].id.to_string();
-    let second = run(&mut doc, "page.add", json!({ "name": "Ideas", "activate": true }))["page"].as_str().unwrap().to_owned();
+    let second = run(&mut doc, "page.add", json!({ "name": "Ideas", "activate": true }))["id"].as_str().unwrap().to_owned();
     shape(&mut doc, 0.0, 0.0, "On Ideas");
     run(&mut doc, "page.rename", json!({ "page": second, "name": "Later" }));
     run(&mut doc, "page.duplicate", json!({ "page": first }));
-    run(&mut doc, "page.move", json!({ "page": second, "to": 0 }));
+    let first_page = doc.model().pages()[0].id.as_str().to_owned();
+    run(&mut doc, "page.move", json!({ "page": second, "before": first_page }));
     run(&mut doc, "page.activate", json!({ "page": first }));
     let names = |doc: &BoardDocument| doc.model().pages().iter().map(|page| page.name.clone()).collect::<Vec<_>>();
     let edited = names(&doc);
@@ -158,7 +163,8 @@ fn pages_survive_save_and_reopen() {
 fn pictures_and_link_cards_survive_save_and_reopen() {
     let mut doc = board();
     let image = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "name": "logo.gif", "pixelWidth": 16, "pixelHeight": 32 });
-    let picture = run(&mut doc, "image.insert", json!({ "image": image, "position": [0, 0], "alt": "Logo" }));
+    // Without a frame the picture takes its pixel size (a frame gives its whole box).
+    let picture = run(&mut doc, "image.insert", json!({ "image": image, "alt": "Logo" }));
     let picture_id = ids(&picture).remove(0);
     run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Kition logo" }));
     let link = ids(&run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition" }))).remove(0);

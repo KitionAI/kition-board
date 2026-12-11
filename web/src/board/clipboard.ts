@@ -171,8 +171,9 @@ export async function pictureParams(keep: KeepPicture, bytes: Uint8Array, mime: 
   const image = await keep({ bytes, mime, name, pixels: natural })
   const scale = natural ? Math.min(1, MAX_PICTURE_SIDE / Math.max(natural.w, natural.h)) : 1
   const size = natural ? [natural.w * scale, natural.h * scale] : [320, 240]
-  const params: Record<string, unknown> = { image, size }
+  const params: Record<string, unknown> = { image }
   if (alt) params.alt = alt
-  if (centre) params.position = [centre.x - size[0] / 2, centre.y - size[1] / 2]
+  // Without a centre the engine places it right of the content, at its pixel size.
+  if (centre) params.frame = { x: centre.x - size[0] / 2, y: centre.y - size[1] / 2, width: size[0], height: size[1] }
   return params
 }

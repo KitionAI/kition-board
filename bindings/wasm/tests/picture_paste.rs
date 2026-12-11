@@ -32,11 +32,18 @@ fn kinds(doc: &BoardDocument) -> Vec<String> {
 /// Board A with a picture and a shape; answers (A, picture id, shape id, the picture's reference).
 fn source() -> (BoardDocument, String, String, String) {
     let mut doc = BoardDocument::create("A.kboard", 1920, 1080).unwrap();
-    let inserted = run(&mut doc, "image.insert", json!({ "image": picture_value(), "position": [0, 0], "size": [40, 40] }));
-    let picture = inserted["created"][0].as_str().unwrap().to_owned();
-    let reference = inserted["asset"].as_str().unwrap().to_owned();
-    let made = run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [100, 0], "size": [80, 60], "text": "Note" }] }));
-    (doc, picture, made["created"][0].as_str().unwrap().to_owned(), reference)
+    let inserted = run(&mut doc, "image.insert", json!({ "image": picture_value(), "frame": { "x": 0, "y": 0, "width": 40, "height": 40 } }));
+    let picture = inserted["id"].as_str().unwrap().to_owned();
+    let reference = doc.model().element(&kition_kit::kdm::ObjectId::from_string(&picture)).unwrap().image.as_ref().unwrap().to_json()["asset"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let made = run(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "frame": { "x": 100, "y": 0, "width": 80, "height": 60 }, "text": "Note" }] }),
+    );
+    (doc, picture, made["ids"][0].as_str().unwrap().to_owned(), reference)
 }
 
 #[test]
@@ -46,7 +53,7 @@ fn a_picture_pasted_on_another_board_names_the_same_asset() {
     assert_eq!(payload["elements"][0]["image"], picture_value(), "the payload holds the reference, not the bytes: {payload}");
     let mut b = BoardDocument::create("B.kboard", 1920, 1080).unwrap();
     let answer = run(&mut b, "edit.paste", json!({ "payload": payload, "at": [300, 300] }));
-    assert_eq!(answer["created"].as_array().map(Vec::len), Some(2), "the picture and the shape: {answer}");
+    assert_eq!(answer["ids"].as_array().map(Vec::len), Some(2), "the picture and the shape: {answer}");
     assert!(answer.get("skipped").is_none(), "{answer}");
     assert_eq!(kinds(&b), vec!["image".to_owned(), "shape".to_owned()], "{answer}");
     assert_eq!(b.assets(), vec![reference]);
@@ -74,7 +81,7 @@ fn a_picture_pasted_on_its_own_board_is_pasted() {
     let (mut a, picture, _, reference) = source();
     let payload = run(&mut a, "edit.copy", json!({ "ids": [picture] }));
     let answer = run(&mut a, "edit.paste", json!({ "payload": payload }));
-    assert_eq!(answer["created"].as_array().map(Vec::len), Some(1), "{answer}");
+    assert_eq!(answer["ids"].as_array().map(Vec::len), Some(1), "{answer}");
     assert!(answer.get("skipped").is_none(), "{answer}");
     assert_eq!(kinds(&a), vec!["image".to_owned(), "shape".to_owned(), "image".to_owned()]);
     assert_eq!(a.assets(), vec![reference], "both pictures name the one asset");

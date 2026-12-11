@@ -1,0 +1,22 @@
+format: 1
+id: board.agent.one-way/corpus-basis
+feature: board.agent.one-way
+intent: >-
+  On the kit's own boards (conformance/), two runs of two steps each with basis, one making an element and one moving an existing one by its typed id, complete.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-board
+      test: one_way
+      filter: two_runs_of_two_steps_with_basis_are_not_refused_on_the_corpus
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

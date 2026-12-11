@@ -1,0 +1,22 @@
+format: 1
+id: board.agent.one-way/start-example
+feature: board.agent.one-way
+intent: >-
+  The guide's start section stays within 3,500 characters and says the one rule (typed ids, one frame, points as [x, y], basis, `as`), and the guide teaches no batch tool, no `at.part`, no `on` and no old box members.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-board
+      test: one_way
+      filter: the_start_section_stays_within_its_budget
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

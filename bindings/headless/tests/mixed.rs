@@ -39,7 +39,9 @@ fn next(seed: &mut u64) -> u64 {
 fn necessary(form: usize, change: usize) -> bool {
     match form {
         0 => matches!(change, 1 | 3),
-        1 => change == 6,
+        // `before` names a page (decision D4: an id that follows its page): a page another adds
+        // before it leaves the place (translated from HEAD's index `at: 1`, which change 6 shifted).
+        1 => false,
         2 => matches!(change, 2 | 3 | 4 | 8),
         3 => matches!(change, 3 | 8),
         _ => panic!("unknown form"),
@@ -51,12 +53,12 @@ fn colleague(f: &Fixture, change: usize, round: usize) {
         0 => ("element.setText", json!({"id":f.b,"text":format!("Other {round}")})),
         1 => ("element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "red" }}})),
         2 => ("element.move", json!({"ids":[f.a],"delta":[800,0]})),
-        3 => ("element.delete", json!({"ids":[f.a]})),
+        3 => ("edit.delete", json!({"ids":[f.a]})),
         4 => ("element.move", json!({"ids":[f.frame],"delta":[800,0]})),
         5 => ("element.setText", json!({"id":f.frame,"text":"Renamed destination"})),
-        6 => ("page.add", json!({"at":0,"name":"Before"})),
-        7 => ("page.add", json!({"at":2,"name":"After"})),
-        8 => ("element.set", json!({"id":f.a,"set":{"parent":f.frame}})),
+        6 => ("page.add", json!({"before":f.page,"name":"Before"})),
+        7 => ("page.add", json!({"name":"After"})),
+        8 => ("element.reparent", in_place(&f.doc(), &f.a, &f.frame)),
         9 => ("element.move", json!({"ids":[f.b],"delta":[40,0]})),
         _ => panic!("unknown change"),
     };
@@ -66,7 +68,7 @@ fn colleague(f: &Fixture, change: usize, round: usize) {
 fn write(f: &Fixture, form: usize) -> (&'static str, Value) {
     match form {
         0 => ("element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "blue" }}})),
-        1 => ("page.add", json!({"name":"Agent","at":1})),
+        1 => ("page.add", json!({"name":"Agent","before":f.other_page})),
         2 => ("element.move", json!({"ids":[f.a],"delta":[50,400],"reparent":true})),
         3 => ("arrange.group", json!({"ids":[f.a,f.b]})),
         _ => panic!("unknown form"),
@@ -76,14 +78,14 @@ fn write(f: &Fixture, form: usize) -> (&'static str, Value) {
 fn correct(f: &Fixture, form: usize) -> bool {
     let doc = f.doc();
     let model = doc.model();
-    let a = model.element(&ObjectId::from_string(f.a.as_str().unwrap()));
+    let a = model.element(&ObjectId::from_string(bare(&f.a)));
     match form {
         0 => a.is_some_and(|a| a.register("fillColor") == Some(&json!({ "preset": "blue" }))),
-        1 => model.pages()[1].name == "Agent" && model.pages()[2].id.as_str() == f.other_page.as_str().unwrap(),
+        1 => model.pages().windows(2).any(|pair| pair[0].name == "Agent" && pair[1].id.as_str() == bare(&f.other_page)),
         2 => {
             a.is_some_and(|a| a.parent.as_ref().map(ObjectId::as_str) == f.frame.as_str() && a.position.is_some_and(|p| p.x == 50.0 && p.y == 400.0))
         }
-        3 => a.is_some_and(|a| a.parent.is_some() && a.parent == model.element(&ObjectId::from_string(f.b.as_str().unwrap())).unwrap().parent),
+        3 => a.is_some_and(|a| a.parent.is_some() && a.parent == model.element(&ObjectId::from_string(bare(&f.b))).unwrap().parent),
         _ => false,
     }
 }

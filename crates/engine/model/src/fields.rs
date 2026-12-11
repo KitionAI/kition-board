@@ -8,7 +8,7 @@
 use kition_board_kdm::{Kind, Point, Size};
 use serde_json::{Value, json};
 
-use crate::params::{MAX_DIMENSION, Result, invalid, point, size};
+use crate::params::{MAX_DIMENSION, Result, invalid};
 
 pub use kition_board_kdm::color::COLOR_TOKENS;
 /// The 44 shapes of `shapeKind`: v1's 19 without `frame` (which is a kind now), then 26 more
@@ -141,9 +141,7 @@ const COMMON: &[&str] = &["locked", "parent", "key", "sourceRefIds"];
 fn kind_fields(kind: Kind) -> &'static [&'static str] {
     match kind {
         Kind::Shape => &[
-            "position",
-            "size",
-            "rotation",
+            "frame",
             "text",
             "textFormat",
             "shapeKind",
@@ -162,7 +160,7 @@ fn kind_fields(kind: Kind) -> &'static [&'static str] {
             "mindMapDirection",
             "mindMapCollapsed",
         ],
-        Kind::Text => &["position", "size", "rotation", "text", "textFormat", "fontSize", "fontFamily", "align", "strokeColor", "opacity"],
+        Kind::Text => &["frame", "text", "textFormat", "fontSize", "fontFamily", "align", "strokeColor", "opacity"],
         Kind::Stroke => &["points", "strokeColor", "strokeSize", "dashStyle", "opacity"],
         Kind::Connector => &[
             "start",
@@ -180,9 +178,9 @@ fn kind_fields(kind: Kind) -> &'static [&'static str] {
             "strokeColor",
             "opacity",
         ],
-        Kind::Image => &["position", "size", "rotation", "image", "alt", "opacity"],
-        Kind::Card => &["position", "size", "card", "text", "fillColor", "strokeColor"],
-        Kind::Frame => &["position", "size", "text", "fillColor", "strokeColor"],
+        Kind::Image => &["frame", "image", "alt", "opacity"],
+        Kind::Card => &["frame", "card", "text", "fillColor", "strokeColor"],
+        Kind::Frame => &["frame", "text", "fillColor", "strokeColor"],
         Kind::Group => &[],
     }
 }
@@ -192,38 +190,9 @@ pub fn uses(kind: Kind, field: &str) -> bool {
     field == "kind" || COMMON.contains(&field) || kind_fields(kind).contains(&field)
 }
 
-/// The fields `element.set` may set (the rest have their own commands).
-pub const UPDATABLE: &[&str] = &[
-    "position",
-    "size",
-    "rotation",
-    "parent",
-    "key",
-    "points",
-    "textFormat",
-    "shapeKind",
-    "shapeStyle",
-    "strokeColor",
-    "fillColor",
-    "fillStyle",
-    "dashStyle",
-    "strokeSize",
-    "opacity",
-    "roundness",
-    "fontSize",
-    "fontFamily",
-    "align",
-    "labelPosition",
-    "connectorKind",
-    "startArrowhead",
-    "endArrowhead",
-    "connectorRole",
-    "mindMapBranchAxis",
-    "mindMapBranchSide",
-    "mindMapDirection",
-    "mindMapCollapsed",
-    "sourceRefIds",
-];
+/// The fields `element.set` sets: what an element is. Its box, place, look, label and mind-map
+/// members have their own commands.
+pub const UPDATABLE: &[&str] = &["key", "points", "textFormat", "shapeKind", "shapeStyle", "sourceRefIds"];
 
 fn one_of(value: &Value, field: &str, choices: &[&str]) -> Result<Value> {
     match value.as_str() {
@@ -285,9 +254,7 @@ pub fn check(kind: Kind, field: &str, value: &Value) -> Result<Value> {
         return Ok(Value::Null);
     }
     match field {
-        "position" => Ok(point(value, field)?.to_object()),
-        "size" => Ok(size(value, field)?.to_json()),
-        "rotation" => bounded(value, field, -3600.0, 3600.0),
+        "frame" => Ok(crate::params::frame(value, field, kind)?.to_json()),
         "locked" | "mindMapCollapsed" => value.as_bool().map(Value::Bool).ok_or_else(|| invalid(format!("`{field}` must be true or false"))),
         "parent" => value.as_str().map(|id| json!(id)).ok_or_else(|| invalid("`parent` must be an element id")),
         "key" => match value.as_str() {
@@ -359,22 +326,28 @@ mod tests {
     fn fields_follow_the_kind_table() {
         assert!(check(Kind::Shape, "fillColor", &json!({ "preset": "red" })).is_ok());
         assert!(check(Kind::Stroke, "fillColor", &json!({ "preset": "red" })).is_err(), "a stroke has no fill");
-        assert!(check(Kind::Group, "position", &json!([0, 0])).is_err(), "a group's box is derived");
-        assert_eq!(check(Kind::Shape, "position", &json!([1, 2])).unwrap(), json!({ "x": 1.0, "y": 2.0 }));
+        assert!(check(Kind::Group, "frame", &json!({ "x": 0, "y": 0, "width": 1, "height": 1 })).is_err(), "a group's box is derived");
+        assert_eq!(
+            check(Kind::Shape, "frame", &json!({ "x": 1, "y": 2, "width": 3, "height": 4 })).unwrap(),
+            json!({ "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 })
+        );
         assert_eq!(check(Kind::Shape, "opacity", &Value::Null).unwrap(), Value::Null);
         assert!(check(Kind::Shape, "shapeKind", &json!("frame")).is_err(), "frame is a kind now");
     }
 
     #[test]
-    fn a_size_is_width_and_height_and_a_wrong_shape_is_named() {
-        assert_eq!(check(Kind::Shape, "size", &json!({ "width": 3, "height": 4 })).unwrap(), check(Kind::Shape, "size", &json!([3, 4])).unwrap());
+    fn a_frame_is_x_y_width_height_and_a_wrong_shape_is_named() {
+        assert_eq!(
+            check(Kind::Shape, "frame", &json!({ "x": 0, "y": 0, "width": 3, "height": 4 })).unwrap(),
+            json!({ "x": 0.0, "y": 0.0, "width": 3.0, "height": 4.0 })
+        );
         for (wrong, says) in [
-            (json!({ "w": 3, "h": 4 }), "`size.h` is not a member of a size; write [width, height] or { width, height }"),
-            (json!({ "width": 3 }), "[width, height] or { width, height }"),
-            (json!([3]), "[width, height] or { width, height }"),
-            (json!("3x4"), "[width, height] or { width, height }"),
+            (json!({ "x": 0, "y": 0, "w": 3, "h": 4 }), "`frame.h` is not a member of a frame; write { x, y, width, height, rotation? }"),
+            (json!({ "x": 0, "y": 0, "width": 3 }), "{ x, y, width, height, rotation? }"),
+            (json!([0, 0, 3, 4]), "{ x, y, width, height, rotation? }"),
+            (json!("0,0,3x4"), "{ x, y, width, height, rotation? }"),
         ] {
-            let error = format!("{:?}", check(Kind::Shape, "size", &wrong).unwrap_err());
+            let error = format!("{:?}", check(Kind::Shape, "frame", &wrong).unwrap_err());
             assert!(error.contains(says), "{wrong}: {error}");
         }
     }

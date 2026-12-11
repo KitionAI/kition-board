@@ -80,8 +80,8 @@ try {
   step('the board opens', await opened())
   // A shape of its own on the shown page, in view.
   const shownPage = (await inspect()).page
-  const made = await ai([{ command: 'element.add', params: { page: shownPage, elements: [{ kind: 'shape', position: [-2000, -2000], size: [160, 100], text: 'Idea' }] } }])
-  const shape = made.completed[0].result.created[0]
+  const made = await ai([{ command: 'element.add', params: { page: shownPage, elements: [{ kind: 'shape', frame: { x: -2000, y: -2000, width: 160, height: 100 }, text: 'Idea' }] } }])
+  const shape = made.completed[0].result.ids[0]
   await until(async () => (await shown()).includes(shape))
   await board(() => window.kitBoard.setViewport({ x: -2100, y: -2100, zoom: 1 }))
   step('the comments button is in the top bar', (await kit.getByTestId('board-comments').count()) === 1)

@@ -14,8 +14,8 @@ export type EndParam = { element: string; anchor?: [number, number] } | { point:
 /** One connector to draw: a stored one (`id`) with what replaces its fields, or a new one. */
 export type RouteEntry = {
   id?: string
-  from?: EndParam
-  to?: EndParam
+  start?: EndParam
+  end?: EndParam
   type?: string
   waypoints?: Array<[number, number]>
   label?: string

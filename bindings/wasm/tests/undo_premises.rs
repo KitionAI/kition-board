@@ -24,10 +24,12 @@ fn held(doc: &BoardDocument, command: &str) -> Vec<Value> {
 #[test]
 fn waiting_for_sdk_an_agents_undo_holds_the_objects_of_the_step_it_takes_back() {
     let mut doc = BoardDocument::create("Undo.kboard", 1920, 1080).unwrap();
-    let made = doc.execute("element.add", json!({"elements":[{"kind":"shape","position":[0,0]},{"kind":"shape","position":[300,0]}]})).unwrap();
-    let (a, b) = (made["created"][0].clone(), made["created"][1].clone());
+    let made = doc.execute("element.add", json!({"elements":[{"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100}},{"kind":"shape","frame":{"x":300,"y":0,"width":160,"height":100}}]})).unwrap();
+    let (a, b) = (made["ids"][0].clone(), made["ids"][1].clone());
     let agent = Origin::agent("agent:test");
-    doc.execute_as("element.move", json!({"ids":[a],"delta":[10,0]}), &agent).unwrap();
+    doc.execute_as("element.transform", json!({"ids":[a],"dx":10,"dy":0}), &agent).unwrap();
+    // The premises name the elements as the agent reads them (`shape:…`).
+    let (a, b) = (json!(format!("shape:{}", a.as_str().unwrap())), json!(format!("shape:{}", b.as_str().unwrap())));
     let undo = held(&doc, "edit.undo");
     assert!(undo.contains(&a) && !undo.contains(&b), "edit.undo holds {undo:?}");
     doc.execute_as("edit.undo", json!({}), &agent).unwrap();

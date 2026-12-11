@@ -19,12 +19,12 @@ fn agent() -> Origin {
 
 /// Creates one shape as `origin` and returns its id.
 fn shape(doc: &mut BoardDocument, x: f64, origin: Option<&Origin>) -> String {
-    let params = json!({ "elements": [{ "kind": "shape", "position": [x, 10.0], "size": [40.0, 30.0] }] });
+    let params = json!({ "elements": [{ "kind": "shape", "frame": { "x": x, "y": 10.0, "width": 40.0, "height": 30.0 } }] });
     let created = match origin {
         Some(origin) => doc.execute_as("element.add", params, origin).unwrap(),
         None => doc.execute("element.add", params).unwrap(),
     };
-    created["created"][0].as_str().unwrap().to_owned()
+    created["ids"][0].as_str().unwrap().to_owned()
 }
 
 fn has(doc: &BoardDocument, id: &str) -> bool {

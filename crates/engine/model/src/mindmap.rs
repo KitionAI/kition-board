@@ -13,7 +13,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kition_board_kdm::mindmap::{Edge, Topology, collapsed, is_node};
 use kition_board_kdm::outline::outline_point;
-use kition_board_kdm::{Binding, BoardModel, ELEMENT, End, PageView, Point, Rect, Size};
+use kition_board_kdm::{Binding, BoardModel, ELEMENT, End, Frame, PageView, Point, Rect, Size};
 use kition_kit::kdm::{ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
@@ -332,7 +332,7 @@ fn apply(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, graph: &Graph, di
         let (w, h) = (node.rect.width(), node.rect.height());
         let rect = Rect::new(center.x - w / 2.0, center.y - h / 2.0, center.x + w / 2.0, center.y + h / 2.0);
         if (rect.x0 - node.rect.x0).abs() > 1e-9 || (rect.y0 - node.rect.y0).abs() > 1e-9 {
-            tx.set(id, "position", Point::new(rect.x0, rect.y0).to_object())?;
+            edit::set_position(tx, id, Point::new(rect.x0, rect.y0))?;
             touched.insert(id.clone());
         }
         rects.insert(id.clone(), (rect, node.rotation));
@@ -377,7 +377,7 @@ fn apply(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, graph: &Graph, di
 }
 
 fn node_param(params: &Value) -> Result<ObjectId> {
-    params::id(params, "node")
+    params::id(params, "id")
 }
 
 fn page_of<'a>(model: &'a BoardModel, id: &ObjectId) -> Result<&'a PageView> {
@@ -417,8 +417,7 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     fields.insert("kind".into(), json!("shape"));
     fields.insert("shapeStyle".into(), json!("mindNode"));
     fields.insert("shapeKind".into(), json!("rectangle"));
-    fields.insert("position".into(), start.to_object());
-    fields.insert("size".into(), NODE_SIZE.to_json());
+    fields.insert("frame".into(), Frame { position: start, size: Some(NODE_SIZE), rotation: 0.0 }.to_json());
     for (field, value) in
         [("dashStyle", "solid"), ("fillColor", "white"), ("fillStyle", "solid"), ("strokeColor", color.as_str()), ("strokeSize", "small")]
     {
@@ -431,7 +430,7 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     if let Some(frame) = &frame {
         fields.insert("parent".into(), json!(frame.as_str()));
     }
-    let node = tx.create(ELEMENT, fields)?;
+    let node = kition_board_kdm::create(tx, ELEMENT, fields)?;
     if !text.is_empty() {
         tx.text_insert(&node, "text", 0, text)?;
     }
@@ -453,7 +452,7 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     if let Some(frame) = &frame {
         branch.insert("parent".into(), json!(frame.as_str()));
     }
-    let connector = tx.create(ELEMENT, branch)?;
+    let connector = kition_board_kdm::create(tx, ELEMENT, branch)?;
     let mut list = edit::Appender::new(tx, &page.id)?;
     list.push(tx, &connector)?;
     list.push(tx, &node)?;
@@ -474,9 +473,8 @@ fn add(model: &BoardModel, tx: &mut Tx<'_>, parent: &ObjectId, text: &str, side:
     graph.edges.push(Edge { connector: connector.clone(), parent: parent.clone(), child: node.clone() });
     graph.order.push(node.clone());
     let direction = graph.direction.clone();
-    let updated = apply(model, tx, page, &graph, &direction)?;
-    let updated: Vec<ObjectId> = updated.into_iter().filter(|id| *id != node && *id != connector).collect();
-    Ok(json!({ "created": [connector.as_str(), node.as_str()], "node": node.as_str(), "updated": edit::id_list(&updated) }))
+    apply(model, tx, page, &graph, &direction)?;
+    Ok(json!({ "id": node.as_str() }))
 }
 
 /// `mindmap.addChild { node, text?, side? }`.
@@ -499,8 +497,7 @@ pub fn add_sibling(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Resul
     add(model, tx, &parent, params::opt_string(params, "text")?.unwrap_or_default(), side.as_deref())
 }
 
-/// `mindmap.collapse { node, collapsed? }`: hides (or shows) what is below a node; without
-/// `collapsed` it toggles.
+/// `mindmap.collapse { id, collapsed }`: hides (true) or shows (false) what is below a node.
 pub fn collapse(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let node = node_param(params)?;
     let page = page_of(model, &node)?;
@@ -512,7 +509,9 @@ pub fn collapse(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<V
         return Err(invalid("the node has no branches to collapse"));
     }
     let now = graph.nodes.get(&node).is_some_and(|found| found.collapsed);
-    let next = params::opt_bool(params, "collapsed")?.unwrap_or(!now);
+    let next = params::opt_bool(params, "collapsed")?
+        .ok_or_else(|| invalid("`collapsed` is required: true hides what is below the node, false shows it"))?;
+    let _ = now;
     tx.set(&node, "mindMapCollapsed", if next { json!(true) } else { Value::Null })?;
     if let Some(found) = graph.nodes.get_mut(&node) {
         found.collapsed = next;
@@ -525,12 +524,12 @@ pub fn collapse(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<V
     Ok(json!({ "updated": edit::id_list(&updated), "collapsed": next }))
 }
 
-/// `mindmap.move { node, parent, index?, side? }`: puts a
+/// `mindmap.move { id, parent, before?, side? }`: puts a
 /// node, with everything below it, under another node of its map (or elsewhere among its
-/// siblings) and lays the map out again, one undo step. `index` is the node's place among its new
+/// siblings) and lays the map out again, one undo step. `before` is the sibling it goes before among its new
 /// siblings (0 first; last when absent). The branch into the node is kept and re-attached to the
 /// new parent; a parent's children are in the page order of their branches, so the branch moves
-/// in the page's list to the place `index` gives. Never a cycle: the root moves under no node, and
+/// in the page's list to its place before the sibling `before` names (last without it). Never a cycle: the root moves under no node, and
 /// no node moves under itself or a node below it. Within its own map only. A collapsed parent opens.
 /// Under a two-way map's root the node takes `side` (else the side its branch was on); a node that
 /// leaves the root's children drops its side. Colours stay as they are.
@@ -560,12 +559,13 @@ pub fn move_node(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<
     let branch =
         graph.edges.iter().find(|edge| edge.child == node).map(|edge| edge.connector.clone()).ok_or_else(|| invalid("the node has no branch"))?;
     let siblings: Vec<ObjectId> = graph.kids(&parent).iter().filter(|kid| **kid != node).cloned().collect();
-    let index = match params::opt_num(params, "index")? {
-        Some(at) if at.fract() == 0.0 && at >= 0.0 && at <= siblings.len() as f64 => at as usize,
-        Some(_) => return Err(invalid(format!("`index` must be a whole number from 0 to {}", siblings.len()))),
+    let index = match params::opt_string(params, "before")? {
+        Some(before) => siblings.iter().position(|kid| kid.as_str() == before).ok_or_else(|| {
+            invalid(format!("`before` is {before}, which is not a child of `parent` other than the node: name the sibling it goes before, or leave `before` out to put it last"))
+        })?,
         None => siblings.len(),
     };
-    // The branch's place in the page's list: before the branch of the sibling at `index`, else
+    // The branch's place in the page's list: before the branch of the sibling `before` names, else
     // after the last sibling's (an only child's stays where it is).
     let branch_of = |child: &ObjectId| graph.edges.iter().find(|edge| edge.child == *child).map(|edge| edge.connector.clone());
     let current = tx.list_items(&page.id, "elements")?;
@@ -659,7 +659,7 @@ pub fn set_direction(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Res
 
 /// `layout.mindmap { root }`: lays a map out again in its direction (`root` may be any node).
 pub fn layout(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
-    let node = params::id(params, "root")?;
+    let node = params::id(params, "id")?;
     let page = page_of(model, &node)?;
     let graph = Graph::of(model, page, &node)?;
     let direction = graph.direction.clone();
@@ -762,8 +762,7 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
         fields.insert("kind".into(), json!("shape"));
         fields.insert("shapeStyle".into(), json!("mindNode"));
         fields.insert("shapeKind".into(), json!("rectangle"));
-        fields.insert("position".into(), Point::new(0.0, 0.0).to_object());
-        fields.insert("size".into(), size.to_json());
+        fields.insert("frame".into(), Frame { position: Point::new(0.0, 0.0), size: Some(size), rotation: 0.0 }.to_json());
         let fill = if root { "gray" } else { "white" };
         for (field, value) in
             [("dashStyle", "solid"), ("fillColor", fill), ("fillStyle", "solid"), ("strokeColor", color.as_str()), ("strokeSize", "small")]
@@ -823,7 +822,7 @@ pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(
     let root = graph.root.clone();
     if let Some(node) = graph.nodes.get_mut(&root) {
         let rect = crate::diagram::shifted(node.rect, shift);
-        tx.set(&root, "position", Point::new(rect.x0, rect.y0).to_object())?;
+        edit::set_position(tx, &root, Point::new(rect.x0, rect.y0))?;
         node.rect = rect;
     }
     apply(model, tx, page, &graph, direction)?;

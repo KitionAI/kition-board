@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};
 
-use kition_board_kdm::{BoardModel, ELEMENT, Element, End, Kind, PageView, Point, Rect, Size};
+use kition_board_kdm::{BoardModel, ELEMENT, Element, End, Frame, Kind, PageView, Point, Rect, Size};
 use kition_kit::kdm::{ObjectId, Tx};
 use kition_kit::session::write_text;
 use serde_json::{Map, Value, json};
@@ -66,16 +66,15 @@ fn describe(model: &BoardModel, page: &PageView, spec: &Value, keys: &mut BTreeS
                     fields.insert(name.clone(), checked);
                 }
             }
+            "position" | "size" | "rotation" if kind.boxed() => {
+                return Err(invalid(format!("a {kind_name} has no `{name}`: its box is one `frame` {{ x, y, width, height, rotation? }}")));
+            }
             other => return Err(invalid(format!("a {kind_name} element has no `{other}`"))),
         }
     }
-    if kind.boxed() {
-        if !fields.contains_key("position") {
-            return Err(invalid(format!("a {kind_name} needs a `position`")));
-        }
-        if let (false, Some(size)) = (fields.contains_key("size"), fields::default_size(kind)) {
-            fields.insert("size".into(), size.to_json());
-        }
+    if kind.boxed() && !fields.contains_key("frame") {
+        let form = if kind == Kind::Text { "{ x, y } (it sizes itself) or { x, y, width, height }" } else { "{ x, y, width, height }" };
+        return Err(invalid(format!("a {kind_name} needs a `frame`: {form}")));
     }
     if kind == Kind::Shape && !fields.contains_key("shapeKind") {
         fields.insert("shapeKind".into(), json!("rectangle"));
@@ -88,7 +87,7 @@ fn describe(model: &BoardModel, page: &PageView, spec: &Value, keys: &mut BTreeS
 
 /// Creates one element with `fields` and `text` at the front of the page `list` appends to.
 pub fn create_one(tx: &mut Tx<'_>, list: &mut edit::Appender, fields: Map<String, Value>, text: &str) -> Result<ObjectId> {
-    let id = tx.create(ELEMENT, fields)?;
+    let id = kition_board_kdm::create(tx, ELEMENT, fields)?;
     if !text.is_empty() {
         tx.text_insert(&id, "text", 0, text)?;
     }
@@ -113,8 +112,30 @@ pub fn create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     Ok(created(&ids))
 }
 
-/// `element.set { id, set: { field: value } }`: registers of the element's kind; `null`
-/// clears an optional one.
+/// Where a field `element.set` does not take is changed, in the one form that changes it.
+fn kept_way(field: &str) -> &'static str {
+    match field {
+        "text" => "element.setText {id, text}",
+        "frame" => "element.transform {ids: [id], frame}",
+        "parent" => "element.reparent {ids, parent, before?}",
+        "labelPosition" => "connector.setLabel {id, text, labelPosition}",
+        "start" | "end" => "connector.bind {id, end, to}",
+        "waypoints" => "connector.setWaypoints {id, waypoints}",
+        "card" => "card.setTarget {id, file | url}",
+        "image" => "image.insert {page, image}",
+        "alt" => "image.setAlt {id, alt}",
+        "locked" => "element.lock {ids, locked}",
+        "mindMapCollapsed" => "mindmap.collapse {id, collapsed}",
+        "mindMapDirection" => "mindmap.setDirection {id, direction}",
+        "mindMapBranchSide" | "mindMapBranchAxis" | "connectorRole" => "mindmap.addChild, mindmap.move {id, parent, before?, side?}",
+        field if STYLE_FIELDS.contains(&field) => "element.style {ids, style}",
+        _ => "",
+    }
+}
+
+/// `element.set { id, set: { field: value } }`: what an element is (its key, a stroke's points, a
+/// shape's kind and role, its text format, its sources); `null` clears an optional one. Its box,
+/// place, look, label and mind-map members each have their own command ([`kept_way`]).
 pub fn update(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let id = params::id(params, "id")?;
     let element = params::element(model, &id)?;
@@ -126,25 +147,20 @@ pub fn update(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
     let mut geometry = false;
     for (field, value) in set {
         if !UPDATABLE.contains(&field.as_str()) {
-            let hint = match field.as_str() {
-                "text" => " (use element.setText)",
-                "start" | "end" => " (use connector.bind)",
-                "waypoints" => " (use connector.setWaypoints)",
-                "card" => " (use card.setTarget)",
-                "image" | "alt" => " (use image.insert or image.setAlt)",
-                "locked" => " (use element.lock)",
-                _ => "",
-            };
-            return Err(invalid(format!("`{field}` cannot be set by element.set{hint}")));
+            let way = kept_way(field);
+            let takes = UPDATABLE.join(", ");
+            return Err(invalid(if way.is_empty() {
+                format!("element.set takes no `set.{field}`: it sets {takes}")
+            } else {
+                format!("element.set takes no `set.{field}`: it is changed with {way}")
+            }));
         }
         let checked = fields::check(element.kind, field, value)?;
-        match (field.as_str(), checked.as_str()) {
-            ("parent", Some(parent)) => check_parent(model, page, Some(&id), &ObjectId::from_string(parent))?,
-            ("key", Some(key)) => check_key_free(model, page, key, Some(&id))?,
-            _ => {}
+        if let ("key", Some(key)) = (field.as_str(), checked.as_str()) {
+            check_key_free(model, page, key, Some(&id))?;
         }
         // A new shapeKind is a new outline: the ends bound to it move onto it (design note 1.4).
-        geometry |= matches!(field.as_str(), "position" | "size" | "rotation" | "shapeKind");
+        geometry |= field == "shapeKind";
         tx.set(&id, field, checked)?;
     }
     if geometry {
@@ -153,12 +169,12 @@ pub fn update(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
     Ok(json!({ "updated": [id.as_str()] }))
 }
 
-/// `element.delete { ids }`: with everything inside frames and groups.
+/// `edit.delete { ids }`: with everything inside frames and groups.
 pub fn delete(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let ids = params::ids(params, "ids")?;
     let (_, page) = params::elements_on_one_page(model, &ids)?;
     let deleted = edit::delete(model, tx, page, &ids)?;
-    Ok(json!({ "deleted": id_list(&deleted) }))
+    Ok(json!({ "deleted": edit::id_list(&deleted) }))
 }
 
 /// The smallest frame on `page` whose box holds `point`, not one of `excluding` (v1's
@@ -272,10 +288,10 @@ fn reshape(tx: &mut Tx<'_>, element: &Element, map: &dyn Fn(Point) -> Point, sca
         }
         _ => {
             if let Some(position) = element.position {
-                tx.set(&element.id, "position", map(position).to_object())?;
+                edit::set_position(tx, &element.id, map(position))?;
             }
             if let Some(size) = element.size {
-                tx.set(&element.id, "size", Size::new(size.w * scale.0.abs(), size.h * scale.1.abs()).to_json())?;
+                edit::set_size(tx, &element.id, Size::new(size.w * scale.0.abs(), size.h * scale.1.abs()))?;
             }
         }
     }
@@ -291,7 +307,7 @@ pub fn resize(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
     }
     let id = params::id(params, "id")?;
     let element = params::element(model, &id)?;
-    let (target, given) = params::frame(params.get("frame").unwrap_or(&Value::Null), "frame")?;
+    let (target, given) = params::area(params.get("frame").unwrap_or(&Value::Null), "frame")?;
     let page = model.page_of(&id).ok_or_else(|| not_found(format!("no element {}", id.as_str())))?;
     // A box takes the new box and what it holds stays where it is: only the box is written. A
     // stroke, a group or a free connector is scaled with everything inside it.
@@ -299,8 +315,8 @@ pub fn resize(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
     check_unlocked(model, &moved)?;
     let old = model.bounds(element).ok_or_else(|| invalid(format!("a {} without geometry cannot be resized", element.kind.as_str())))?;
     if element.kind.boxed() {
-        tx.set(&id, "position", Point::new(target.x0, target.y0).to_object())?;
-        tx.set(&id, "size", given.to_json())?;
+        edit::set_position(tx, &id, Point::new(target.x0, target.y0))?;
+        edit::set_size(tx, &id, given)?;
         // A frame's content stays where it is; only the frame changes.
     } else {
         let sx = if old.width() > 0.0 { target.width() / old.width() } else { 1.0 };
@@ -328,7 +344,7 @@ fn resize_many(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
     if params.get("id").is_some_and(|id| !id.is_null()) {
         return Err(invalid("give `id` or `ids`, not both"));
     }
-    let (target, _) = params::frame(params.get("frame").unwrap_or(&Value::Null), "frame")?;
+    let (target, _) = params::area(params.get("frame").unwrap_or(&Value::Null), "frame")?;
     let (_, page) = params::elements_on_one_page(model, &ids)?;
     let tops = roots(model, &ids);
     let moved = subtree(model, &tops);
@@ -349,10 +365,10 @@ fn resize_many(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
             Kind::Stroke | Kind::Connector => reshape(tx, element, &map, (sx, sy))?,
             Kind::Text => {
                 if let Some(position) = element.position {
-                    tx.set(id, "position", map(position).to_object())?;
+                    edit::set_position(tx, id, map(position))?;
                 }
                 if let Some(size) = element.size {
-                    tx.set(id, "size", Size::new((size.w * sx).max(MIN_SIDE), (size.h * sy).max(MIN_SIDE)).to_json())?;
+                    edit::set_size(tx, id, Size::new((size.w * sx).max(MIN_SIDE), (size.h * sy).max(MIN_SIDE)))?;
                 }
                 let letters = element.register("fontSize").and_then(Value::as_f64).unwrap_or(kition_board_kdm::geometry::DEFAULT_TEXT_SIZE);
                 let scaled = (letters * (sx * sy).max(0.04).sqrt()).clamp(8.0, 1000.0);
@@ -362,8 +378,8 @@ fn resize_many(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
                 let Some(rect) = model.rect(element) else { continue };
                 let center = map(rect.center());
                 let (w, h) = ((rect.width() * sx).max(MIN_SIDE), (rect.height() * sy).max(MIN_SIDE));
-                tx.set(id, "position", Point::new(center.x - w / 2.0, center.y - h / 2.0).to_object())?;
-                tx.set(id, "size", Size::new(w, h).to_json())?;
+                edit::set_position(tx, id, Point::new(center.x - w / 2.0, center.y - h / 2.0))?;
+                edit::set_size(tx, id, Size::new(w, h))?;
             }
         }
     }
@@ -403,13 +419,13 @@ pub fn rotate(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
                         let moved_center = rect.center().rotate(center, degrees);
                         let (dx, dy) = (moved_center.x - rect.center().x, moved_center.y - rect.center().y);
                         if dx != 0.0 || dy != 0.0 {
-                            tx.set(&id, "position", Point::new(rect.x0 + dx, rect.y0 + dy).to_object())?;
+                            edit::set_position(tx, &id, Point::new(rect.x0 + dx, rect.y0 + dy))?;
                         }
                     }
                     // A frame or a card has no rotation (`element.set` refuses it): it only moves.
-                    if fields::uses(element.kind, "rotation") {
+                    if element.kind.turns() {
                         let rotation = (element.rotation + degrees).rem_euclid(360.0);
-                        tx.set(&id, "rotation", json!(rotation))?;
+                        edit::set_rotation(tx, &id, rotation)?;
                     }
                 }
             }
@@ -496,6 +512,9 @@ pub fn set_text(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<V
     let id = params::id(params, "id")?;
     let text = params::string(params, "text")?;
     let element = params::element(model, &id)?;
+    if element.kind == Kind::Connector {
+        return Err(invalid("a connector's label is set with connector.setLabel {id, text, labelPosition?}"));
+    }
     if !fields::uses(element.kind, "text") {
         return Err(invalid(format!("a {} has no text", element.kind.as_str())));
     }
@@ -542,7 +561,7 @@ fn scalar_offset(text: &str, at: usize) -> Result<usize> {
     if units == at { Ok(text.chars().count()) } else { Err(invalid("the range is outside the text")) }
 }
 
-/// `text.mark { id, range: [start, end], mark: bold | italic | link, value?, units? }`: `value`
+/// `text.mark { id, range: { start, end }, mark: bold | italic | link, value?, units? }`: `value`
 /// `null` removes the mark; `link` takes `{ "href" }` (http, https or mailto).
 pub fn mark(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let id = params::id(params, "id")?;
@@ -553,12 +572,13 @@ pub fn mark(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value
     if element.locked {
         return Err(params::locked(&id));
     }
-    let range =
-        params.get("range").and_then(Value::as_array).filter(|range| range.len() == 2).ok_or_else(|| invalid("`range` must be [start, end]"))?;
-    let bound = |value: Option<&Value>| {
-        value.and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok()).ok_or_else(|| invalid("`range` must hold whole numbers"))
-    };
-    let (mut start, mut end) = (bound(range.first())?, bound(range.get(1))?);
+    let form = "`range` is { start, end }, characters counted from 0 (the end not included), as `{\"start\": 0, \"end\": 5}`";
+    let range = params.get("range").and_then(Value::as_object).ok_or_else(|| invalid(form))?;
+    if let Some(other) = range.keys().filter(|key| !matches!(key.as_str(), "start" | "end")).min() {
+        return Err(invalid(format!("`range.{other}` is not a member of a range: {form}")));
+    }
+    let bound = |key: &str| range.get(key).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok()).ok_or_else(|| invalid(form));
+    let (mut start, mut end) = (bound("start")?, bound("end")?);
     match params::opt_string(params, "units")?.unwrap_or("scalar") {
         "scalar" => {}
         "utf16" => (start, end) = (scalar_offset(&element.text, start)?, scalar_offset(&element.text, end)?),
@@ -602,10 +622,21 @@ pub fn mark(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value
     Ok(json!({ "updated": [id.as_str()] }))
 }
 
-/// `element.reorder { ids, placement: front | forward | backward | back }`.
-pub fn reorder(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
+/// `arrange.bringToFront`, `arrange.bringForward`, `arrange.sendBackward`, `arrange.sendToBack`
+/// `{ ids }`: the elements to the front, one step forward, one step backward or to the back of
+/// their page's stacking order.
+pub fn arrange(model: &BoardModel, tx: &mut Tx<'_>, command: &str, params: &Value) -> Result<Value> {
+    let placement = match command {
+        "arrange.bringToFront" => "front",
+        "arrange.bringForward" => "forward",
+        "arrange.sendBackward" => "backward",
+        _ => "back",
+    };
+    reorder(model, tx, params, placement)
+}
+
+fn reorder(model: &BoardModel, tx: &mut Tx<'_>, params: &Value, placement: &str) -> Result<Value> {
     let ids = params::ids(params, "ids")?;
-    let placement = params::string(params, "placement")?;
     let (_, page) = params::elements_on_one_page(model, &ids)?;
     // A container moves with what it holds (v1's `reorderBoardElements`): a frame stays behind its
     // children, a group before its members.
@@ -635,7 +666,7 @@ pub fn reorder(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
                 }
             }
         }
-        _ => return Err(invalid("`placement` must be front, forward, backward or back")),
+        _ => {}
     }
     // Moves into the new order one item at a time, so concurrent edits of the list merge.
     for (target, id) in order.iter().enumerate() {
@@ -646,7 +677,7 @@ pub fn reorder(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
             tx.list_move(&page.id, "elements", from, target)?;
         }
     }
-    Ok(json!({ "updated": id_list(&ids) }))
+    Ok(json!({}))
 }
 
 /// `element.lock { ids, locked }`.
@@ -660,7 +691,8 @@ pub fn lock(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value
     Ok(json!({ "updated": id_list(&ids) }))
 }
 
-/// `arrange.group { ids }`: a new group holding the selection's roots, inside their common parent.
+/// `arrange.group { ids }`: a new group holding the elements' roots, inside their common parent;
+/// answers its `{ id }`.
 pub fn group(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let ids = params::ids(params, "ids")?;
     let (_, page) = params::elements_on_one_page(model, &ids)?;
@@ -672,18 +704,19 @@ pub fn group(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Valu
     if let (1, Some(Some(parent))) = (parents.len(), parents.iter().next()) {
         fields.insert("parent".into(), json!(parent.as_str()));
     }
-    let group = tx.create(ELEMENT, fields)?;
+    let group = kition_board_kdm::create(tx, ELEMENT, fields)?;
     let first = tx.list_items(&page.id, "elements")?.iter().position(|id| members.contains(id)).unwrap_or(0);
     tx.list_insert(&page.id, "elements", first, &group)?;
     for id in &members {
         tx.set(id, "parent", json!(group.as_str()))?;
     }
-    Ok(json!({ "group": group.as_str(), "members": id_list(&members) }))
+    Ok(json!({ "id": group.as_str() }))
 }
 
-/// `arrange.ungroup { groupIds }`: the members move to the group's parent; the groups go.
+/// `arrange.ungroup { ids }`: the members move to the group's parent; the groups go. Answers the
+/// members' `{ ids }`.
 pub fn ungroup(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
-    let ids = params::ids(params, "groupIds")?;
+    let ids = params::ids(params, "ids")?;
     let (groups, page) = params::elements_on_one_page(model, &ids)?;
     let going: HashSet<&ObjectId> = ids.iter().collect();
     let mut freed = Vec::new();
@@ -720,13 +753,13 @@ pub fn ungroup(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Va
         edit::unlist(tx, &page.id, &group.id)?;
         tx.delete(&group.id)?;
     }
-    Ok(json!({ "ungrouped": id_list(&ids), "members": id_list(&freed) }))
+    Ok(json!({ "ids": id_list(&freed) }))
 }
 
 /// `frame.add { page?, frame, text?, children? }`: a frame behind its children; answers its `id`.
 pub fn frame_create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
-    let (rect, size) = params::frame(params.get("frame").unwrap_or(&Value::Null), "frame")?;
+    let (rect, size) = params::area(params.get("frame").unwrap_or(&Value::Null), "frame")?;
     let title = params::opt_string(params, "text")?.unwrap_or_default();
     let children = match params.get("children") {
         None | Some(Value::Null) => Vec::new(),
@@ -742,9 +775,8 @@ pub fn frame_create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: 
     check_unlocked(model, &members)?;
     let mut fields = Map::new();
     fields.insert("kind".into(), json!("frame"));
-    fields.insert("position".into(), Point::new(rect.x0, rect.y0).to_object());
-    fields.insert("size".into(), size.to_json());
-    let frame = tx.create(ELEMENT, fields)?;
+    fields.insert("frame".into(), Frame { position: Point::new(rect.x0, rect.y0), size: Some(size), rotation: 0.0 }.to_json());
+    let frame = kition_board_kdm::create(tx, ELEMENT, fields)?;
     if !title.is_empty() {
         tx.text_insert(&frame, "text", 0, title)?;
     }
@@ -756,7 +788,7 @@ pub fn frame_create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: 
     for id in &members {
         tx.set(id, "parent", json!(frame.as_str()))?;
     }
-    Ok(json!({ "id": frame.as_str(), "children": id_list(&members) }))
+    Ok(json!({ "id": frame.as_str() }))
 }
 
 /// `frame.fit { id, padding? }`: the frame's box around its children.
@@ -779,8 +811,8 @@ pub fn frame_fit(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<
         .filter_map(|child| model.bounds(child))
         .reduce(Rect::union)
         .ok_or_else(|| invalid("the frame has no children to fit"))?;
-    tx.set(&id, "position", Point::new(bounds.x0 - padding, bounds.y0 - padding).to_object())?;
-    tx.set(&id, "size", Size::new(bounds.width() + 2.0 * padding, bounds.height() + 2.0 * padding).to_json())?;
+    edit::set_position(tx, &id, Point::new(bounds.x0 - padding, bounds.y0 - padding))?;
+    edit::set_size(tx, &id, Size::new(bounds.width() + 2.0 * padding, bounds.height() + 2.0 * padding))?;
     if let Some(page) = model.page_of(&id) {
         edit::refresh_bound_ends(model, tx, page, &BTreeSet::from([id.clone()]))?;
     }
@@ -807,5 +839,127 @@ pub fn stroke_create(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params:
     }
     let mut list = edit::Appender::new(tx, &page.id)?;
     let id = create_one(tx, &mut list, fields, "")?;
-    Ok(created(&[id]))
+    Ok(json!({ "id": id.as_str() }))
+}
+
+/// `element.transform { ids, frame }` (one element) or `{ ids, dx?, dy? }`, `{ ids, rotateBy }`,
+/// `{ ids, scaleX?, scaleY? }`: one change per call (decision D3 of the canvas kits).
+///
+/// - `frame` gives one boxed element its whole box, as board_query reads it;
+/// - `dx`, `dy` move the elements (and what is inside them) by that much;
+/// - `rotateBy` turns each element about its own centre, clockwise in degrees;
+/// - `scaleX`, `scaleY` scale the box the elements cover together about its top-left corner.
+///
+/// Answers what changed, as the editor's move, resize and rotate do: `{ moved }` or `{ updated }`.
+pub fn transform(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
+    let ids = params::ids(params, "ids")?;
+    let given = |key: &str| params.get(key).is_some_and(|value| !value.is_null());
+    let changes = [given("frame"), given("dx") || given("dy"), given("rotateBy"), given("scaleX") || given("scaleY")];
+    let one_rule = "element.transform makes one change per call: `frame` (one element), `dx`/`dy`, `rotateBy`, or `scaleX`/`scaleY`";
+    match changes.iter().filter(|change| **change).count() {
+        0 => return Err(invalid(format!("{one_rule}; it was given none"))),
+        1 => {}
+        _ => return Err(invalid(format!("{one_rule}; give the others in a step of their own"))),
+    }
+    let (elements, page) = params::elements_on_one_page(model, &ids)?;
+    if given("frame") {
+        let [element] = elements.as_slice() else {
+            return Err(invalid(format!("`frame` gives one element its box: `ids` names {} elements; give one, or one step each", ids.len())));
+        };
+        if !element.kind.boxed() {
+            return Err(invalid(format!(
+                "a {} has no frame of its own: move it with `dx`/`dy`, turn it with `rotateBy`, scale it with `scaleX`/`scaleY`",
+                element.kind.as_str()
+            )));
+        }
+        if element.locked {
+            return Err(params::locked(&element.id));
+        }
+        let frame = params::frame(params.get("frame").unwrap_or(&Value::Null), "frame", element.kind)?;
+        kition_board_kdm::write_frame(tx, &element.id, &frame.to_json())?;
+        edit::refresh_bound_ends(model, tx, page, &BTreeSet::from([element.id.clone()]))?;
+        return Ok(json!({ "updated": [element.id.as_str()] }));
+    }
+    if changes[1] {
+        let dx = params::opt_num(params, "dx")?.unwrap_or(0.0);
+        let dy = params::opt_num(params, "dy")?.unwrap_or(0.0);
+        if dx.abs() > params::MAX_COORDINATE || dy.abs() > params::MAX_COORDINATE {
+            return Err(invalid(format!("`dx` and `dy` must be within ±{}", params::MAX_COORDINATE)));
+        }
+        let moved = edit::move_by(model, tx, page, &ids, dx, dy)?;
+        return Ok(json!({ "moved": id_list(&moved) }));
+    }
+    if changes[2] {
+        let angle = params::num(params, "rotateBy")?;
+        return rotate(model, tx, &json!({ "ids": id_list(&ids), "angle": angle, "about": "each" }))
+            .map_err(|error| renamed(error, "`angle`", "`rotateBy`"));
+    }
+    let scale = |key: &str| -> Result<f64> {
+        let factor = params::opt_num(params, key)?.unwrap_or(1.0);
+        if factor > 0.0 && factor <= 1000.0 { Ok(factor) } else { Err(invalid(format!("`{key}` is {factor}: a factor above 0 and at most 1000"))) }
+    };
+    let (sx, sy) = (scale("scaleX")?, scale("scaleY")?);
+    let old = roots(model, &ids)
+        .iter()
+        .filter_map(|id| model.element(id))
+        .filter_map(|element| model.bounds(element))
+        .reduce(Rect::union)
+        .ok_or_else(|| invalid("the elements have no box"))?;
+    let frame = json!({ "x": old.x0, "y": old.y0, "width": old.width() * sx, "height": old.height() * sy });
+    resize_many(model, tx, &json!({ "ids": id_list(&ids), "frame": frame }))
+}
+
+/// A refusal of the command a transform runs, in the words of `element.transform`.
+fn renamed(error: kition_kit::session::KitError, from: &str, to: &str) -> kition_kit::session::KitError {
+    kition_kit::session::KitError::new(error.to_string().replace(from, to))
+}
+
+/// `element.reparent { ids, parent, before? }`: the elements (with what is inside them) go into
+/// `parent`, a frame or a group on their page, or the page itself (`page:…`) for none; in the
+/// stacking order just behind the element `before` names, else in front of everything.
+pub fn reparent_into(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
+    let ids = params::ids(params, "ids")?;
+    let (_, page) = params::elements_on_one_page(model, &ids)?;
+    let parent = params::string(params, "parent")?;
+    let parent = if parent == page.id.as_str() {
+        None
+    } else {
+        let parent = ObjectId::from_string(parent);
+        for id in &ids {
+            check_parent(model, page, Some(id), &parent)?;
+        }
+        Some(parent)
+    };
+    let moving = subtree(model, &ids);
+    check_unlocked(model, &moving)?;
+    let before = match params::opt_string(params, "before")? {
+        None => None,
+        Some(before) => {
+            let before = ObjectId::from_string(before);
+            if model.page_of(&before).map(|found| &found.id) != Some(&page.id) {
+                return Err(not_found(format!("`before` names no element of the elements' page: {}", before.as_str())));
+            }
+            if moving.contains(&before) {
+                return Err(invalid("`before` names an element being moved: name one they go behind"));
+            }
+            Some(before)
+        }
+    };
+    for id in &ids {
+        tx.set(id, "parent", parent.as_ref().map_or(Value::Null, |parent| json!(parent.as_str())))?;
+    }
+    let order: Vec<ObjectId> = tx.list_items(&page.id, "elements")?;
+    let picked: Vec<ObjectId> = order.iter().filter(|id| moving.contains(id)).cloned().collect();
+    let mut rest: Vec<ObjectId> = order.into_iter().filter(|id| !moving.contains(id)).collect();
+    let at = before.and_then(|before| rest.iter().position(|id| *id == before)).unwrap_or(rest.len());
+    rest.splice(at..at, picked);
+    for (target, id) in rest.iter().enumerate() {
+        let current = tx.list_items(&page.id, "elements")?;
+        if let Some(from) = current.iter().position(|item| item == id)
+            && from != target
+        {
+            tx.list_move(&page.id, "elements", from, target)?;
+        }
+    }
+    Ok(json!({}))
 }

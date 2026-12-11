@@ -48,24 +48,24 @@ fn board() -> (BoardDocument, String, String) {
         .execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [100, 300], "size": [100, 100], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
-                { "kind": "shape", "shapeKind": "diamond", "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
+                { "kind": "shape", "frame": { "x": 100, "y": 300, "width": 100, "height": 100 }, "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
+                { "kind": "shape", "shapeKind": "diamond", "frame": { "x": x, "y": y, "width": w, "height": h }, "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" },
             ] }),
         )
         .unwrap();
-    let (rectangle, diamond) = (made["created"][0].as_str().unwrap().to_owned(), made["created"][1].as_str().unwrap().to_owned());
+    let (rectangle, diamond) = (made["ids"][0].as_str().unwrap().to_owned(), made["ids"][1].as_str().unwrap().to_owned());
     let made = doc
         .execute(
             "connector.add",
             json!({
-                "from": { "element": rectangle, "anchor": [1, 0.5] },
-                "to": { "element": diamond, "anchor": [1, 0] },
-                "connectorKind": "straight",
-                "style": { "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
+                "start": { "element": rectangle, "anchor": [1, 0.5] },
+                "end": { "element": diamond, "anchor": [1, 0] },
+
+                "style": { "connectorKind": "straight", "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
             }),
         )
         .unwrap();
-    (doc, diamond, made["created"][0].as_str().unwrap().to_owned())
+    (doc, diamond, made["id"].as_str().unwrap().to_owned())
 }
 
 fn stored_end(doc: &BoardDocument, connector: &str) -> End {
@@ -120,15 +120,15 @@ fn a_new_shape_kind_moves_the_cached_end_onto_the_new_outline_and_rectangles_sta
         .execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [100, 300], "size": [100, 100] },
-                { "kind": "shape", "position": [400, 100], "size": [100, 100] },
+                { "kind": "shape", "frame": { "x": 100, "y": 300, "width": 100, "height": 100 } },
+                { "kind": "shape", "frame": { "x": 400, "y": 100, "width": 100, "height": 100 } },
             ] }),
         )
         .unwrap();
-    let (a, b) = (made["created"][0].as_str().unwrap().to_owned(), made["created"][1].as_str().unwrap().to_owned());
+    let (a, b) = (made["ids"][0].as_str().unwrap().to_owned(), made["ids"][1].as_str().unwrap().to_owned());
     let made =
-        doc.execute("connector.add", json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [1, 0] } })).unwrap();
-    let connector = made["created"][0].as_str().unwrap().to_owned();
+        doc.execute("connector.add", json!({ "start": { "element": a, "anchor": [1, 0.5] }, "end": { "element": b, "anchor": [1, 0] } })).unwrap();
+    let connector = made["id"].as_str().unwrap().to_owned();
     assert_eq!(stored_end(&doc, &connector).point, Point::new(500.0, 100.0), "a rectangle's end is its box point, exactly");
     doc.execute("element.set", json!({ "id": b, "set": { "shapeKind": "diamond" } })).unwrap();
     let cached = stored_end(&doc, &connector).point;
@@ -145,31 +145,31 @@ fn joined(shape: &str, [x, y, w, h]: [f64; 4], ends: &[([f64; 2], [f64; 2], [f64
     let made = doc
         .execute(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeKind": shape, "position": [x, y], "size": [w, h], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
+            json!({ "elements": [{ "kind": "shape", "shapeKind": shape, "frame": { "x": x, "y": y, "width": w, "height": h }, "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
         )
         .unwrap();
-    let target = made["created"][0].as_str().unwrap().to_owned();
+    let target = made["ids"][0].as_str().unwrap().to_owned();
     let mut connectors = Vec::new();
     for (from, from_anchor, anchor) in ends {
         let made = doc
             .execute(
                 "element.add",
-                json!({ "elements": [{ "kind": "shape", "position": from, "size": [40, 40], "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
+                json!({ "elements": [{ "kind": "shape", "frame": { "x": from[0], "y": from[1], "width": 40, "height": 40 }, "strokeColor": { "rgb": "#000000" }, "fillStyle": "none" }] }),
             )
             .unwrap();
-        let start = made["created"][0].as_str().unwrap().to_owned();
+        let start = made["ids"][0].as_str().unwrap().to_owned();
         let made = doc
             .execute(
                 "connector.add",
                 json!({
-                    "from": { "element": start, "anchor": from_anchor },
-                    "to": { "element": target, "anchor": anchor },
-                    "connectorKind": "straight",
-                    "style": { "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
+                    "start": { "element": start, "anchor": from_anchor },
+                    "end": { "element": target, "anchor": anchor },
+
+                    "style": { "connectorKind": "straight", "strokeColor": { "rgb": "#000000" }, "strokeSize": "extraLarge" },
                 }),
             )
             .unwrap();
-        connectors.push(made["created"][0].as_str().unwrap().to_owned());
+        connectors.push(made["id"].as_str().unwrap().to_owned());
     }
     (doc, connectors)
 }

@@ -68,8 +68,8 @@ try {
   })
 
   // A second page with a shape, saved; the person shows it, pans and zooms.
-  const second = (await ai([{ command: 'page.add', params: { name: 'Second' } }])).completed[0].result.page
-  await ai([{ command: 'element.add', params: { page: second, elements: [{ kind: 'shape', position: [800, 600], size: [200, 120], text: 'There' }] } }])
+  const second = (await ai([{ command: 'page.add', params: { name: 'Second' } }])).completed[0].result.id
+  await ai([{ command: 'element.add', params: { page: second, elements: [{ kind: 'shape', frame: { x: 800, y: 600, width: 200, height: 120 }, text: 'There' }] } }])
   step('the new page is saved', await save())
   await kit.getByTestId(`board-page-tab-${second}`).click()
   step('the person shows the second page', await until(async () => (await inspect()).page === second))

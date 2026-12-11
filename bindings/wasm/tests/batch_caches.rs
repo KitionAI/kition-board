@@ -11,14 +11,17 @@ use serde_json::json;
 fn direct_and_exchange_batches_refresh_cached_area_and_pixels() {
     for direct in [true, false] {
         let mut doc = BoardDocument::create("Cache.kboard", 800, 600).unwrap();
-        let id =
-            doc.execute("element.add", json!({"elements":[{"kind":"shape","position":[0,0],"fillColor": { "preset": "red" }}]})).unwrap()["created"]
-                [0]
+        let id = doc
+            .execute(
+                "element.add",
+                json!({"elements":[{"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100},"fillColor": { "preset": "red" }}]}),
+            )
+            .unwrap()["ids"][0]
             .clone();
         doc.mark_saved();
         let width = doc.width();
         let pixels = doc.render(0.0, 0.0, 1.0, 100, 100).unwrap();
-        let request = json!({"ops":[{"op":"set","target":id,"field":"position","value":{"x":5000,"y":0}}]});
+        let request = json!({"ops":[{"op":"set","target":id,"field":"frame.x","value":5000}]});
         if direct {
             model::session_batch(&mut doc, &request, false).unwrap();
         } else {

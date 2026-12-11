@@ -351,7 +351,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
         const page = shown()
         if (!page) return
         void runCommand('page.duplicate', { page }).then((answer) => {
-          const copy = answer ? (JSON.parse(answer) as { page?: unknown }).page : null
+          const copy = answer ? (JSON.parse(answer) as { id?: unknown }).id : null
           if (typeof copy === 'string') void runCommand('page.activate', { page: copy })
         })
       }),
@@ -379,8 +379,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       canvasApi.current?.focus()
     }
     const removals = [
-      opens('element.duplicate', onSelection('element.duplicate', () => (canvasApi.current?.duplicate(), true))),
-      opens('element.delete', onSelection('element.delete', () => (canvasApi.current?.remove(), true))),
+      opens('edit.duplicate', onSelection('edit.duplicate', () => (canvasApi.current?.duplicate(), true))),
+      opens('edit.delete', onSelection('edit.delete', () => (canvasApi.current?.remove(), true))),
       opens('arrange.group', onSelection('arrange.group', (ids) => ids.length > 1 && (canvasApi.current?.group(), true))),
       opens('arrange.ungroup', onSelection('arrange.ungroup', () => (canvasApi.current?.ungroup(), true))),
       opens('element.lock', onSelection('element.lock', (ids) => {
@@ -398,9 +398,10 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   }, [board, byId, opens, readOnly, runCommand, selectionRef, setDialog])
 
   /** Where something placed without a gesture goes: its top-left for a `w` × `h` box in the middle of the view. */
+  /** A box of `w` × `h` in the middle of the view, as a `frame` (undefined without a view). */
   const middle = useCallback((w: number, h: number) => {
     const view = canvas.current?.view()
-    return view ? [view.x + view.width / view.zoom / 2 - w / 2, view.y + view.height / view.zoom / 2 - h / 2] : undefined
+    return view ? { x: view.x + view.width / view.zoom / 2 - w / 2, y: view.y + view.height / view.zoom / 2 - h / 2, width: w, height: h } : undefined
   }, [])
 
   /**
@@ -438,7 +439,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const place = useCallback(
     async (command: string, params: Record<string, unknown>, roots = false, from?: string) => {
       const answer = from ? await runOnFile(command, params, from) : await editor.run(command, params)
-      const created = answer ? ((JSON.parse(answer) as { created?: string[] }).created ?? []) : []
+      const parsed = answer ? (JSON.parse(answer) as { id?: string; ids?: string[] }) : {}
+      const created = parsed.id ? [parsed.id] : (parsed.ids ?? [])
       await sync?.pull(created)
       // A template selects its outermost elements, not everything inside them.
       const made = new Set(created)
@@ -461,8 +463,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     try {
       const target = await pickTarget()
       if (!target) return
-      const position = middle(320, 200)
-      await place('card.add', { file: target.file, ...(position ? { position } : {}) }, false, target.picked)
+      const frame = middle(320, 200)
+      await place('card.add', { file: target.file, ...(frame ? { frame } : {}) }, false, target.picked)
     } catch (error) {
       toast('error', t('cardFailed'), message(error))
     }
@@ -474,8 +476,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       if (!dialog) return
       if (dialog.id) void editor.run('card.setTarget', { id: dialog.id, url, ...(title ? { title } : {}) })
       else {
-        const position = middle(320, 120)
-        void place('card.add', { url, size: [320, 120], ...(title ? { title } : {}), ...(position ? { position } : {}) })
+        const frame = middle(320, 120) ?? { x: 40, y: 40, width: 320, height: 120 }
+        void place('card.add', { url, frame, ...(title ? { title } : {}) })
       }
     },
     [editor, linkDialog, middle, place],
@@ -496,7 +498,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       const view = canvas.current?.view()
       const centre = view ? { x: view.x + view.width / view.zoom / 2, y: view.y + view.height / view.zoom / 2 } : null
       const answer = await latest.current.run('image.insert', await pictureParams(keepPicture, new Uint8Array(bytes), mime, name, name, centre))
-      const created = answer ? ((JSON.parse(answer) as { created?: string[] }).created ?? []) : []
+      const made = answer ? (JSON.parse(answer) as { id?: string }).id : undefined
+      const created = made ? [made] : []
       await sync?.pull(created)
       if (created.length) onSelection(created)
     } catch (error) {
@@ -833,7 +836,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     }
     if (insert) return railRow.current(insert.rail)
     if (order) {
-      if (ids.length) void editor.run('element.reorder', { ids, placement: order.placement })
+      if (ids.length) void editor.run(order.name, { ids })
     } else if (name.startsWith('view.zoom')) void editor.run(name)
     else
       switch (name) {

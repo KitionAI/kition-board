@@ -23,7 +23,7 @@ export function MindMapSection({ node, onGrow }: { node: MindNodeState; onGrow: 
         label={t('mindDirection')}
         value={node.direction}
         segments={DIRECTIONS.map((direction) => ({ value: direction, icon: ICONS[direction], label: t(`mindGrow.${direction}`) }))}
-        onChange={(direction) => void editor.run('mindmap.setDirection', { node: node.id, direction })}
+        onChange={(direction) => void editor.run('mindmap.setDirection', { id: node.id, direction })}
         testId="board-mind-direction"
       />
       <div className="board-mind-actions">
@@ -33,7 +33,7 @@ export function MindMapSection({ node, onGrow }: { node: MindNodeState; onGrow: 
           <RibbonButton
             icon={node.collapsed ? ChevronsUpDown : ChevronsDownUp}
             label={node.collapsed ? t('mindExpand', { count: node.branches }) : t('mindCollapse')}
-            onClick={() => void editor.run('mindmap.collapse', { node: node.id })}
+            onClick={() => void editor.run('mindmap.collapse', { id: node.id, collapsed: !node.collapsed })}
             data-testid="board-mind-panel-collapse"
           />
         )}

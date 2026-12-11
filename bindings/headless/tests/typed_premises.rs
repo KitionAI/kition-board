@@ -1,0 +1,110 @@
+//! The premises the kit answers the guard name objects by the ids the guard reads in others'
+//! changes (`shape:…`, `page:…`, the schema's tool ids): for each kept write family, through the
+//! real tools with `basis`, another writer's change of what the write reads on the same object
+//! refuses it as a conflict naming that object, and a change of another object lets it apply with
+//! both in the file.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+mod support;
+use kition_board_kit::BoardDocument;
+use kition_kit::kdm::ObjectId;
+use serde_json::{Value, json};
+use support::*;
+
+/// One write family: the agent's step, the colleague's change of the same member of the object
+/// it acts on (and that object), the colleague's change of another object, and what the file holds
+/// when both apply.
+struct Family {
+    name: &'static str,
+    write: fn(&Fixture) -> (&'static str, Value),
+    same: fn(&Fixture) -> ((&'static str, Value), Value),
+    other: fn(&Fixture) -> (&'static str, Value),
+    both: fn(&Fixture, &BoardDocument) -> bool,
+}
+
+fn element<'a>(doc: &'a BoardDocument, id: &Value) -> &'a kition_board_kdm::Element {
+    doc.model().element(&ObjectId::from_string(bare(id))).unwrap()
+}
+
+fn page_name(doc: &BoardDocument, id: &Value) -> String {
+    doc.model().page(&ObjectId::from_string(bare(id))).unwrap().name.clone()
+}
+
+const FAMILIES: &[Family] = &[
+    Family {
+        name: "element.style",
+        write: |f| ("element.style", json!({"ids":[f.a],"style":{"fillColor":{"preset":"blue"}}})),
+        same: |f| (("element.style", json!({"ids":[f.a],"style":{"fillColor":{"preset":"red"}}})), f.a.clone()),
+        other: |f| ("element.style", json!({"ids":[f.b],"style":{"fillColor":{"preset":"red"}}})),
+        both: |f, doc| {
+            element(doc, &f.a).register("fillColor") == Some(&json!({"preset":"blue"}))
+                && element(doc, &f.b).register("fillColor") == Some(&json!({"preset":"red"}))
+        },
+    },
+    Family {
+        name: "element.setText",
+        write: |f| ("element.setText", json!({"id":f.a,"text":"Mine"})),
+        same: |f| (("element.setText", json!({"id":f.a,"text":"Theirs"})), f.a.clone()),
+        other: |f| ("element.setText", json!({"id":f.b,"text":"Theirs"})),
+        both: |f, doc| element(doc, &f.a).text == "Mine" && element(doc, &f.b).text == "Theirs",
+    },
+    Family {
+        name: "element.transform dx",
+        write: |f| ("element.transform", json!({"ids":[f.a],"dx":10,"dy":0})),
+        same: |f| (("element.move", json!({"ids":[f.a],"delta":[5,0]})), f.a.clone()),
+        other: |f| ("element.move", json!({"ids":[f.b],"delta":[5,0]})),
+        both: |f, doc| element(doc, &f.a).position.unwrap().x == 10.0 && element(doc, &f.b).position.unwrap().x == 305.0,
+    },
+    Family {
+        name: "element.transform rotateBy",
+        write: |f| ("element.transform", json!({"ids":[f.a],"rotateBy":30})),
+        same: |f| (("element.rotate", json!({"ids":[f.a],"angle":10})), f.a.clone()),
+        other: |f| ("element.rotate", json!({"ids":[f.b],"angle":10})),
+        both: |f, doc| element(doc, &f.a).rotation == 30.0 && element(doc, &f.b).rotation == 10.0,
+    },
+    Family {
+        name: "edit.delete",
+        write: |f| ("edit.delete", json!({"ids":[f.a]})),
+        same: |f| (("element.setText", json!({"id":f.a,"text":"Theirs"})), f.a.clone()),
+        other: |f| ("element.setText", json!({"id":f.b,"text":"Theirs"})),
+        both: |f, doc| doc.model().element(&ObjectId::from_string(bare(&f.a))).is_none() && element(doc, &f.b).text == "Theirs",
+    },
+    Family {
+        name: "page.rename",
+        write: |f| ("page.rename", json!({"page":f.other_page,"name":"Mine"})),
+        same: |f| (("page.rename", json!({"page":f.other_page,"name":"Theirs"})), f.other_page.clone()),
+        other: |f| ("page.rename", json!({"page":f.page,"name":"Theirs"})),
+        both: |f, doc| page_name(doc, &f.other_page) == "Mine" && page_name(doc, &f.page) == "Theirs",
+    },
+];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_of_what_a_write_reads_refuses_it_and_a_change_elsewhere_lets_it_apply() {
+    for family in FAMILIES {
+        // (a) The same member of the same object: refused, naming the object as the guard reads it.
+        let f = Fixture::new();
+        let basis = f.basis().await;
+        let ((command, params), object) = (family.same)(&f);
+        f.outside(&[(command, params)]);
+        let before = f.file();
+        let (command, params) = (family.write)(&f);
+        let refused = f.write(basis, command, params).await.expect_err(family.name);
+        assert_eq!(refused["error"]["code"], "conflict", "{}: {refused}", family.name);
+        assert!(object.as_str().is_some_and(|id| id.starts_with("shape:") || id.starts_with("page:")), "{object}");
+        assert!(
+            refused["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == object),
+            "{}: names {object}: {refused}",
+            family.name
+        );
+        assert_eq!(f.file(), before, "{}: nothing written", family.name);
+        f.shutdown().await;
+        // (b) Another object: the write applies, and the file holds both changes.
+        let f = Fixture::new();
+        let basis = f.basis().await;
+        let (command, params) = (family.other)(&f);
+        f.outside(&[(command, params)]);
+        let (command, params) = (family.write)(&f);
+        f.write(basis, command, params).await.unwrap_or_else(|error| panic!("{}: {error}", family.name));
+        assert!((family.both)(&f, &f.doc()), "{}: the file holds both changes", family.name);
+        f.shutdown().await;
+    }
+}

@@ -30,7 +30,7 @@ pub const OBJECT_MARGIN: f64 = 16.0;
 /// `maxSize`'s bounds.
 const MAX_SIZE: std::ops::RangeInclusive<u64> = 16..=8192;
 /// The members `target` takes.
-pub const VIEW: [&str; 4] = ["page", "frame", "objectId", "area"];
+pub const VIEW: [&str; 5] = ["id", "page", "frame", "objectId", "area"];
 
 const LISTED: &str = "the pages' ids are in board_inspect's `pages`, the elements' in board_query's `follow: \"pages.0.elements\"`";
 
@@ -95,14 +95,26 @@ impl BoardDocument {
         };
         if let Some(other) = target.keys().find(|key| !VIEW.contains(&key.as_str())) {
             return Err(invalid(format!(
-                "`target.{other}` is not a view it draws: `target` takes `page` (a page's id, or its number from 1), `frame` (a frame's id), `objectId` (an element's id) and `area` ([x0, y0, x1, y1] in board units)"
+                "`target.{other}` is not a view it draws: `target` takes `id` (a page's `page:…`), `page` (a page's number from 1), `frame` (a frame's id), `objectId` (an element's id) and `area` ([x0, y0, x1, y1] in board units)"
             )));
         }
         let views = ["frame", "objectId", "area"].iter().filter(|key| target.get(**key).is_some_and(|value| !value.is_null())).count();
         if views > 1 {
             return Err(invalid("give one of `frame`, `objectId` and `area`, not two: each is a whole view"));
         }
-        let named = self.named_page(target.get("page"))?;
+        // The inspect tool's preview of a page by its id (`target: {id: "page:…"}`, as board_inspect
+        // lists the pages); `page` takes its number (or the replica id the editor names it by).
+        let named = match target.get("id").filter(|value| !value.is_null()) {
+            Some(_) if target.get("page").is_some_and(|value| !value.is_null()) => {
+                return Err(invalid("give the page as `id` (`page:…`) or `page` (its number), not both"));
+            }
+            Some(Value::String(id)) => {
+                let identity = id.strip_prefix(kition_board_model::ids::PAGE).unwrap_or(id);
+                Some(self.model().page(&ObjectId::from_string(identity)).ok_or_else(|| not_found(format!("no page `{id}`: {LISTED}")))?)
+            }
+            Some(other) => return Err(invalid(format!("`target.id` is {other}: a page's id, `page:…` as board_inspect lists it"))),
+            None => self.named_page(target.get("page"))?,
+        };
         let mut shows = Map::new();
         let (page, view) = if let Some(value) = target.get("frame").filter(|value| !value.is_null()) {
             let (frame, page) = self.named_element("frame", value, named)?;

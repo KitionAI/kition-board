@@ -99,15 +99,15 @@ fn edit(doc: &mut BoardDocument, rng: &mut Rng, origin: &Origin) -> Option<&'sta
         (0..=2, _) => (
             "shape",
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "position": [value % 1200, value / 7 % 800], "size": [120, 80], "fillColor": color(value) }] }),
+            json!({ "elements": [{ "kind": "shape", "frame": { "x": value % 1200, "y": value / 7 % 800, "width": 120, "height": 80 }, "fillColor": color(value) }] }),
         ),
         (3, Some(id)) => ("fill", "element.style", json!({ "ids": [id], "style": { "fillColor": color(value) } })),
-        (4, Some(id)) if all.len() > 2 => ("delete", "element.delete", json!({ "ids": [id] })),
+        (4, Some(id)) if all.len() > 2 => ("delete", "edit.delete", json!({ "ids": [id] })),
         (5, Some(id)) => ("move", "element.move", json!({ "ids": [id], "delta": [(value % 41) as i64 - 20, (value % 23) as i64 - 11] })),
-        (6, Some(id)) => ("duplicate", "element.duplicate", json!({ "ids": [id] })),
+        (6, Some(id)) => ("duplicate", "edit.duplicate", json!({ "ids": [id] })),
         (7, Some(id)) => {
-            let placement = ["front", "forward", "backward", "back"][rng.below(4)];
-            ("reorder", "element.reorder", json!({ "ids": [id], "placement": placement }))
+            let command = ["arrange.bringToFront", "arrange.bringForward", "arrange.sendBackward", "arrange.sendToBack"][rng.below(4)];
+            ("reorder", command, json!({ "ids": [id] }))
         }
         (8, Some(id)) => {
             let other = rng.pick(&all)?;
@@ -118,19 +118,19 @@ fn edit(doc: &mut BoardDocument, rng: &mut Rng, origin: &Origin) -> Option<&'sta
         }
         (9, _) => {
             let group = rng.pick(&elements(doc, Some(Kind::Group)))?;
-            ("ungroup", "arrange.ungroup", json!({ "groupIds": [group] }))
+            ("ungroup", "arrange.ungroup", json!({ "ids": [group] }))
         }
         (10, _) => {
             let ends = bindable(doc);
             let (from, to) = (rng.pick(&ends)?, rng.pick(&ends)?);
             let anchor = [(value % 11) as f64 / 10.0, (value % 7) as f64 / 6.0];
-            ("connect", "connector.add", json!({ "from": { "element": from }, "to": { "element": to, "anchor": anchor } }))
+            ("connect", "connector.add", json!({ "start": { "element": from }, "end": { "element": to, "anchor": anchor } }))
         }
         (11, _) => {
             let (connector, to) = (rng.pick(&elements(doc, Some(Kind::Connector)))?, rng.pick(&bindable(doc))?);
             let terminal = if rng.chance(50) { "start" } else { "end" };
             let to = if rng.chance(25) { json!({ "point": [value % 900, value % 700] }) } else { json!({ "element": to }) };
-            ("rebind", "connector.bind", json!({ "id": connector, "terminal": terminal, "to": to }))
+            ("rebind", "connector.bind", json!({ "id": connector, "end": terminal, "to": to }))
         }
         (12, _) => {
             let (x, y) = ((value % 1000) as f64, (value % 600) as f64);
@@ -145,8 +145,10 @@ fn edit(doc: &mut BoardDocument, rng: &mut Rng, origin: &Origin) -> Option<&'sta
             ("drop", "element.move", json!({ "ids": [id], "to": to, "reparent": true }))
         }
         (14, Some(id)) => {
-            let parent = rng.pick(&elements(doc, Some(Kind::Frame))).map_or(Value::Null, Value::String);
-            ("parent", "element.set", json!({ "id": id, "set": { "parent": parent } }))
+            // Into a frame, or onto the page itself (out of any frame).
+            let page = doc.model().page_of(&ObjectId::from_string(&id))?.id.as_str().to_owned();
+            let parent = rng.pick(&elements(doc, Some(Kind::Frame))).unwrap_or(page);
+            ("parent", "element.reparent", json!({ "ids": [id], "parent": parent }))
         }
         (15, Some(id)) => {
             let element = doc.model().element(&ObjectId::from_string(&id))?.clone();
@@ -157,7 +159,7 @@ fn edit(doc: &mut BoardDocument, rng: &mut Rng, origin: &Origin) -> Option<&'sta
         }
         (16, _) => {
             let file = ["notes/plan.md", "data/table.ktable", "docs/brief.pdf", "boards/other.kboard"][rng.below(4)];
-            ("card", "card.add", json!({ "file": file, "position": [value % 1200, value % 800] }))
+            ("card", "card.add", json!({ "file": file, "frame": { "x": value % 1200, "y": value % 800, "width": 320, "height": 200 } }))
         }
         (17, Some(id)) => ("rotate", "element.rotate", json!({ "ids": [id], "angle": (value % 90) as f64 })),
         _ => return None,

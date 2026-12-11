@@ -22,8 +22,8 @@ fn build() -> Vec<u8> {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "shapeKind": "rectangle", "position": [100, 100], "size": [200, 120], "text": "Idea" },
-            { "kind": "shape", "shapeKind": "ellipse", "position": [400, 100], "size": [120, 120], "text": "Ship it" },
+            { "kind": "shape", "shapeKind": "rectangle", "frame": { "x": 100, "y": 100, "width": 200, "height": 120 }, "text": "Idea" },
+            { "kind": "shape", "shapeKind": "ellipse", "frame": { "x": 400, "y": 100, "width": 120, "height": 120 }, "text": "Ship it" },
         ] }),
     )
     .unwrap();

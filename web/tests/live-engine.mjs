@@ -6,7 +6,7 @@ import init, { BoardDocument } from '../public/engine/kition_board_kit.js'
 await init({ module_or_path: await readFile(new URL('../public/engine/kition_board_kit_bg.wasm', import.meta.url)) })
 const name = 'Together.kboard'
 const run = (doc, command, params) => JSON.parse(doc.execute(command, JSON.stringify(params)))
-const shape = x => ({ kind: 'shape', position: { x, y: 50 }, size: { width: 80, height: 50 }, text: '🪁' })
+const shape = x => ({ kind: 'shape', frame: { x, y: 50, width: 80, height: 50 }, text: '🪁' })
 const copy = (doc, id) => run(doc, 'edit.copy', { ids: [id] }).elements[0]
 const label = (doc, id, text) => run(doc, 'element.setText', { id, text })
 const same = (a, b, message) => assert(Buffer.from(a).equals(Buffer.from(b)), message)
@@ -14,7 +14,7 @@ const same = (a, b, message) => assert(Buffer.from(a).equals(Buffer.from(b)), me
 function room(t) {
   let seq = 0n
   const first = BoardDocument.create(name, 800, 600)
-  const ids = run(first, 'element.add', { elements: [shape(50), shape(220), shape(400)] }).created
+  const ids = run(first, 'element.add', { elements: [shape(50), shape(220), shape(400)] }).ids
   const docs = []
   const track = doc => {
     docs.push(doc)
@@ -76,13 +76,13 @@ test('two people edit separate shapes and the same text, then undo only their ow
   submit(first)
   submit(peer)
   for (const doc of [first, peer]) {
-    assert.equal(copy(doc, b).position.x, 230)
+    assert.equal(copy(doc, b).frame.x, 230)
     assert.equal(copy(doc, c).text, 'peer')
   }
   first.undo()
   submit(first)
-  assert.equal(copy(peer, a).position.x, 50)
-  assert.equal(copy(peer, b).position.x, 220)
+  assert.equal(copy(peer, a).frame.x, 50)
+  assert.equal(copy(peer, b).frame.x, 220)
   assert.equal(copy(peer, c).text, 'peer')
   label(first, a, '🪁A')
   label(peer, a, '🪁B')
@@ -101,12 +101,12 @@ test('two people edit separate shapes and the same text, then undo only their ow
 
 test('ordered deletion removes a pending write and a reorder preserves a peer edit', t => {
   const { first, peer, ids: [a, b], submit, agree } = room(t)
-  run(first, 'element.reorder', { ids: [a], placement: 'front' })
+  run(first, 'arrange.bringToFront', { ids: [a] })
   label(peer, b, 'pending')
   submit(first)
   submit(peer)
   assert.equal(copy(first, b).text, 'pending')
-  run(first, 'element.delete', { ids: [a] })
+  run(first, 'edit.delete', { ids: [a] })
   label(peer, a, 'superseded')
   submit(first)
   assert.equal(peer.exportLive().length, 0, 'deleted text has no surviving write')
@@ -128,8 +128,8 @@ test('three writers converge through seeded overlapping text, moves, creates and
         case 0: label(doc, id, copy(doc, id).text + String.fromCharCode(65 + next(26))); break
         case 1: run(doc, 'element.move', { ids: [id], delta: [next(7) + 1, next(7)] }); break
         case 2: {
-          const added = run(doc, 'element.add', { elements: [shape(next(600))] }).created
-          if (round % 2) run(doc, 'element.delete', { ids: added })
+          const added = run(doc, 'element.add', { elements: [shape(next(600))] }).ids
+          if (round % 2) run(doc, 'edit.delete', { ids: added })
           break
         }
         default: run(doc, 'element.rotate', { ids: [id], angle: next(20) + 1 })

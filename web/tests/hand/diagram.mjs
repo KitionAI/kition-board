@@ -59,7 +59,7 @@ const { page, kit, mod, step, until, board, ai, screen, boxOf, centre, testid, s
 /** A connector made by the agent on the person's page; answers its id once the canvas shows it. */
 const connectorOf = async (params) => {
   const made = await ai([{ command: 'connector.add', params: { page: await h.personPage(), ...params } }])
-  const id = made.completed[0].result.created[0]
+  const id = made.completed[0].result.id
   await until(async () => (await h.shown()).includes(id))
   return id
 }
@@ -96,7 +96,7 @@ const newConnector = async (before) => {
   return found
 }
 
-const RECT = { kind: 'shape', position: { x: 300, y: 300 }, size: { width: 160, height: 100 } }
+const RECT = { kind: 'shape', frame: { x: 300, y: 300, width: 160, height: 100 } }
 const bar = kit.getByTestId('board-selection-bar')
 const barCount = () => bar.count()
 /** A page rectangle of the first element with `testId`, or null. */
@@ -134,11 +134,14 @@ const press = async (testId) => {
 const mindMap = async () => {
   await fresh([])
   const pageId = await h.personPage()
-  const made = await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 120, y: 300 }, size: { width: 160, height: 60 }, text: 'Plan' }] } }])
-  const root = made.completed[0].result.created[0]
+  const made = await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', frame: { x: 120, y: 300, width: 160, height: 60 }, text: 'Plan' }] } }])
+  const root = made.completed[0].result.ids[0]
   const add = async (node, text) => {
-    const answer = (await ai([{ command: 'mindmap.addChild', params: { node, text } }])).completed[0].result
-    return { node: answer.node, branch: answer.created[0] }
+    // The answer names the new node; its branch is the other object the run created (its receipt).
+    const ran = await ai([{ command: 'mindmap.addChild', params: { id: node, text } }])
+    const made = ran.completed[0].result.id
+    const branch = (ran.changes?.created ?? []).map((change) => change.id ?? change).find((id) => id !== made)
+    return { node: made, branch }
   }
   const a = await add(root, 'A')
   const b = await add(root, 'B')
@@ -311,7 +314,7 @@ await h.run([
   }],
   // Above would cover the shape just over the selection: the bar goes below (a mind map's branches).
   ['bar-avoids', async () => {
-    const [, lower] = await fresh([{ ...RECT, position: { x: 300, y: 200 }, size: { width: 160, height: 60 } }, { ...RECT, position: { x: 300, y: 290 }, size: { width: 160, height: 60 } }])
+    const [, lower] = await fresh([{ ...RECT, frame: { x: 300, y: 200, width: 160, height: 60 } }, { ...RECT, frame: { x: 300, y: 290, width: 160, height: 60 } }])
     await select(lower)
     const barBox = await rectOf('board-selection-bar')
     const upper = (await h.shown()).find((id) => id !== lower)
@@ -342,8 +345,8 @@ await h.run([
   ['bar-connector', async () => {
     const pageId = await h.personPage()
     await fresh([])
-    const made = await ai([{ command: 'connector.add', params: { page: pageId, from: { point: [200, 300] }, to: { point: [600, 300] }, connectorKind: 'straight' } }])
-    const connector = made.completed[0].result.created[0]
+    const made = await ai([{ command: 'connector.add', params: { page: pageId, start: { point: [200, 300] }, end: { point: [600, 300] }, style: { connectorKind: 'straight' } } }])
+    const connector = made.completed[0].result.id
     await until(async () => (await h.shown()).includes(connector))
     const mid = await screen(400, 300)
     await page.mouse.click(mid.x, mid.y)
@@ -361,9 +364,9 @@ await h.run([
   // Several selected, align left from the bar; one Undo.
   ['bar-align', async () => {
     const ids = await fresh([
-      { ...RECT, position: { x: 200, y: 160 }, size: { width: 120, height: 70 } },
-      { ...RECT, position: { x: 420, y: 280 }, size: { width: 120, height: 70 } },
-      { ...RECT, position: { x: 300, y: 400 }, size: { width: 120, height: 70 } },
+      { ...RECT, frame: { x: 200, y: 160, width: 120, height: 70 } },
+      { ...RECT, frame: { x: 420, y: 280, width: 120, height: 70 } },
+      { ...RECT, frame: { x: 300, y: 400, width: 120, height: 70 } },
     ])
     await drag(await screen(150, 120), await screen(620, 520))
     await until(async () => (await selection()).length === 3)
@@ -418,7 +421,7 @@ await h.run([
   // The style panel: its first line says what it styles, its sections follow the context, nothing in
   // it touches or passes its edges (16px in on each side); the shape picker opens beside the rail.
   ['panel-order', async () => {
-    const STICKY = { kind: 'shape', shapeStyle: 'sticky', position: { x: 560, y: 300 }, size: { width: 160, height: 160 } }
+    const STICKY = { kind: 'shape', shapeStyle: 'sticky', frame: { x: 560, y: 300, width: 160, height: 160 } }
     const [shape, sticky] = await fresh([RECT, STICKY])
     const connector = await connectorOf({ from: { element: shape }, to: { element: sticky } })
     const heading = () => kit.getByTestId('board-style-heading').textContent().catch(() => null)
@@ -1062,7 +1065,7 @@ await h.run([
   ['tidy-menu', async () => {
     const { ids } = await heap()
     const pageId = await h.personPage()
-    const lone = (await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', position: { x: 900, y: 600 }, size: { width: 100, height: 60 }, text: 'Lone' }] } }])).completed[0].result.created[0]
+    const lone = (await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', frame: { x: 900, y: 600, width: 100, height: 60 }, text: 'Lone' }] } }])).completed[0].result.ids[0]
     await until(async () => (await h.shown()).includes(lone))
     const loneBefore = await boxOf(lone)
     await kit.getByTestId('board-canvas').focus()
@@ -1178,11 +1181,11 @@ await h.run([
   // deleted whatever it passed.
   ['eraser-ink-only', async () => {
     const [shape, ink, mark, left, right] = await fresh([
-      { kind: 'shape', position: { x: 200, y: 200 }, size: { width: 160, height: 100 }, text: 'Keep' },
+      { kind: 'shape', frame: { x: 200, y: 200, width: 160, height: 100 }, text: 'Keep' },
       { kind: 'stroke', points: [[150, 400], [650, 400]] },
       { kind: 'stroke', points: [[150, 250], [650, 250]], strokeColor: { preset: 'yellow' }, opacity: 0.45 },
-      { kind: 'shape', position: { x: 450, y: 200 }, size: { width: 100, height: 100 } },
-      { kind: 'shape', position: { x: 450, y: 460 }, size: { width: 100, height: 60 } },
+      { kind: 'shape', frame: { x: 450, y: 200, width: 100, height: 100 } },
+      { kind: 'shape', frame: { x: 450, y: 460, width: 100, height: 60 } },
     ])
     const grouped = await ai([{ command: 'arrange.group', params: { ids: [left, right] } }])
     const group = grouped.completed[0].result.group
@@ -1337,7 +1340,7 @@ await h.run([
   // A diagram from text goes into free space nearest the middle of the view, not
   // over what is there, and the view shows it whole. Before, it was centred on the view, covering it.
   ['ttd-free-space', async () => {
-    const [block] = await fresh([{ kind: 'shape', position: { x: 300, y: 150 }, size: { width: 700, height: 500 }, text: 'Already here' }])
+    const [block] = await fresh([{ kind: 'shape', frame: { x: 300, y: 150, width: 700, height: 500 }, text: 'Already here' }])
     const middle = await viewMiddle()
     const blockBox = await boxOf(block)
     const covered = middle.x > blockBox.x0 && middle.x < blockBox.x1 && middle.y > blockBox.y0 && middle.y < blockBox.y1

@@ -32,17 +32,19 @@ fn d(doc: &BoardDocument, id: &str) -> String {
 
 fn shapes(doc: &mut BoardDocument, list: Value) -> Vec<String> {
     let made = doc.execute("element.add", json!({ "elements": list })).unwrap();
-    made["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    made.get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| made["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 fn elbow(doc: &mut BoardDocument, from: (&str, [f64; 2]), to: (&str, [f64; 2])) -> String {
     let made = doc
         .execute(
             "connector.add",
-            json!({ "from": { "element": from.0, "anchor": from.1 }, "to": { "element": to.0, "anchor": to.1 }, "connectorKind": "elbow", "endArrowhead": "triangle" }),
+            json!({ "start": { "element": from.0, "anchor": from.1 }, "end": { "element": to.0, "anchor": to.1 }, "style": { "connectorKind": "elbow", "endArrowhead": "triangle" } }),
         )
         .unwrap();
-    made["created"][0].as_str().unwrap().to_owned()
+    made["id"].as_str().unwrap().to_owned()
 }
 
 #[test]
@@ -50,7 +52,7 @@ fn bottom_to_top_leaves_downward_and_arrives_downward() {
     let mut doc = BoardDocument::create("Elbows.kboard", 800, 600).unwrap();
     let ids = shapes(
         &mut doc,
-        json!([{ "kind": "shape", "position": [0, 0], "size": [100, 60] }, { "kind": "shape", "position": [300, 300], "size": [100, 60] }]),
+        json!([{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 60 } }, { "kind": "shape", "frame": { "x": 300, "y": 300, "width": 100, "height": 60 } }]),
     );
     let k = elbow(&mut doc, (&ids[0], [0.5, 1.0]), (&ids[1], [0.5, 0.0]));
     let points = route(&doc, &k);
@@ -68,8 +70,8 @@ fn right_side_to_a_top_below_turns_once() {
     let ids = shapes(
         &mut doc,
         json!([
-            { "kind": "shape", "position": [0, 0], "size": [100, 60] },
-            { "kind": "shape", "shapeKind": "pill", "position": [300, 300], "size": [100, 60] }
+            { "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 60 } },
+            { "kind": "shape", "shapeKind": "pill", "frame": { "x": 300, "y": 300, "width": 100, "height": 60 } }
         ]),
     );
     let k = elbow(&mut doc, (&ids[0], [1.0, 0.5]), (&ids[1], [0.5, 0.0]));
@@ -83,8 +85,8 @@ fn a_side_facing_away_steps_out_before_it_turns() {
     let ids = shapes(
         &mut doc,
         json!([
-            { "kind": "shape", "shapeKind": "diamond", "position": [100, 100], "size": [200, 140] },
-            { "kind": "shape", "position": [140, 370], "size": [200, 90] }
+            { "kind": "shape", "shapeKind": "diamond", "frame": { "x": 100, "y": 100, "width": 200, "height": 140 } },
+            { "kind": "shape", "frame": { "x": 140, "y": 370, "width": 200, "height": 90 } }
         ]),
     );
     let k = elbow(&mut doc, (&ids[0], [0.0, 0.5]), (&ids[1], [0.0, 0.5]));
@@ -100,13 +102,15 @@ fn a_side_facing_away_steps_out_before_it_turns() {
 #[test]
 fn free_ends_keep_the_route_they_had() {
     let mut doc = BoardDocument::create("Elbows.kboard", 800, 600).unwrap();
-    let made = doc.execute("connector.add", json!({ "from": { "point": [0, 0] }, "to": { "point": [100, 50] }, "connectorKind": "elbow" })).unwrap();
-    let k = made["created"][0].as_str().unwrap().to_owned();
+    let made = doc
+        .execute("connector.add", json!({ "start": { "point": [0, 0] }, "end": { "point": [100, 50] }, "style": { "connectorKind": "elbow" } }))
+        .unwrap();
+    let k = made["id"].as_str().unwrap().to_owned();
     assert_eq!(d(&doc, &k), "M 0 0 L 38 0 Q 50 0 50 12 L 50 38 Q 50 50 62 50 L 100 50");
     // Two boxes side by side, bound at the facing sides: across, down and across, as before.
     let ids = shapes(
         &mut doc,
-        json!([{ "kind": "shape", "position": [0, 200], "size": [100, 60] }, { "kind": "shape", "position": [300, 300], "size": [100, 60] }]),
+        json!([{ "kind": "shape", "frame": { "x": 0, "y": 200, "width": 100, "height": 60 } }, { "kind": "shape", "frame": { "x": 300, "y": 300, "width": 100, "height": 60 } }]),
     );
     let k = elbow(&mut doc, (&ids[0], [1.0, 0.5]), (&ids[1], [0.0, 0.5]));
     assert_eq!(d(&doc, &k), "M 100 230 L 188 230 Q 200 230 200 242 L 200 318 Q 200 330 212 330 L 300 330");

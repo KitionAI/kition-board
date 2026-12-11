@@ -55,7 +55,7 @@ export function PageTabs({ pages, shown, onDone }: { pages: readonly PageTab[]; 
   }
   const duplicate = async (page: string) => {
     const answer = await run('page.duplicate', { page })
-    const copy = answer ? (JSON.parse(answer) as { page?: unknown }).page : null
+    const copy = answer ? (JSON.parse(answer) as { id?: unknown }).id : null
     if (typeof copy === 'string') await run('page.activate', { page: copy })
   }
   const menuAt = (page: string): ContextMenuPoint => {

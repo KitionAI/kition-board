@@ -31,7 +31,7 @@ fn first(doc: &BoardDocument) -> String {
 /// Pages named A (the board's own), B, C and D, in that order; answers their ids.
 fn four_pages(doc: &mut BoardDocument) -> [String; 4] {
     let a = first(doc);
-    let [b, c, d] = ["B", "C", "D"].map(|name| run(doc, "page.add", json!({ "name": name }))["page"].as_str().unwrap().to_owned());
+    let [b, c, d] = ["B", "C", "D"].map(|name| run(doc, "page.add", json!({ "name": name }))["id"].as_str().unwrap().to_owned());
     [a, b, c, d]
 }
 
@@ -68,7 +68,8 @@ fn deleting_the_shown_page_shows_its_neighbour() {
     run(&mut doc, "edit.redo", json!({}));
     assert_eq!(shown(&doc), b);
     // A move of the pages afterwards does not change what is shown.
-    run(&mut doc, "page.move", json!({ "page": d, "to": 0 }));
+    let first_page = doc.model().pages()[0].id.as_str().to_owned();
+    run(&mut doc, "page.move", json!({ "page": d, "before": first_page }));
     assert_eq!(shown(&doc), b);
 }
 
@@ -77,7 +78,7 @@ fn an_undo_of_the_persons_new_page_takes_them_back_and_a_redo_shows_it_again() {
     let mut doc = board();
     let [a, ..] = four_pages(&mut doc);
     run(&mut doc, "page.activate", json!({ "page": a }));
-    let made = run(&mut doc, "page.add", json!({ "activate": true }))["page"].as_str().unwrap().to_owned();
+    let made = run(&mut doc, "page.add", json!({ "activate": true }))["id"].as_str().unwrap().to_owned();
     assert_eq!(shown(&doc), made);
     run(&mut doc, "edit.undo", json!({}));
     assert_eq!(doc.model().pages().len(), 4);
@@ -121,7 +122,8 @@ fn a_co_editor_deleting_the_shown_page_leaves_the_editor_on_its_neighbour() {
     assert_eq!(shown(&live), a, "the page before it");
     // The peer moves the pages afterwards: the editor stays on the page it shows.
     let since = live.version();
-    run(&mut peer, "page.move", json!({ "page": c, "to": 0 }));
+    let first_page = peer.model().pages()[0].id.as_str().to_owned();
+    run(&mut peer, "page.move", json!({ "page": c, "before": first_page }));
     let changes = peer.session().export_changes(&since).unwrap();
     KitSessionDocument::import_changes(&mut live, &changes).unwrap();
     assert_eq!(shown(&live), a);

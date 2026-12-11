@@ -10,7 +10,10 @@ use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
 fn created(value: &Value) -> Vec<String> {
-    value["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    value
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| value["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 fn svg(doc: &BoardDocument, request: Value) -> Value {
@@ -24,8 +27,8 @@ fn element_svg_answers_fragments_by_revision() {
         &doc.execute(
             "element.add",
             json!({ "elements": [
-        { "kind": "shape", "position": [100, 100], "size": [160, 100], "text": "Idea" },
-        { "kind": "text", "position": [400, 100], "text": "Notes" },
+        { "kind": "shape", "frame": { "x": 100, "y": 100, "width": 160, "height": 100 }, "text": "Idea" },
+        { "kind": "text", "frame": { "x": 400, "y": 100 }, "text": "Notes" },
     ] }),
         )
         .unwrap(),
@@ -66,10 +69,10 @@ fn text_metrics_and_picture_bytes_for_the_editor() {
     let inserted = doc
         .execute(
             "image.insert",
-            json!({ "image": { "asset": reference, "mime": "image/png", "size": png.len() }, "position": [0, 0], "size": [40, 40] }),
+            json!({ "image": { "asset": reference, "mime": "image/png", "size": png.len() }, "frame": { "x": 0, "y": 0, "width": 40, "height": 40 } }),
         )
         .unwrap();
-    let id = inserted["created"][0].as_str().unwrap();
+    let id = inserted["id"].as_str().unwrap();
     let fragments: Value = serde_json::from_str(&doc.element_svg(&json!({ "ids": [id] }).to_string()).unwrap()).unwrap();
     let svg = fragments["fragments"][0]["svg"].as_str().unwrap();
     assert!(svg.contains(&format!("data-asset=\"{reference}\"")) && !svg.contains("base64"), "{svg}");
@@ -84,7 +87,7 @@ fn render_draws_the_scene_in_the_document_frame() {
     assert_eq!((doc.width(), doc.height()), (1920, 1080));
     doc.execute(
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "position": [-300, -200], "size": [200, 100], "fillColor": { "rgb": "#FF0000" } }] }),
+        json!({ "elements": [{ "kind": "shape", "frame": { "x": -300, "y": -200, "width": 200, "height": 100 }, "fillColor": { "rgb": "#FF0000" } }] }),
     )
     .unwrap();
     let area = doc.inspect().unwrap()["area"].clone();
@@ -108,7 +111,7 @@ fn big_payload() -> Value {
             (7..=9, _) => elements.push(json!({ "ref": format!("e{i}"), "kind": "stroke", "points": (0..12).map(|j| json!([x + 10.0 + f64::from(j) * 13.0, y + 30.0 + f64::from(j % 2) * 40.0])).collect::<Vec<_>>() })),
             _ => {
                 let text = if i % 3 == 0 { format!("Review step {i}") } else { format!("Node {i}") };
-                elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "width": 160, "height": 80 }, "text": text }));
+                elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "frame": { "x": x + 30.0, "y": y + 30.0, "width": 160, "height": 80 }, "text": text }));
                 last = Some(format!("e{i}"));
             }
         }
@@ -167,8 +170,8 @@ fn issue_1_create_sets_the_document_size_at_the_origin() {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "position": [0, 0], "size": [100, 100], "fillColor": { "rgb": "#FF0000" } },
-            { "kind": "shape", "position": [1100, 700], "size": [100, 100], "fillColor": { "rgb": "#0000FF" } },
+            { "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 }, "fillColor": { "rgb": "#FF0000" } },
+            { "kind": "shape", "frame": { "x": 1100, "y": 700, "width": 100, "height": 100 }, "fillColor": { "rgb": "#0000FF" } },
         ] }),
     )
     .unwrap();
@@ -186,7 +189,7 @@ fn issue_1_create_sets_the_document_size_at_the_origin() {
     assert_eq!(reopened.inspect().unwrap()["area"], area);
 
     // Past the right edge: the frame grows to the right (with the margin), the origin stays.
-    doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [1300, 100], "size": [100, 100] }] })).unwrap();
+    doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 1300, "y": 100, "width": 100, "height": 100 } }] })).unwrap();
     let area = doc.inspect().unwrap()["area"].clone();
     assert_eq!((area["x"].as_f64(), area["y"].as_f64()), (Some(0.0), Some(0.0)));
     assert_eq!((doc.width(), doc.height()), (1440, 800));

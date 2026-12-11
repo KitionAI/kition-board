@@ -5,7 +5,7 @@ import { open } from './hand/harness.mjs'
 const h = await open(process.argv[2], 'modes=classic&locale=en-US&replica=1&live=1&leases=1&presence=1')
 const { page, kit, board, until } = h
 const ada = { principal: 'peer-ada', name: 'Ada', color: '#bd4776' }
-const shape = x => ({ kind: 'shape', text: 'Team', position: { x, y: 200 }, size: { width: 150, height: 80 } })
+const shape = x => ({ kind: 'shape', text: 'Team', frame: { x, y: 200, width: 150, height: 80 } })
 const scopes = (page, id) => JSON.stringify({ type: 'object', page, id })
 const held = scope => ({ scope, holder: { principalId: ada.principal, name: ada.name, color: ada.color, self: false } })
 const setPeers = (peers, leases) => page.evaluate(([peers, leases]) => window.devHost.setPeers(peers, leases), [peers, leases])
@@ -108,7 +108,7 @@ await h.run([
     assert.equal(await board(() => window.kitBoard.gesture()), null)
     await page.keyboard.press('Delete')
     assert.deepEqual(await version(), before)
-    const reorder = await guardedAgent([{ command: 'element.reorder', params: { ids: [id], placement: 'front' } }])
+    const reorder = await guardedAgent([{ command: 'arrange.bringToFront', params: { ids: [id] } }])
     assert.equal(reorder.completed.length, 0, 'the stack command respects an edited object')
     assert.deepEqual(await version(), before)
     assert.deepEqual(await h.selection(), [id], 'refusal keeps the selection')
@@ -120,7 +120,7 @@ await h.run([
     await setPeers([], [])
     const ids = await h.fresh([shape(180), shape(480)])
     const group = await h.ai([{ command: 'arrange.group', params: { ids } }])
-    const groupId = group.completed[0].result.group ?? group.completed[0].result.created[0]
+    const groupId = group.completed[0].result.id
     const pageId = await h.personPage()
     await setPeers([ada], [held(scopes(pageId, ids[1]))])
     const before = await version()
@@ -128,7 +128,7 @@ await h.run([
     assert.equal(move.completed.length, 0, 'held member prevents moving the group')
     assert.deepEqual(await version(), before)
     await setPeers([ada], [held(scopes(pageId, groupId))])
-    const del = await guardedAgent([{ command: 'element.delete', params: { ids: [ids[0]] } }])
+    const del = await guardedAgent([{ command: 'edit.delete', params: { ids: [ids[0]] } }])
     assert.equal(del.completed.length, 0, 'held group prevents deleting a member')
     assert.deepEqual(await version(), before)
     await setPeers([], [])
@@ -172,7 +172,7 @@ await h.run([
       await send('element.setText', { id: b, text: 'remote' })
       assert.equal((await board(() => window.kitBoard.gesture()))?.phase, 'dragging')
     } })
-    assert(await until(async () => (await h.storedOne(a)).position.x !== 200))
+    assert(await until(async () => (await h.storedOne(a)).frame.x !== 200))
     const moved = await h.centre(a)
     await page.mouse.dblclick(moved.x, moved.y)
     const editor = kit.getByTestId('board-text-editor')
@@ -204,7 +204,7 @@ await h.run([
       assert.equal((await h.storedOne(a)).text, 'New Team?!漢')
       await ime.detach()
     }
-    await send('element.delete', { ids: [a] })
+    await send('edit.delete', { ids: [a] })
     assert(await until(() => editor.isHidden()), 'remote deletion closes the field')
     assert(!(await h.selection()).includes(a))
     assert(await until(() => page.locator('#status').textContent().then(s => /removed|deleted/i.test(s))))
@@ -236,7 +236,7 @@ await h.run([
     const previewed = async id => (await h.drawnBox(id)).x0 > rest.get(id) + 0.5
     const unchanged = async (id, why) => {
       assert.equal(await board(() => window.kitBoard.gesture()), null, why + ': the gesture is over')
-      assert.equal((await h.storedOne(id)).position.x, 200, why + ': nothing was written')
+      assert.equal((await h.storedOne(id)).frame.x, 200, why + ': nothing was written')
       assert(await until(async () => !(await previewed(id))), why + ': the preview went back')
     }
     const refusedDrag = async (why, mid, notice) => {
@@ -264,7 +264,7 @@ await h.run([
       await placed(id)
       const at = await h.centre(id)
       await h.drag(at, { x: at.x + 60, y: at.y + 20 }, { mid: async () => assert(await until(() => previewed(id)), 'the drag holds its lease') })
-      assert(await until(async () => (await h.storedOne(id)).position.x > 200), 'a drag still holding its lease commits')
+      assert(await until(async () => (await h.storedOne(id)).frame.x > 200), 'a drag still holding its lease commits')
     }
     // The kit hears that the lease is now Ada's.
     await refusedDrag('Ada holds it now', scope => setPeers([ada], [held(scope)]).then(() => heard([held(scope)])), /^Ada is editing this object$/)
@@ -292,7 +292,7 @@ await h.run([
       }
       await page.keyboard.up('ArrowRight')
       if (!taken) {
-        assert(await until(async () => (await h.storedOne(id)).position.x === 201), 'a nudge still holding its lease lands')
+        assert(await until(async () => (await h.storedOne(id)).frame.x === 201), 'a nudge still holding its lease lands')
         continue
       }
       assert(await until(async () => (await notices()).some(n => n.title === 'Ada is editing this object')), 'nudge: the person is told')

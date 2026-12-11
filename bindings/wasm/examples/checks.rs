@@ -90,13 +90,15 @@ fn write_raw(doc: &mut BoardDocument, id: &str, field: &str, value: Value) -> Re
     doc.session_mut().record(&Origin::system("fixture"), |tx| Ok(tx.set(&id, field, value)?)).map_err(|error| error.to_string())
 }
 
+/// The one element a command answers it made: its `id`, or the first of its `ids`.
 fn created(value: &Value) -> String {
-    text_at(value, "/created/0")
+    let id = text_at(value, "/id");
+    if id.is_empty() { text_at(value, "/ids/0") } else { id }
 }
 
 /// Every element a command answers it made.
 pub fn all_created(value: &Value) -> Vec<String> {
-    value.get("created").and_then(Value::as_array).map(|ids| ids.iter().filter_map(|id| id.as_str().map(str::to_owned)).collect()).unwrap_or_default()
+    value.get("ids").and_then(Value::as_array).map(|ids| ids.iter().filter_map(|id| id.as_str().map(str::to_owned)).collect()).unwrap_or_default()
 }
 
 /// The text at `pointer` in `value` (empty when there is none).
@@ -118,7 +120,7 @@ pub fn board(
 }
 
 pub fn shape(doc: &mut BoardDocument, x: f64, y: f64, extra: Value) -> Result<String, String> {
-    let mut element = json!({ "kind": "shape", "position": [x, y], "size": [160, 80] });
+    let mut element = json!({ "kind": "shape", "frame": { "x": x, "y": y, "width": 160, "height": 80 } });
     if let (Some(target), Some(extra)) = (element.as_object_mut(), extra.as_object()) {
         target.extend(extra.clone());
     }
@@ -138,13 +140,13 @@ pub fn sprint(doc: &mut BoardDocument, page: Option<&str>) -> Result<Vec<String>
     let frame = doc.execute("frame.add", on(json!({ "frame": { "x": 0, "y": 0, "width": 640, "height": 320 }, "text": "Sprint" })))?;
     let frame = frame.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
     let node = |doc: &mut BoardDocument, x: f64, text: &str| {
-        let element = json!({ "kind": "shape", "position": [x, 120.0], "size": [160, 80], "parent": frame, "shapeStyle": "flowNode", "text": text });
+        let element = json!({ "kind": "shape", "frame": { "x": x, "y": 120.0, "width": 160, "height": 80 }, "parent": frame, "shapeStyle": "flowNode", "text": text });
         doc.execute("element.add", on(json!({ "elements": [element] }))).map(|answer| created(&answer))
     };
     let a = node(doc, 60.0, "Plan")?;
     let b = node(doc, 420.0, "Build")?;
     let connector =
-        doc.execute("connector.add", on(json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] } })))?;
+        doc.execute("connector.add", on(json!({ "start": { "element": a, "anchor": [1, 0.5] }, "end": { "element": b, "anchor": [0, 0.5] } })))?;
     Ok(vec![frame, a, b, created(&connector)])
 }
 
@@ -180,7 +182,11 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     pages: &["01a16848-e649-715e-88c7-24c1e752aa7a"],
                     elements: &["01a16848-e64a-7474-bd9a-b8fad4e8dbb0"],
                 },
-                |doc| Ok(vec![created(&doc.execute("card.add", json!({ "file": "plans/Missing.md", "position": [0, 0] }))?)]),
+                |doc| {
+                    Ok(vec![created(
+                        &doc.execute("card.add", json!({ "file": "plans/Missing.md", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))?,
+                    )])
+                },
             )?,
         ),
         (
@@ -195,7 +201,8 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                 },
                 |doc| {
                     let image = json!({ "asset": format!("kition-asset:{}", "0".repeat(64)), "mime": "image/png", "size": 67 });
-                    let made = created(&doc.execute("image.insert", json!({ "image": image, "position": [0, 0], "size": [200, 120] }))?);
+                    let made =
+                        created(&doc.execute("image.insert", json!({ "image": image, "frame": { "x": 0, "y": 0, "width": 200, "height": 120 } }))?);
                     write_raw(doc, &made, "image", json!({ "asset": "pictures/chart.png", "mime": "image/png", "size": 67 }))?;
                     Ok(vec![made])
                 },
@@ -211,7 +218,14 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     pages: &["01a16848-e64c-70b8-b752-fab10b6d28eb"],
                     elements: &["01a16848-e64c-70b8-b752-fab281907308"],
                 },
-                |doc| Ok(vec![shape(doc, 0.0, 0.0, json!({ "size": [80, 40], "text": "A label far too long for its small box, on many lines" }))?]),
+                |doc| {
+                    Ok(vec![shape(
+                        doc,
+                        0.0,
+                        0.0,
+                        json!({ "frame": { "x": 0, "y": 0, "width": 80, "height": 40 }, "text": "A label far too long for its small box, on many lines" }),
+                    )?])
+                },
             )?,
         ),
         (
@@ -228,8 +242,8 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     let made = doc.execute(
                         "element.add",
                         json!({ "elements": [
-                            { "kind": "text", "position": [0, 0], "text": "Notes" },
-                            { "kind": "text", "position": [10, 6], "text": "More notes" },
+                            { "kind": "text", "frame": { "x": 0, "y": 0 }, "text": "Notes" },
+                            { "kind": "text", "frame": { "x": 10, "y": 6 }, "text": "More notes" },
                         ] }),
                     )?;
                     Ok(all_created(&made))
@@ -253,7 +267,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                 |doc| {
                     let a = shape(doc, 0.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Plan" }))?;
                     let b = shape(doc, 80.0, 20.0, json!({ "shapeStyle": "flowNode", "text": "Build" }))?;
-                    let connector = created(&doc.execute("connector.add", json!({ "from": { "element": a }, "to": { "element": b } }))?);
+                    let connector = created(&doc.execute("connector.add", json!({ "start": { "element": a }, "end": { "element": b } }))?);
                     Ok(vec![a, b, connector])
                 },
             )?,
@@ -327,7 +341,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     let b = shape(doc, 600.0, 0.0, json!({ "text": "To" }))?;
                     let connector = created(&doc.execute(
                         "connector.add",
-                        json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] } }),
+                        json!({ "start": { "element": a, "anchor": [1, 0.5] }, "end": { "element": b, "anchor": [0, 0.5] } }),
                     )?);
                     Ok(vec![a, between, b, connector])
                 },
@@ -350,7 +364,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                 |doc| {
                     let a = shape(doc, 0.0, 0.0, json!({ "text": "Plan" }))?;
                     let b = shape(doc, 400.0, 0.0, json!({ "text": "Build" }))?;
-                    let connector = created(&doc.execute("connector.add", json!({ "from": { "element": a }, "to": { "element": b } }))?);
+                    let connector = created(&doc.execute("connector.add", json!({ "start": { "element": a }, "end": { "element": b } }))?);
                     write_raw(doc, &connector, "end", json!({ "point": [400, 40], "binding": { "target": "gone-element", "anchor": [0, 0.5] } }))?;
                     Ok(vec![a, b, connector])
                 },
@@ -367,7 +381,9 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     elements: &["01a168df-fc57-769e-af84-0108453d4d85"],
                 },
                 |doc| {
-                    let made = created(&doc.execute("card.add", json!({ "file": "plans/Roadmap.md", "position": [0, 0] }))?);
+                    let made = created(
+                        &doc.execute("card.add", json!({ "file": "plans/Roadmap.md", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))?,
+                    );
                     let card = json!({ "kind": "board", "target": { "path": "check-card-target-changed.kboard", "docId": OTHER_BOARD } });
                     write_raw(doc, &made, "card", card)?;
                     Ok(vec![made])

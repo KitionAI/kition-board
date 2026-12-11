@@ -100,6 +100,50 @@ impl Size {
     }
 }
 
+/// An element's box as an agent writes it (`frame`, decision D2 of the canvas kits' shared types):
+/// the top-left corner of the unturned box, its size (`None` for a text that sizes itself to its
+/// letters) and the turn in degrees clockwise about its centre. It is stored as three registers,
+/// `position`, `size` and `rotation`, each merging on its own ([`crate::frame_fields`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Frame {
+    pub position: Point,
+    pub size: Option<Size>,
+    pub rotation: f64,
+}
+
+impl Frame {
+    /// `{ x, y, width?, height?, rotation? }`; `None` when `x` or `y` is missing, or only
+    /// one of `width` and `height` is given.
+    pub fn parse(value: &Value) -> Option<Frame> {
+        let position = Point { x: finite(value.get("x")?)?, y: finite(value.get("y")?)? };
+        let size = match (value.get("width"), value.get("height")) {
+            (None, None) => None,
+            (Some(w), Some(h)) => Some(Size { w: finite(w)?.max(0.0), h: finite(h)?.max(0.0) }),
+            _ => return None,
+        };
+        let rotation = match value.get("rotation") {
+            None => 0.0,
+            Some(rotation) => finite(rotation)?,
+        };
+        Some(Frame { position, size, rotation })
+    }
+
+    /// As an agent reads and writes it: `rotation` only when the box is turned, `width` and `height` only with a size.
+    pub fn to_json(self) -> Value {
+        let mut out = serde_json::Map::new();
+        out.insert("x".into(), json!(self.position.x));
+        out.insert("y".into(), json!(self.position.y));
+        if let Some(size) = self.size {
+            out.insert("width".into(), json!(size.w));
+            out.insert("height".into(), json!(size.h));
+        }
+        if self.rotation != 0.0 {
+            out.insert("rotation".into(), json!(self.rotation));
+        }
+        Value::Object(out)
+    }
+}
+
 /// An axis-aligned box `[x0, y0, x1, y1]` with `x0 ≤ x1`, `y0 ≤ y1`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -369,6 +413,10 @@ mod tests {
         assert_eq!(Point::parse_pair(&json!([1, 2])), Some(Point::new(1.0, 2.0)));
         assert_eq!(Point::parse_pair(&json!([1])), None);
         assert_eq!(Point::parse_object(&json!({ "x": 1 })), None);
+        assert_eq!(Frame::parse(&json!({ "x": 1 })), None);
+        assert_eq!(Frame::parse(&json!({ "x": 1, "y": 2, "width": 3 })), None, "width and height go together");
+        let turned = Frame { position: Point::new(1.0, 2.0), size: Some(Size::new(3.0, 4.0)), rotation: 30.0 };
+        assert_eq!(Frame::parse(&turned.to_json()), Some(turned));
         assert_eq!(Point::parse_list(&json!([[1, 2], "x", [3, 4, 5], [5, 6]])), vec![Point::new(1.0, 2.0), Point::new(5.0, 6.0)]);
         assert_eq!(Size::parse(&json!({ "width": -4, "height": 3 })), Some(Size::new(0.0, 3.0)));
     }

@@ -1,0 +1,22 @@
+format: 1
+id: board.agent.one-way/guide-examples
+feature: board.agent.one-way
+intent: >-
+  Every example in the agent guide runs as written from a new board through the agent's tools on the kition-board executable: every step of every run completes and board_check answers the diagnostics the guide shows.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-board
+      test: one_way
+      filter: every_example_in_the_guide_runs_as_written
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

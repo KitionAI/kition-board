@@ -52,10 +52,10 @@ const inspect = () => page.evaluate(async () => (await window.devHost.connection
 const elementCount = async () => (await inspect()).elements
 const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }])).completed[0].result
 
-/** A stored element's box, whichever form its position and size take. */
+/** A stored element's box, its `frame`. */
 const boxOf = (element) => {
-  const [x, y] = Array.isArray(element?.position) ? element.position : [element?.position?.x, element?.position?.y]
-  const [w, h] = Array.isArray(element?.size) ? element.size : [element?.size?.width, element?.size?.height]
+  const [x, y] = [element?.frame?.x, element?.frame?.y]
+  const [w, h] = [element?.frame?.width, element?.frame?.height]
   return [x, y, w, h].every(Number.isFinite) ? { x, y, w, h } : null
 }
 
@@ -134,8 +134,8 @@ try {
   // 1. Export (case board.export/editor): a cylinder alone on a page of its own, exported from the
   // export dialog as PNG, SVG and PDF; each file is written next to the board through the host.
   const exportPage = await ownPage()
-  const cylinder = (await ai([{ command: 'element.add', params: { page: exportPage, elements: [{ kind: 'shape', shapeKind: 'cylinder', position: { x: 100, y: 100 }, size: { width: 200, height: 150 } }] } }]))
-    .completed[0].result.created[0]
+  const cylinder = (await ai([{ command: 'element.add', params: { page: exportPage, elements: [{ kind: 'shape', shapeKind: 'cylinder', frame: { x: 100, y: 100, width: 200, height: 150 } }] } }]))
+    .completed[0].result.ids[0]
   await until(async () => JSON.stringify(await shown()) === JSON.stringify([cylinder]))
   await page.keyboard.press('Escape')
   const written = {}

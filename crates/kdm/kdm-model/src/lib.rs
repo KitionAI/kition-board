@@ -35,7 +35,7 @@ pub mod validate;
 pub mod view;
 
 pub use element::{Binding, Element, End, Kind};
-pub use geometry::{Point, Rect, Size};
+pub use geometry::{Frame, Point, Rect, Size};
 pub use view::{BoardModel, DanglingEnd, PageView};
 
 /// The kit id the schema names.
@@ -48,6 +48,71 @@ pub const ELEMENT: &str = "Element";
 pub const FIRST_PAGE: &str = "Page 1";
 
 const SCHEMA: &str = include_str!("../model/schema.json");
+
+/// Creates a page or an element with `fields`. An element's `frame` among `fields` (the one form
+/// an agent writes a box in, [`Frame`]) is stored as its registers ([`frame_fields`]).
+pub fn create(tx: &mut Tx<'_>, ty: &str, mut fields: Map<String, serde_json::Value>) -> std::result::Result<ObjectId, kition_kit::kdm::KdmError> {
+    if ty == ELEMENT
+        && let Some(frame) = fields.remove(FRAME)
+        && let Some(frame) = Frame::parse(&frame)
+    {
+        for (field, value) in frame_fields(frame) {
+            if !value.is_null() {
+                fields.insert(field.into(), value);
+            }
+        }
+    }
+    tx.create(ty, fields)
+}
+
+/// The name an element's box has where an agent writes and reads it: one `frame`
+/// `{ x, y, width?, height?, rotation? }` (decision D2), composed of the stored registers
+/// `position`, `size` and `rotation`, each its own value, so a concurrent move and resize both
+/// apply and a turn is a change of the element, not a move.
+pub const FRAME: &str = "frame";
+
+/// The registers `frame` is stored in, each with the value it takes (`null`: cleared).
+pub fn frame_fields(frame: Frame) -> [(&'static str, serde_json::Value); 3] {
+    [
+        ("position", frame.position.to_object()),
+        ("size", frame.size.map_or(serde_json::Value::Null, Size::to_json)),
+        ("rotation", if frame.rotation != 0.0 { json!(frame.rotation) } else { serde_json::Value::Null }),
+    ]
+}
+
+fn compose(get: impl Fn(&str) -> serde_json::Value) -> serde_json::Value {
+    let Some(position) = Point::parse_object(&get("position")) else { return json!({}) };
+    let size = Size::parse(&get("size"));
+    let rotation = get("rotation").as_f64().filter(|r| r.is_finite()).unwrap_or(0.0);
+    Frame { position, size, rotation }.to_json()
+}
+
+/// `id`'s box as the transaction holds it, as one `frame` (`{}` when it has none).
+pub fn frame_in(tx: &Tx<'_>, id: &ObjectId) -> std::result::Result<serde_json::Value, kition_kit::kdm::KdmError> {
+    Ok(compose(|field| tx.get(id, field).unwrap_or(serde_json::Value::Null)))
+}
+
+/// `id`'s box as the replica holds it ([`frame_in`]).
+pub fn frame_of(replica: &Replica, id: &ObjectId) -> std::result::Result<serde_json::Value, kition_kit::kdm::KdmError> {
+    Ok(compose(|field| replica.get(id, field).unwrap_or(serde_json::Value::Null)))
+}
+
+/// Makes `id`'s box `frame` by writing only the registers that differ from what it holds: a move
+/// writes `position` and nothing else, so it merges with another writer's resize (`size`) or turn
+/// (`rotation`).
+pub fn write_frame(tx: &mut Tx<'_>, id: &ObjectId, frame: &serde_json::Value) -> std::result::Result<(), kition_kit::kdm::KdmError> {
+    let Some(frame) = Frame::parse(frame) else { return Ok(()) };
+    for (field, value) in frame_fields(frame) {
+        let held = tx.get(id, field)?;
+        let same = held == value
+            || (held.is_object() && value.is_object() && ["x", "y", "width", "height"].iter().all(|key| held.get(key).and_then(serde_json::Value::as_f64) == value.get(key).and_then(serde_json::Value::as_f64)))
+            || (held.as_f64().is_some() && held.as_f64() == value.as_f64());
+        if !same {
+            tx.set(id, field, value)?;
+        }
+    }
+    Ok(())
+}
 
 /// The `Board` object's id: one per document, written by the replica that creates it, so every
 /// reader finds it without an index.

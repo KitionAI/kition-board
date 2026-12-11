@@ -62,7 +62,9 @@ export function downMindMove(ctx: GestureContext, input: PointerInput, node: str
         ctx.clearPreview()
         return
       }
-      const params: Record<string, unknown> = { node, parent: drop.parent, index: drop.index }
+      // The sibling it goes before (none: last), among the new parent's children other than the node.
+      const before = (graph.map.children.get(drop.parent) ?? []).filter((kid) => kid !== node)[drop.index]
+      const params: Record<string, unknown> = { id: node, parent: drop.parent, ...(before ? { before } : {}) }
       if (drop.side) params.side = drop.side
       void ctx.commit('mindmap.move', params, ctx.clearPreview)
     },

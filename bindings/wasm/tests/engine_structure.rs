@@ -18,8 +18,8 @@ fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
 }
 
 fn shape(doc: &mut BoardDocument, x: f64, y: f64) -> String {
-    let made = run(doc, "element.add", json!({"elements":[{"kind":"shape","position":[x,y],"size":[100,50]}]}));
-    made["created"][0].as_str().unwrap().to_owned()
+    let made = run(doc, "element.add", json!({"elements":[{"kind":"shape","frame":{"x":x,"y":y,"width":100,"height":50}}]}));
+    made["ids"][0].as_str().unwrap().to_owned()
 }
 
 fn element(doc: &BoardDocument, id: &str) -> Element {
@@ -45,10 +45,10 @@ fn ungrouping_nested_groups_together_frees_every_member() {
     for outer_first in [true, false] {
         let mut doc = board();
         let (a, b, c) = (shape(&mut doc, 0.0, 0.0), shape(&mut doc, 200.0, 0.0), shape(&mut doc, 400.0, 0.0));
-        let inner = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["group"].as_str().unwrap().to_owned();
-        let outer = run(&mut doc, "arrange.group", json!({"ids":[inner, c]}))["group"].as_str().unwrap().to_owned();
+        let inner = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["id"].as_str().unwrap().to_owned();
+        let outer = run(&mut doc, "arrange.group", json!({"ids":[inner, c]}))["id"].as_str().unwrap().to_owned();
         let groups = if outer_first { json!([outer, inner]) } else { json!([inner, outer]) };
-        run(&mut doc, "arrange.ungroup", json!({"groupIds":groups}));
+        run(&mut doc, "arrange.ungroup", json!({"ids":groups}));
         for id in [&a, &b, &c] {
             assert_eq!(parent(&doc, id), None, "outer_first={outer_first}: {id} keeps no deleted parent");
         }
@@ -65,7 +65,7 @@ fn a_dropped_group_member_stays_in_its_group() {
     let mut doc = board();
     let frame = run(&mut doc, "frame.add", json!({"frame": { "x": 0, "y": 400, "width": 600, "height": 400 }}))["id"].as_str().unwrap().to_owned();
     let (a, b) = (shape(&mut doc, 0.0, 0.0), shape(&mut doc, 200.0, 0.0));
-    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["group"].as_str().unwrap().to_owned();
+    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["id"].as_str().unwrap().to_owned();
     let answer = run(&mut doc, "element.move", json!({"ids":[a],"delta":[100,500],"reparent":true}));
     assert_eq!(parent(&doc, &a).as_deref(), Some(group.as_str()), "{answer}");
     assert_eq!(answer["reparented"], json!([]));
@@ -85,13 +85,13 @@ fn a_container_is_reordered_with_its_content() {
         .to_owned();
     let other = shape(&mut doc, 600.0, 0.0);
     assert_eq!(order(&doc), vec![frame.clone(), child.clone(), other.clone()]);
-    run(&mut doc, "element.reorder", json!({"ids":[frame],"placement":"front"}));
+    run(&mut doc, "arrange.bringToFront", json!({"ids":[frame]}));
     assert_eq!(order(&doc), vec![other.clone(), frame.clone(), child.clone()], "front");
-    run(&mut doc, "element.reorder", json!({"ids":[frame],"placement":"back"}));
+    run(&mut doc, "arrange.sendToBack", json!({"ids":[frame]}));
     assert_eq!(order(&doc), vec![frame.clone(), child.clone(), other.clone()], "back");
-    run(&mut doc, "element.reorder", json!({"ids":[frame],"placement":"forward"}));
+    run(&mut doc, "arrange.bringForward", json!({"ids":[frame]}));
     assert_eq!(order(&doc), vec![other.clone(), frame.clone(), child.clone()], "forward");
-    run(&mut doc, "element.reorder", json!({"ids":[frame],"placement":"backward"}));
+    run(&mut doc, "arrange.sendBackward", json!({"ids":[frame]}));
     assert_eq!(order(&doc), vec![frame, child, other], "backward");
 }
 
@@ -101,15 +101,18 @@ fn a_container_is_reordered_with_its_content() {
 fn rotation_follows_the_kinds_and_turns_a_group_as_one() {
     let mut doc = board();
     let frame = run(&mut doc, "frame.add", json!({"frame": { "x": 0, "y": 400, "width": 400, "height": 300 }}))["id"].as_str().unwrap().to_owned();
-    let card = run(&mut doc, "card.add", json!({"url":"https://example.com","position":[600,400]}))["created"][0].as_str().unwrap().to_owned();
+    let card = run(&mut doc, "card.add", json!({"url":"https://example.com","frame":{"x":600,"y":400, "width": 320, "height": 200 }}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     run(&mut doc, "element.rotate", json!({"ids":[frame],"angle":30}));
     run(&mut doc, "element.rotate", json!({"ids":[card, frame],"angle":30,"about":"selection"}));
     for id in [&frame, &card] {
         assert_eq!(element(&doc, id).rotation, 0.0, "{id}: a frame or card has no rotation");
-        assert!(doc.execute("element.set", json!({"id":id,"set":{"rotation":30}})).is_err());
+        assert!(doc.execute("element.transform", json!({"ids":[id],"frame":{"x":0,"y":0,"width":100,"height":100,"rotation":30}})).is_err());
     }
     let (a, b) = (shape(&mut doc, 0.0, 0.0), shape(&mut doc, 200.0, 0.0));
-    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["group"].as_str().unwrap().to_owned();
+    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["id"].as_str().unwrap().to_owned();
     let centre = doc.model().bounds(&element(&doc, &group)).unwrap().center();
     let before = |id: &str| doc.model().rect(&element(&doc, id)).unwrap().center();
     let (ca, cb) = (before(&a), before(&b));

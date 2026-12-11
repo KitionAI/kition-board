@@ -31,7 +31,7 @@ fn payload() -> Value {
             let points: Vec<Value> = (0..12).map(|j| json!([x + 10.0 + f64::from(j) * 13.0, y + 30.0 + f64::from(j % 2) * 40.0])).collect();
             elements.push(json!({ "ref": format!("e{i}"), "kind": "stroke", "points": points }));
         } else {
-            elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "position": { "x": x + 30.0, "y": y + 30.0 }, "size": { "width": 160, "height": 80 }, "text": format!("Node {i}") }));
+            elements.push(json!({ "ref": format!("e{i}"), "kind": "shape", "shapeStyle": "flowNode", "frame": { "x": x + 30.0, "y": y + 30.0, "width": 160, "height": 80 }, "text": format!("Node {i}") }));
             last = Some(format!("e{i}"));
         }
     }
@@ -52,7 +52,10 @@ fn a_20_shape_move_at_5000_elements_stays_in_budget() {
     let mut doc = BoardDocument::create("Perf.kboard", 1920, 1080).unwrap();
     doc.execute("page.add", json!({ "name": "Perf", "activate": true })).unwrap();
     let pasted = doc.execute("edit.paste", json!({ "payload": payload() })).unwrap();
-    let created: Vec<String> = pasted["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect();
+    let created: Vec<String> = pasted
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| pasted["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect());
     assert_eq!(created.len(), 5000);
     for chunk in created.chunks(500) {
         doc.element_svg(&json!({ "ids": chunk, "lod": "full", "known": {} }).to_string()).unwrap();

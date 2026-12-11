@@ -1,0 +1,22 @@
+format: 1
+id: board.agent.one-way/context-refused
+feature: board.agent.one-way
+intent: >-
+  A run's target, a step's at.part and on are refused, each naming the one place: the command's own page or ids.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-board
+      test: one_way
+      filter: a_step_names_its_page_and_elements_in_its_own_parameters
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

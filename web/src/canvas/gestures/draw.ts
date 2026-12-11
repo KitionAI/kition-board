@@ -65,7 +65,7 @@ export function downDraw(ctx: GestureContext, input: PointerInput, tool: Tool): 
       const small = !dragged || (box.x1 - box.x0) * z < MIN_DRAW || (box.y1 - box.y0) * z < MIN_DRAW
       if (small) box = clickBox(tool, start)
       const done = (answer: Record<string, unknown> | null) => {
-        const created = (answer?.created as string[] | undefined) ?? (answer?.id ? [answer.id as string] : [])
+        const created = (answer?.ids as string[] | undefined) ?? (answer?.id ? [answer.id as string] : [])
         if (created.length) ctx.select(created)
         ctx.toolDone()
         if (tool === 'note' && created[0]) window.setTimeout(() => ctx.openText(created[0]), 0)
@@ -74,7 +74,7 @@ export function downDraw(ctx: GestureContext, input: PointerInput, tool: Tool): 
         void ctx.commit('frame.add', { frame: { x: box.x0, y: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 } }).then(done)
         return
       }
-      const element: Record<string, unknown> = { kind: 'shape', position: [box.x0, box.y0], size: [box.x1 - box.x0, box.y1 - box.y0], ...styleParams(styleFor('shape', ctx.drawStyle())) }
+      const element: Record<string, unknown> = { kind: 'shape', frame: { x: box.x0, y: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 }, ...styleParams(styleFor('shape', ctx.drawStyle())) }
       const parent = ctx.frameUnder(center(box))
       if (parent) element.parent = parent
       if (tool === 'note') element.shapeStyle = 'sticky'

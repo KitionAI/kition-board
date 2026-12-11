@@ -247,7 +247,7 @@ fn the_same_input_gives_the_same_layout() {
 #[test]
 fn a_diagram_goes_right_of_the_content_or_where_it_is_asked() {
     let mut doc = board();
-    run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 0], "size": [300, 200] }] }));
+    run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 300, "height": 200 } }] }));
     let beside = run(&mut doc, "diagram.add", json!({ "nodes": [{ "key": "one" }], "direction": "right" }));
     assert!(beside["area"]["x"].as_f64().unwrap() >= 380.0 - 1e-9, "right of the content: {beside}");
     let at = run(
@@ -323,19 +323,21 @@ fn bad_and_hostile_diagrams_are_refused_with_typed_errors() {
 /// Shapes heaped on each other, joined by connectors, with a locked shape, a mind map and a group
 /// beside them.
 fn messy(doc: &mut BoardDocument) -> (Vec<String>, Vec<String>) {
-    let shape =
-        |x: f64, y: f64, text: &str| json!({ "kind": "shape", "shapeStyle": "flowNode", "position": [x, y], "size": [140, 70], "text": text });
+    let shape = |x: f64, y: f64, text: &str| json!({ "kind": "shape", "shapeStyle": "flowNode", "frame": { "x": x, "y": y, "width": 140, "height": 70 }, "text": text });
     let made = run(
         doc,
         "element.add",
         json!({ "elements": [shape(100.0, 100.0, "One"), shape(150.0, 120.0, "Two"), shape(130.0, 160.0, "Three"), shape(90.0, 140.0, "Four"), shape(170.0, 90.0, "Five")] }),
     );
-    let ids = id_list(&made["created"]);
+    let ids = id_list(&made["ids"]);
     let mut connectors = Vec::new();
     for (a, b, label) in [(0, 1, ""), (1, 2, "then"), (2, 3, ""), (0, 3, ""), (3, 4, "done"), (4, 0, "")] {
-        let answer =
-            run(doc, "connector.add", json!({ "from": { "element": ids[a] }, "to": { "element": ids[b] }, "text": label, "connectorKind": "elbow" }));
-        connectors.push(id_list(&answer["created"]).remove(0));
+        let answer = run(
+            doc,
+            "connector.add",
+            json!({ "start": { "element": ids[a] }, "end": { "element": ids[b] }, "text": label, "style": { "connectorKind": "elbow" } }),
+        );
+        connectors.push(answer["id"].as_str().unwrap().to_owned());
     }
     (ids, connectors)
 }
@@ -381,21 +383,21 @@ fn tidy_of_a_laid_out_diagram_changes_nothing() {
 fn tidy_leaves_locked_grouped_turned_and_mind_map_elements_where_they_are() {
     let mut doc = board();
     let (ids, _) = messy(&mut doc);
-    let shape = |x: f64, text: &str| json!({ "kind": "shape", "position": [x, 400], "size": [100, 60], "text": text });
+    let shape = |x: f64, text: &str| json!({ "kind": "shape", "frame": { "x": x, "y": 400, "width": 100, "height": 60 }, "text": text });
     let extra = id_list(
         &run(
             &mut doc,
             "element.add",
             json!({ "elements": [shape(100.0, "Locked"), shape(250.0, "G1"), shape(260.0, "G2"), shape(420.0, "Turned"), shape(600.0, "Loose"),
-                { "kind": "shape", "shapeStyle": "mindNode", "position": [800, 400], "size": [142, 56], "text": "Root" }] }),
-        )["created"],
+                { "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 800, "y": 400, "width": 142, "height": 56 }, "text": "Root" }] }),
+        )["ids"],
     );
     let (locked, g1, g2, turned, loose, root) = (&extra[0], &extra[1], &extra[2], &extra[3], &extra[4], &extra[5]);
     for other in [locked, g1, turned, root] {
-        run(&mut doc, "connector.add", json!({ "from": { "element": ids[0] }, "to": { "element": other } }));
+        run(&mut doc, "connector.add", json!({ "start": { "element": ids[0] }, "end": { "element": other } }));
     }
-    run(&mut doc, "connector.add", json!({ "from": { "element": g1 }, "to": { "element": g2 } }));
-    run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Child" }));
+    run(&mut doc, "connector.add", json!({ "start": { "element": g1 }, "end": { "element": g2 } }));
+    run(&mut doc, "mindmap.addChild", json!({ "id": root, "text": "Child" }));
     run(&mut doc, "element.lock", json!({ "ids": [locked], "locked": true }));
     run(&mut doc, "arrange.group", json!({ "ids": [g1, g2] }));
     run(&mut doc, "element.rotate", json!({ "ids": [turned], "angle": 30 }));
@@ -458,7 +460,7 @@ fn tidy_refuses_bad_parameters_with_typed_errors() {
     refused(&mut doc, "layout.apply", json!({ "page": "nowhere" }), "nowhere");
     // A box with nothing to lay out is not an error: nothing moves.
     let lone =
-        id_list(&run(&mut doc, "element.add", json!({ "elements": [{ "kind": "text", "position": [3000, 3000], "text": "Note" }] }))["created"]);
+        id_list(&run(&mut doc, "element.add", json!({ "elements": [{ "kind": "text", "frame": { "x": 3000, "y": 3000 }, "text": "Note" }] }))["ids"]);
     let answer = run(&mut doc, "layout.apply", json!({ "ids": lone }));
     assert_eq!(id_list(&answer["moved"]), Vec::<String>::new(), "{answer}");
     assert!(doc.model().element(&ObjectId::from_string(&lone[0])).is_some_and(|item| item.kind == Kind::Text));

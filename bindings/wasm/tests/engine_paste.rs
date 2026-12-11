@@ -34,7 +34,10 @@ fn paste(doc: &mut BoardDocument, elements: Value, at: Option<[f64; 2]>) -> Vec<
         params["at"] = json!(at);
     }
     let answer = run(doc, "edit.paste", params);
-    answer["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    answer
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| answer["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 fn stored_end(doc: &BoardDocument, id: &str, terminal: &str) -> End {
@@ -57,10 +60,14 @@ fn healthy(doc: &mut BoardDocument, what: &str) {
 fn a_pasted_binding_to_what_takes_none_is_freed() {
     let mut doc = board();
     let (a, b) = {
-        let made = run(&mut doc, "element.add", json!({"elements":[{"kind":"shape","position":[0,0]},{"kind":"shape","position":[300,0]}]}));
-        (made["created"][0].as_str().unwrap().to_owned(), made["created"][1].as_str().unwrap().to_owned())
+        let made = run(
+            &mut doc,
+            "element.add",
+            json!({"elements":[{"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100}},{"kind":"shape","frame":{"x":300,"y":0,"width":160,"height":100}}]}),
+        );
+        (made["ids"][0].as_str().unwrap().to_owned(), made["ids"][1].as_str().unwrap().to_owned())
     };
-    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["group"].as_str().unwrap().to_owned();
+    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["id"].as_str().unwrap().to_owned();
     let made = paste(
         &mut doc,
         json!([
@@ -82,7 +89,7 @@ fn a_pasted_anchor_is_clamped() {
     let made = paste(
         &mut doc,
         json!([
-            {"ref":"a","kind":"shape","position":[0,0],"size":[100,100]},
+            {"ref":"a","kind":"shape","frame":{"x":0,"y":0,"width":100,"height":100}},
             {"ref":"k","kind":"connector","start":{"point":[0,0],"binding":{"target":"a","anchor":[5,-3]}},"end":{"point":[400,400]}}
         ]),
         None,
@@ -99,10 +106,10 @@ fn a_pasted_parent_must_be_a_container() {
     let made = paste(
         &mut doc,
         json!([
-            {"ref":"a","kind":"shape","position":[0,0],"size":[100,100]},
-            {"ref":"b","kind":"shape","position":[200,0],"size":[100,100],"parent":"a"},
-            {"ref":"f","kind":"frame","position":[0,300],"size":[100,100],"parent":"g"},
-            {"ref":"g","kind":"frame","position":[0,500],"size":[100,100],"parent":"f"}
+            {"ref":"a","kind":"shape","frame":{"x":0,"y":0,"width":100,"height":100}},
+            {"ref":"b","kind":"shape","frame":{"x":200,"y":0,"width":100,"height":100},"parent":"a"},
+            {"ref":"f","kind":"frame","frame":{"x":0,"y":300,"width":100,"height":100},"parent":"g"},
+            {"ref":"g","kind":"frame","frame":{"x":0,"y":500,"width":100,"height":100},"parent":"f"}
         ]),
         None,
     );
@@ -119,7 +126,7 @@ fn pasting_at_a_point_counts_connector_points() {
     let made = paste(
         &mut doc,
         json!([
-            {"ref":"a","kind":"shape","position":[100,100],"size":[100,100]},
+            {"ref":"a","kind":"shape","frame":{"x":100,"y":100,"width":100,"height":100}},
             {"ref":"k","kind":"connector","start":{"point":[0,50]},"end":{"point":[100,150]},"waypoints":[[50,20]]}
         ]),
         Some([1000.0, 1000.0]),
@@ -137,7 +144,7 @@ fn a_pasted_end_on_a_sizeless_text_is_where_the_text_is() {
     let made = paste(
         &mut doc,
         json!([
-            {"ref":"t","kind":"text","position":[0,0],"text":"A text that is measured"},
+            {"ref":"t","kind":"text","frame":{"x":0,"y":0},"text":"A text that is measured"},
             {"ref":"k","kind":"connector","start":{"point":[0,0],"binding":{"target":"t","anchor":[1,0.5]}},"end":{"point":[600,600]}}
         ]),
         None,
@@ -154,10 +161,10 @@ fn a_pasted_end_on_a_sizeless_text_is_where_the_text_is() {
 #[test]
 fn a_refused_picture_inserts_nothing() {
     let mut doc = board();
-    let refused = doc.execute("image.insert", json!({"image":picture(),"position":[0,0],"alt":7}));
+    let refused = doc.execute("image.insert", json!({"image":picture(),"frame":{"x":0,"y":0,"width":320,"height":240},"alt":7}));
     assert!(refused.as_ref().is_err_and(|error| error.starts_with("invalid-params")), "{refused:?}");
     assert_eq!(doc.model().element_count(), 0, "a refused insert left a picture");
     assert!(doc.assets().is_empty());
-    run(&mut doc, "image.insert", json!({"image":picture(),"position":[0,0],"alt":"A dot"}));
+    run(&mut doc, "image.insert", json!({"image":picture(),"frame":{"x":0,"y":0,"width":320,"height":240},"alt":"A dot"}));
     assert_eq!(doc.assets(), vec![picture()["asset"].as_str().unwrap().to_owned()]);
 }

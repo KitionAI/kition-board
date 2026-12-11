@@ -1,4 +1,4 @@
-//! Arrange commands: `layout.align`, `layout.distribute`, `layout.stack`. Each moves whole
+//! Arrange commands: `arrange.align`, `arrange.distribute`, `layout.stack`. Each moves whole
 //! selection roots (with what is inside them) and keeps bound connector ends current.
 //!
 //! Ported from Kition's `packages/board-editor/src/lib/boardLayout.ts`.
@@ -38,20 +38,18 @@ fn apply(model: &BoardModel, tx: &mut Tx<'_>, page: &kition_board_kdm::PageView,
     Ok(json!({ "moved": id_list(&moved) }))
 }
 
-/// `layout.align { ids, horizontal?: left | center | right, vertical?: top | center | bottom }`:
-/// to the selection's box, in one direction or both.
+/// The edges `arrange.align` lines elements up by (the commands standard's words).
+pub const EDGES: &[&str] = &["left", "center", "right", "top", "middle", "bottom"];
+
+/// `arrange.align { ids, edge: left | center | right | top | middle | bottom }`: to the edge or
+/// centre line of the box the elements cover together.
 pub fn align(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
-    let horizontal = params::opt_string(params, "horizontal")?;
-    let vertical = params::opt_string(params, "vertical")?;
-    if let Some(given) = horizontal.filter(|given| !["left", "center", "right"].contains(given)) {
-        return Err(invalid(format!("`horizontal` must be left, center or right, not {given:?}")));
-    }
-    if let Some(given) = vertical.filter(|given| !["top", "center", "bottom"].contains(given)) {
-        return Err(invalid(format!("`vertical` must be top, center or bottom, not {given:?}")));
-    }
-    if horizontal.is_none() && vertical.is_none() {
-        return Err(invalid("give `horizontal` (left, center or right), `vertical` (top, center or bottom), or both"));
-    }
+    let edge = params::opt_string(params, "edge")?.ok_or_else(|| invalid(format!("`edge` is required: one of {}", EDGES.join(", "))))?;
+    let (horizontal, vertical) = match edge {
+        "left" | "center" | "right" => (Some(edge), None),
+        "top" | "middle" | "bottom" => (None, Some(edge)),
+        other => return Err(invalid(format!("`edge` is {other:?}: one of {}", EDGES.join(", ")))),
+    };
     let (items, page) = boxed_roots(model, params)?;
     let Some(all) = items.iter().map(|(_, bounds)| *bounds).reduce(Rect::union) else { return Ok(json!({ "moved": [] })) };
     let moves = items
@@ -65,7 +63,7 @@ pub fn align(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Valu
             };
             let dy = match vertical {
                 Some("top") => all.y0 - b.y0,
-                Some("center") => all.center().y - b.center().y,
+                Some("middle") => all.center().y - b.center().y,
                 Some(_) => all.y1 - b.y1,
                 None => 0.0,
             };
@@ -83,7 +81,7 @@ fn axis(params: &Value) -> Result<bool> {
     }
 }
 
-/// `layout.distribute { ids, axis }`: equal gaps between the first and the last (three or more).
+/// `arrange.distribute { ids, axis }`: equal gaps between the first and the last (three or more).
 pub fn distribute(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let horizontal = axis(params)?;
     let (mut items, page) = boxed_roots(model, params)?;

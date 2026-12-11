@@ -36,9 +36,9 @@ function collides(left: string, right: string, view?: BoardView) {
 }
 
 const targetCommands = new Set([
-  'element.set', 'element.delete', 'element.move', 'element.resize', 'element.rotate', 'element.style',
-  'element.reorder', 'element.lock', 'frame.fit', 'frame.add', 'connector.bind', 'connector.setWaypoints',
-  'card.setTarget', 'image.setAlt', 'arrange.group', 'arrange.ungroup', 'layout.align', 'layout.distribute',
+  'element.set', 'edit.delete', 'element.move', 'element.resize', 'element.rotate', 'element.style',
+  'arrange.bringToFront', 'arrange.bringForward', 'arrange.sendBackward', 'arrange.sendToBack', 'element.lock', 'frame.fit', 'frame.add', 'connector.bind', 'connector.setWaypoints',
+  'card.setTarget', 'image.setAlt', 'arrange.group', 'arrange.ungroup', 'arrange.align', 'arrange.distribute',
   'layout.stack', 'layout.apply', 'layout.mindmap', 'mindmap.addChild', 'mindmap.addSibling',
   'mindmap.collapse', 'mindmap.setDirection', 'mindmap.move', 'link.retarget',
 ])
@@ -58,7 +58,7 @@ export function boardScope(view: BoardView | undefined, active: string | null, c
     if (page && ['page.rename', 'page.move', 'page.delete'].includes(command)) scopes.add(pageScope(page))
   } else if (targetCommands.has(command) || (command === 'connector.setLabel' && params.labelPosition != null)) {
     const ids = new Set<string>()
-    for (const value of [params.id, params.ids, params.children, params.groupIds, params.node, params.root, params.parent, params.connector]) {
+    for (const value of [params.id, params.ids, params.children, params.parent, params.connector]) {
       for (const id of Array.isArray(value) ? value : [value]) if (typeof id === 'string') ids.add(id)
     }
     if (command === 'link.retarget' && typeof params.from === 'string') {
@@ -97,14 +97,14 @@ export function boardScope(view: BoardView | undefined, active: string | null, c
       }
       for (const child of view?.withDescendants(id) ?? [id]) {
         scopes.add(object(owner, child))
-        if (command === 'element.delete' && view?.elements.get(child)?.kind === 'frame') scopes.add(order(owner))
+        if (command === 'edit.delete' && view?.elements.get(child)?.kind === 'frame') scopes.add(order(owner))
       }
-      if (command === 'element.reorder') scopes.add(order(owner))
+      if (command.startsWith('arrange.bring') || command.startsWith('arrange.send')) scopes.add(order(owner))
     }
   } else if (page) {
     const createsFrame = (elements: unknown) => Array.isArray(elements) && elements.some(e => e?.kind === 'frame')
     const payload = params.payload as { elements?: unknown } | undefined
-    const copiesFrame = command === 'element.duplicate' && Array.isArray(params.ids) &&
+    const copiesFrame = command === 'edit.duplicate' && Array.isArray(params.ids) &&
       params.ids.some(id => view?.withDescendants(id).some(child => view.elements.get(child)?.kind === 'frame'))
     if ((command === 'element.add' && createsFrame(params.elements)) || (command === 'edit.paste' && createsFrame(payload?.elements)) ||
         copiesFrame || (command === 'template.insert' && params.template !== 'mindmap') ||

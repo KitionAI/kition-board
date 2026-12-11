@@ -44,7 +44,7 @@ export function downErase(ctx: GestureContext, input: PointerInput): Gesture {
     async up(ctx) {
       try {
         if (grants.length && !(await Promise.all(grants.map(g => g.granted()))).every(Boolean)) return
-        if (!cancelled && ids.size) await ctx.commit('element.delete', { ids: [...ids] }, ctx.clearPreview)
+        if (!cancelled && ids.size) await ctx.commit('edit.delete', { ids: [...ids] }, ctx.clearPreview)
       } finally { stop() }
     },
     cancel: stop,

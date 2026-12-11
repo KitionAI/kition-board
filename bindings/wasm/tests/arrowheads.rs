@@ -16,10 +16,10 @@ fn line(doc: &mut BoardDocument, start: &str, end: &str) -> String {
     let made = doc
         .execute(
             "connector.add",
-            json!({ "from": { "point": [100, 100] }, "to": { "point": [400, 100] }, "startArrowhead": start, "endArrowhead": end }),
+            json!({ "start": { "point": [100, 100] }, "end": { "point": [400, 100] }, "style": { "startArrowhead": start, "endArrowhead": end } }),
         )
         .unwrap();
-    fragment(doc, made["created"][0].as_str().unwrap())
+    fragment(doc, made["id"].as_str().unwrap())
 }
 
 /// Whether board point (x, y) is drawn dark.
@@ -47,7 +47,8 @@ fn there_are_nine_arrowheads_and_each_is_drawn_differently() {
 fn a_head_is_at_the_end_it_is_set_on() {
     let mut doc = BoardDocument::create("Heads.kboard", 800, 600).unwrap();
     assert_ne!(line(&mut doc, "diamond", "none"), line(&mut doc, "none", "diamond"));
-    let refused = doc.execute("connector.add", json!({ "from": { "point": [0, 0] }, "to": { "point": [10, 0] }, "endArrowhead": "claw" }));
+    let refused =
+        doc.execute("connector.add", json!({ "start": { "point": [0, 0] }, "end": { "point": [10, 0] }, "style": { "endArrowhead": "claw" } }));
     assert!(format!("{refused:?}").contains("invalid-params"), "{refused:?}");
 }
 
@@ -58,10 +59,10 @@ fn a_zero_length_connector_with_any_head_is_drawn_without_nan() {
         let made = doc
             .execute(
                 "connector.add",
-                json!({ "from": { "point": [50, 50] }, "to": { "point": [50, 50] }, "startArrowhead": head, "endArrowhead": head }),
+                json!({ "start": { "point": [50, 50] }, "end": { "point": [50, 50] }, "style": { "startArrowhead": head, "endArrowhead": head } }),
             )
             .unwrap();
-        assert!(!fragment(&doc, made["created"][0].as_str().unwrap()).contains("NaN"), "{head}");
+        assert!(!fragment(&doc, made["id"].as_str().unwrap()).contains("NaN"), "{head}");
     }
 }
 
@@ -79,7 +80,7 @@ fn open_heads_are_hollow_and_closed_heads_are_filled() {
         let mut doc = BoardDocument::create("Heads.kboard", 800, 600).unwrap();
         doc.execute(
             "connector.add",
-            json!({ "from": { "point": [100, 300] }, "to": { "point": [400, 300] }, "endArrowhead": head, "style": { "strokeColor": { "rgb": "#000000" } } }),
+            json!({ "start": { "point": [100, 300] }, "end": { "point": [400, 300] }, "style": { "endArrowhead": head, "strokeColor": { "rgb": "#000000" } } }),
         )
         .unwrap();
         assert_eq!(dark(&doc, probe_x, 300.0), filled, "{head} at x {probe_x}");
@@ -94,9 +95,12 @@ fn an_open_head_is_the_paper_of_either_scheme() {
     // restyles; the dark raster fills it with the dark paper, under the light default ink.
     let mut doc = BoardDocument::create("Heads.kboard", 800, 600).unwrap();
     let made = doc
-        .execute("connector.add", json!({ "from": { "point": [100, 300] }, "to": { "point": [400, 300] }, "endArrowhead": "triangleOpen" }))
+        .execute(
+            "connector.add",
+            json!({ "start": { "point": [100, 300] }, "end": { "point": [400, 300] }, "style": { "endArrowhead": "triangleOpen" } }),
+        )
         .unwrap();
-    assert!(fragment(&doc, made["created"][0].as_str().unwrap()).contains(r#"fill="var(--kb-paper, #ffffff)""#));
+    assert!(fragment(&doc, made["id"].as_str().unwrap()).contains(r#"fill="var(--kb-paper, #ffffff)""#));
     let inside = doc.render_scheme("dark", 391.0, 300.0, 1.0, 1, 1).unwrap();
     let line = doc.render_scheme("dark", 250.0, 300.0, 1.0, 1, 1).unwrap();
     assert!(inside[0] < 64 && inside[1] < 64 && inside[2] < 64, "the open head is the dark paper: {inside:?}");

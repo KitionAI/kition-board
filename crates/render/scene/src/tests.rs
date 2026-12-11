@@ -40,7 +40,7 @@ impl Board {
     /// Creates one element and answers its id.
     fn create(&mut self, element: Value) -> String {
         let answer = self.run("element.add", json!({ "elements": [element] }));
-        answer["created"][0].as_str().unwrap().to_owned()
+        answer["ids"][0].as_str().unwrap().to_owned()
     }
 
     fn model(&self) -> &BoardModel {
@@ -64,7 +64,8 @@ const RED_PNG: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x4
 fn every_shape_kind_draws_its_outline_and_label() {
     let mut board = Board::new();
     for shape in kition_board_model::fields::SHAPE_KINDS {
-        let id = board.create(json!({ "kind": "shape", "shapeKind": shape, "position": [0, 0], "size": [160, 100], "text": "Plan" }));
+        let id =
+            board.create(json!({ "kind": "shape", "shapeKind": shape, "frame": { "x": 0, "y": 0, "width": 160, "height": 100 }, "text": "Plan" }));
         let piece = board.fragment(&id, Lod::Full, Pictures::Reference);
         assert!(piece.local, "{shape} is drawn in its local frame");
         assert!(piece.svg.contains("stroke=\"var(--kb-stroke-ink, #1e1e1e)\""), "{shape}: {}", piece.svg);
@@ -78,7 +79,7 @@ fn every_shape_kind_draws_its_outline_and_label() {
 fn labels_wrap_inside_the_shape_and_centre_each_line() {
     let mut board = Board::new();
     let id = board.create(
-        json!({ "kind": "shape", "position": [10, 20], "size": [120, 200], "text": "one two three four five six seven", "fontFamily": "mono" }),
+        json!({ "kind": "shape", "frame": { "x": 10, "y": 20, "width": 120, "height": 200 }, "text": "one two three four five six seven", "fontFamily": "mono" }),
     );
     let svg = board.svg(&id);
     let lines = svg.matches("<tspan").count();
@@ -92,41 +93,42 @@ fn labels_wrap_inside_the_shape_and_centre_each_line() {
 #[test]
 fn styles_fill_dash_and_opacity() {
     let mut board = Board::new();
-    let id = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [100, 100], "fillColor": { "preset": "purple" }, "fillStyle": "pattern", "dashStyle": "dashed", "opacity": 0.5, "strokeColor": { "rgb": "#336699" } }));
+    let id = board.create(json!({ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 }, "fillColor": { "preset": "purple" }, "fillStyle": "pattern", "dashStyle": "dashed", "opacity": 0.5, "strokeColor": { "rgb": "#336699" } }));
     let svg = board.svg(&id);
     assert!(svg.contains("<pattern id=\"kb-hatch-"), "{svg}");
     assert!(svg.contains("stroke-dasharray=\"8 5.5\""));
     assert!(svg.starts_with("<g opacity=\"0.5\">"));
     assert!(svg.contains("stroke=\"#336699\""));
-    let semi = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [100, 100], "fillStyle": "semi" }));
+    let semi = board.create(json!({ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 }, "fillStyle": "semi" }));
     assert!(board.svg(&semi).contains("fill-opacity=\"0.48\""));
-    let none = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [100, 100], "fillStyle": "none" }));
+    let none = board.create(json!({ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 }, "fillStyle": "none" }));
     assert!(board.svg(&none).contains("fill=\"none\""));
-    let sticky = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [180, 140] }));
+    let sticky = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "frame": { "x": 0, "y": 0, "width": 180, "height": 140 } }));
     assert!(board.svg(&sticky).contains("var(--kb-fill-yellow"));
 }
 
 #[test]
 fn text_frames_cards_and_pictures() {
     let mut board = Board::new();
-    let text = board.create(json!({ "kind": "text", "position": [0, 0], "text": "Hello\nworld" }));
+    let text = board.create(json!({ "kind": "text", "frame": { "x": 0, "y": 0 }, "text": "Hello\nworld" }));
     let svg = board.svg(&text);
     assert_eq!(svg.matches("<tspan").count(), 2);
     assert!(svg.contains("fill=\"transparent\""), "the whole text box takes clicks");
 
-    let frame = board.create(json!({ "kind": "frame", "position": [0, 0], "size": [400, 300], "text": "Sprint" }));
+    let frame = board.create(json!({ "kind": "frame", "frame": { "x": 0, "y": 0, "width": 400, "height": 300 }, "text": "Sprint" }));
     let piece = board.fragment(&frame, Lod::Full, Pictures::Reference);
     assert!(piece.svg.contains(">Sprint</tspan>"));
     assert!(piece.bounds.y0 < -10.0, "the title sits above the frame: {:?}", piece.bounds);
 
-    let card = board.run("card.add", json!({ "file": "notes/Plan.ktable", "position": [0, 0], "size": [320, 200], "text": "Budget" }));
-    let card = card["created"][0].as_str().unwrap().to_owned();
+    let card =
+        board.run("card.add", json!({ "file": "notes/Plan.ktable", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 }, "text": "Budget" }));
+    let card = card["id"].as_str().unwrap().to_owned();
     let piece = board.fragment(&card, Lod::Full, Pictures::Reference);
     assert!(piece.svg.contains(">Plan.ktable</tspan>") && piece.svg.contains(">notes/Plan.ktable</tspan>"), "{}", piece.svg);
     assert!(piece.svg.contains(">Budget</tspan>"), "the caption is drawn under the card");
     assert_eq!(piece.slot.map(|slot| (slot.x0, slot.y0)), Some((12.0, 56.0)), "a table card has a preview slot");
-    let link = board.run("card.add", json!({ "url": "https://kition.ai/docs", "position": [0, 0] }));
-    let link = board.svg(link["created"][0].as_str().unwrap());
+    let link = board.run("card.add", json!({ "url": "https://kition.ai/docs", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }));
+    let link = board.svg(link["id"].as_str().unwrap());
     assert!(link.contains(">kition.ai</tspan>"), "{link}");
 
     // A picture names the host's asset: the editor's fragment holds the reference over the
@@ -134,8 +136,8 @@ fn text_frames_cards_and_pictures() {
     // draws the placeholder without them.
     let hash = kition_kit::session::sha256_hex(RED_PNG);
     let image = json!({ "asset": format!("kition-asset:{hash}"), "mime": "image/png", "size": RED_PNG.len() });
-    let picture = board.run("image.insert", json!({ "image": image, "position": [0, 0], "size": [40, 40], "alt": "red" }));
-    let picture = picture["created"][0].as_str().unwrap().to_owned();
+    let picture = board.run("image.insert", json!({ "image": image, "frame": { "x": 0, "y": 0, "width": 40, "height": 40 }, "alt": "red" }));
+    let picture = picture["id"].as_str().unwrap().to_owned();
     let reference = board.svg(&picture);
     assert!(
         reference.contains(&format!("data-asset=\"kition-asset:{hash}\"")) && reference.contains("data-placeholder") && !reference.contains("base64"),
@@ -152,16 +154,16 @@ fn text_frames_cards_and_pictures() {
 fn strokes_and_connectors_are_in_world_coordinates() {
     let mut board = Board::new();
     let stroke = board.run("stroke.add", json!({ "points": [[0, 0], [10, 0], [20, 10]] }));
-    let piece = board.fragment(stroke["created"][0].as_str().unwrap(), Lod::Full, Pictures::Reference);
+    let piece = board.fragment(stroke["id"].as_str().unwrap(), Lod::Full, Pictures::Reference);
     assert!(!piece.local && piece.svg.contains("d=\"M 0 0 Q 10 0 15 5 L 20 10\""), "{}", piece.svg);
 
-    let a = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [100, 100] }));
-    let b = board.create(json!({ "kind": "shape", "position": [300, 0], "size": [100, 100] }));
+    let a = board.create(json!({ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 } }));
+    let b = board.create(json!({ "kind": "shape", "frame": { "x": 300, "y": 0, "width": 100, "height": 100 } }));
     let link = board.run(
         "connector.add",
-        json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] }, "text": "next", "startArrowhead": "dot" }),
+        json!({ "start": { "element": a, "anchor": [1, 0.5] }, "end": { "element": b, "anchor": [0, 0.5] }, "text": "next", "style": { "startArrowhead": "dot" } }),
     );
-    let link = link["created"][0].as_str().unwrap().to_owned();
+    let link = link["id"].as_str().unwrap().to_owned();
     let piece = board.fragment(&link, Lod::Full, Pictures::Reference);
     assert!(!piece.local);
     assert!(piece.svg.contains("class=\"kb-hit\""));
@@ -174,7 +176,7 @@ fn strokes_and_connectors_are_in_world_coordinates() {
 #[test]
 fn low_detail_draws_bars_instead_of_glyphs() {
     let mut board = Board::new();
-    let id = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [160, 100], "text": "Plan" }));
+    let id = board.create(json!({ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 100 }, "text": "Plan" }));
     let low = board.fragment(&id, Lod::Low, Pictures::Reference).svg;
     assert!(!low.contains("<text") && low.contains("fill-opacity=\"0.35\""), "{low}");
 }
@@ -182,9 +184,9 @@ fn low_detail_draws_bars_instead_of_glyphs() {
 #[test]
 fn revisions_move_with_the_look_not_the_place() {
     let mut board = Board::new();
-    let a = board.create(json!({ "kind": "shape", "position": [0, 0], "size": [100, 100] }));
-    let b = board.create(json!({ "kind": "shape", "position": [300, 0], "size": [100, 100] }));
-    let link = board.run("connector.add", json!({ "from": { "element": a }, "to": { "element": b } }))["created"][0].as_str().unwrap().to_owned();
+    let a = board.create(json!({ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 100, "height": 100 } }));
+    let b = board.create(json!({ "kind": "shape", "frame": { "x": 300, "y": 0, "width": 100, "height": 100 } }));
+    let link = board.run("connector.add", json!({ "start": { "element": a }, "end": { "element": b } }))["id"].as_str().unwrap().to_owned();
     let mut revisions = Revisions::default();
     let ask = |board: &Board, revisions: &mut Revisions, known: Value| {
         revisions.answer(board.model(), &json!({ "ids": [a, b, link, "nope"], "known": known }), &board.blobs).unwrap()
@@ -219,8 +221,10 @@ fn pixel(rgba: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
 #[test]
 fn the_raster_draws_the_same_scene() {
     let mut board = Board::new();
-    board.create(json!({ "kind": "shape", "position": [100, 100], "size": [200, 100], "fillColor": { "preset": "purple" } }));
-    board.create(json!({ "kind": "shape", "position": [400, 100], "size": [100, 100], "fillColor": { "rgb": "#FF0000" }, "rotation": 45 }));
+    board.create(json!({ "kind": "shape", "frame": { "x": 100, "y": 100, "width": 200, "height": 100 }, "fillColor": { "preset": "purple" } }));
+    board.create(
+        json!({ "kind": "shape", "frame": { "x": 400, "y": 100, "width": 100, "height": 100, "rotation": 45 }, "fillColor": { "rgb": "#FF0000" } }),
+    );
     let page = board.model().pages()[0].clone();
     let frame = area(board.model(), Some(&page));
     assert_eq!((frame.x, frame.y, frame.unit, frame.width, frame.height), (60.0, 39.0, 1.0, 1920, 1080));
@@ -253,8 +257,8 @@ fn the_frame_follows_the_content_and_scales_huge_boards() {
     let mut board = Board::new();
     let page = board.model().pages()[0].clone();
     assert_eq!(area(board.model(), Some(&page)).width, 1920, "an empty page is one view");
-    board.create(json!({ "kind": "shape", "position": [-5000, 0], "size": [100, 100] }));
-    board.create(json!({ "kind": "shape", "position": [20000, 0], "size": [100, 100] }));
+    board.create(json!({ "kind": "shape", "frame": { "x": -5000, "y": 0, "width": 100, "height": 100 } }));
+    board.create(json!({ "kind": "shape", "frame": { "x": 20000, "y": 0, "width": 100, "height": 100 } }));
     let page = board.model().pages()[0].clone();
     let frame = area(board.model(), Some(&page));
     assert_eq!(frame.x, -5040.0);
@@ -280,13 +284,13 @@ fn hex_contrast(a: &str, b: &str) -> f64 {
 #[test]
 fn card_badges_read_in_both_schemes() {
     let mut board = Board::new();
-    let card = |board: &mut Board, params: Value| board.run("card.add", params)["created"][0].as_str().unwrap().to_owned();
+    let card = |board: &mut Board, params: Value| board.run("card.add", params)["id"].as_str().unwrap().to_owned();
     let cards = [
-        ("purple", card(&mut board, json!({ "file": "plans/Roadmap.md", "position": [0, 0] }))),
-        ("green", card(&mut board, json!({ "file": "data/Budget.ktable", "position": [0, 0] }))),
-        ("orange", card(&mut board, json!({ "file": "Other.kboard", "position": [0, 0] }))),
-        ("blue", card(&mut board, json!({ "url": "https://kition.ai", "position": [0, 0] }))),
-        ("gray", card(&mut board, json!({ "file": "docs/Spec.pdf", "position": [0, 0] }))),
+        ("purple", card(&mut board, json!({ "file": "plans/Roadmap.md", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))),
+        ("green", card(&mut board, json!({ "file": "data/Budget.ktable", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))),
+        ("orange", card(&mut board, json!({ "file": "Other.kboard", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))),
+        ("blue", card(&mut board, json!({ "url": "https://kition.ai", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))),
+        ("gray", card(&mut board, json!({ "file": "docs/Spec.pdf", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))),
     ];
     for (token, id) in cards {
         let element = board.model().element(&ObjectId::from_string(&id)).unwrap();
@@ -328,7 +332,7 @@ fn sticky_text_reads_on_the_stickys_own_fill_in_both_schemes() {
     let deep = ["#1e1e1e", "#5645d4", "#2f2f6f"];
     for fill in pastels.into_iter().chain(deep) {
         let id = board
-            .create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": { "rgb": fill } }));
+            .create(json!({ "kind": "shape", "shapeStyle": "sticky", "frame": { "x": 0, "y": 0, "width": 200, "height": 200 }, "text": "Read me", "fillColor": { "rgb": fill } }));
         let element = board.model().element(&ObjectId::from_string(&id)).unwrap();
         for colors in [Colors::Css, Colors::Literal, Colors::Dark] {
             let svg = fragment(board.model(), element, &Options { colors, lod: Lod::Full, pictures: Pictures::Reference, blobs: &board.blobs }).svg;
@@ -347,7 +351,7 @@ fn sticky_text_reads_on_the_stickys_own_fill_in_both_schemes() {
     }
     // A light sticky is drawn as before in the light scheme and its exports.
     let light = board.create(
-        json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": { "rgb": "#FFF9B1" } }),
+        json!({ "kind": "shape", "shapeStyle": "sticky", "frame": { "x": 0, "y": 0, "width": 200, "height": 200 }, "text": "Read me", "fillColor": { "rgb": "#FFF9B1" } }),
     );
     let element = board.model().element(&ObjectId::from_string(&light)).unwrap();
     let svg =
@@ -355,9 +359,10 @@ fn sticky_text_reads_on_the_stickys_own_fill_in_both_schemes() {
             .svg;
     assert_eq!(label_fill(&svg), "#1e1e1e");
     // Token fills: the scheme restyles the fill and the text together; the text stays the ink token.
-    let token = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me" }));
+    let token =
+        board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "frame": { "x": 0, "y": 0, "width": 200, "height": 200 }, "text": "Read me" }));
     assert_eq!(label_fill(&board.svg(&token)), "var(--kb-stroke-ink, #1e1e1e)");
     // A text colour of the file's own is the file's, whatever the fill.
-    let own = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "position": [0, 0], "size": [200, 200], "text": "Read me", "fillColor": { "rgb": "#FFF9B1" }, "strokeColor": { "rgb": "#336699" } }));
+    let own = board.create(json!({ "kind": "shape", "shapeStyle": "sticky", "frame": { "x": 0, "y": 0, "width": 200, "height": 200 }, "text": "Read me", "fillColor": { "rgb": "#FFF9B1" }, "strokeColor": { "rgb": "#336699" } }));
     assert_eq!(label_fill(&board.svg(&own)), "#336699");
 }

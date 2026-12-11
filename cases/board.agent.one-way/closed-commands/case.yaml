@@ -1,0 +1,22 @@
+format: 1
+id: board.agent.one-way/closed-commands
+feature: board.agent.one-way
+intent: >-
+  Each command and parameter kit.json keeps for a person (agent.editorOnly) is not listed to an agent and is refused, the refusal naming the one way the agent uses instead.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-board
+      test: one_way
+      filter: each_command_kept_for_a_person_is_refused_naming_the_kept_way
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

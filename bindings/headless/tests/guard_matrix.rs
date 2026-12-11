@@ -31,43 +31,57 @@ impl Board {
             ("p", f.page.clone()),
             ("q", f.other_page.clone()),
         ]);
-        let made = doc
-            .execute(
-                "element.add",
-                json!({"page":f.page,"elements":[
-                    {"kind":"text","position":[230,440],"text":"Sibling","parent":f.frame},
-                    {"kind":"shape","position":[700,400],"text":"G1"},
-                    {"kind":"shape","position":[900,400],"text":"G2"},
-                    {"kind":"shape","position":[0,1200],"shapeStyle":"mindNode","text":"Root"}
-                ]}),
-            )
-            .unwrap();
-        for (name, id) in ["s", "g1", "g2", "m"].into_iter().zip(made["created"].as_array().unwrap()) {
+        let made = exec(
+            &mut doc,
+            "element.add",
+            json!({"page":f.page,"elements":[
+                {"kind":"text","frame":{"x":230,"y":440},"text":"Sibling","parent":f.frame},
+                {"kind":"shape","frame":{"x":700,"y":400,"width":160,"height":100},"text":"G1"},
+                {"kind":"shape","frame":{"x":900,"y":400,"width":160,"height":100},"text":"G2"},
+                {"kind":"shape","frame":{"x":0,"y":1200,"width":160,"height":100},"shapeStyle":"mindNode","text":"Root"}
+            ]}),
+        )
+        .unwrap();
+        for (name, id) in ["s", "g1", "g2", "m"].into_iter().zip(made["ids"].as_array().unwrap()) {
             ids.insert(name, id.clone());
         }
-        let group = doc.execute("arrange.group", json!({"ids":[ids["g1"],ids["g2"]]})).unwrap();
-        ids.insert("g", group["group"].clone());
-        let branch = doc.execute("mindmap.addChild", json!({"node":ids["m"],"text":"Branch"})).unwrap();
-        ids.insert("n", branch["node"].clone());
-        ids.insert("edge", branch["created"][0].clone());
-        let connector = doc.execute("connector.add", json!({"page":f.page,"from":{"element":f.child},"to":{"element":f.b}})).unwrap();
-        ids.insert("k", connector["created"][0].clone());
-        let other = doc
-            .execute(
-                "element.add",
-                json!({"page":f.other_page,"elements":[
-                    {"kind":"shape","position":[0,0],"text":"Unrelated"},
-                    {"kind":"frame","position":[600,0],"text":"Other container"}
-                ]}),
-            )
-            .unwrap();
-        ids.insert("u", other["created"][0].clone());
-        ids.insert("uf", other["created"][1].clone());
+        let group = exec(&mut doc, "arrange.group", json!({"ids":[ids["g1"],ids["g2"]]})).unwrap();
+        ids.insert("g", group["id"].clone());
+        let branch = exec(&mut doc, "mindmap.addChild", json!({"id":ids["m"],"text":"Branch"})).unwrap();
+        ids.insert("n", branch["id"].clone());
+        ids.insert("edge", branch_of(&doc, &branch["id"]));
+        let connector = exec(&mut doc, "connector.add", json!({"page":f.page,"start":{"element":f.child},"end":{"element":f.b}})).unwrap();
+        ids.insert("k", connector["id"].clone());
+        let other = exec(
+            &mut doc,
+            "element.add",
+            json!({"page":f.other_page,"elements":[
+                {"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100},"text":"Unrelated"},
+                {"kind":"frame","frame":{"x":600,"y":0,"width":640,"height":400},"text":"Other container"}
+            ]}),
+        )
+        .unwrap();
+        ids.insert("u", other["ids"][0].clone());
+        ids.insert("uf", other["ids"][1].clone());
         for name in ["r", "v", "w"] {
-            ids.insert(name, doc.execute("page.add", json!({"name":name})).unwrap()["page"].clone());
+            ids.insert(name, exec(&mut doc, "page.add", json!({"name":name})).unwrap()["id"].clone());
         }
         std::fs::write(f.dir.path().join("Test.kboard"), doc.save(None).unwrap()).unwrap();
         Self { f, ids }
+    }
+
+    /// `element.reparent` of `id` into `parent`, keeping its place in the stacking order.
+    fn in_place(&self, id: &Value, parent: &Value) -> Value {
+        let doc = self.f.doc();
+        let bare_id = bare(id);
+        let page = doc.model().page_of(&kition_kit::kdm::ObjectId::from_string(&bare_id)).unwrap().clone();
+        let moving = doc.model().with_descendants(&kition_kit::kdm::ObjectId::from_string(&bare_id));
+        let at = page.elements.iter().position(|item| item.as_str() == bare_id).unwrap();
+        let mut params = json!({"ids":[id],"parent":parent});
+        if let Some(next) = page.elements.iter().skip(at + 1).find(|item| !moving.contains(item)) {
+            params["before"] = json!(format!("shape:{}", next.as_str()));
+        }
+        params
     }
 
     fn change(&self, role: &str, change: &str) {
@@ -75,16 +89,27 @@ impl Board {
         let step = match change {
             "fill" => ("element.style", json!({"ids":[id],"style":{if role == "s" {"strokeColor"} else {"fillColor"}:{"preset":"red"}}})),
             "text" => ("element.setText", json!({"id":id,"text":"Colleague"})),
-            "delete" => ("element.delete", json!({"ids":[id]})),
+            "delete" => ("edit.delete", json!({"ids":[id]})),
             "move" => ("element.move", json!({"ids":[id],"delta":[17,11]})),
             "resize" => (
                 "element.resize",
                 json!({"id":id,"frame":if role == "f" {json!({"x":600,"y":450,"width":220,"height":130})} else {json!({"x":40,"y":450,"width":220,"height":130})}}),
             ),
             "rotate" => ("element.rotate", json!({"ids":[id],"angle":37})),
-            "reorder" => ("element.reorder", json!({"ids":[id],"placement":"front"})),
-            "out" => ("element.set", json!({"id":id,"set":{"parent":null}})),
-            "in" => ("element.set", json!({"id":id,"set":{"parent":self.ids[match role { "u" => "uf", "g" | "g1" => "f", _ => "g" }]}})),
+            "reorder" => ("arrange.bringToFront", json!({"ids":[id]})),
+            // A new parent where it is in the stacking order: before the element now in front of it.
+            "out" => ("element.reparent", self.in_place(id, &self.ids[if matches!(role, "u" | "uf") { "q" } else { "p" }])),
+            "in" => (
+                "element.reparent",
+                self.in_place(
+                    id,
+                    &self.ids[match role {
+                        "u" => "uf",
+                        "g" | "g1" => "f",
+                        _ => "g",
+                    }],
+                ),
+            ),
             "lock" => ("element.lock", json!({"ids":[id],"locked":true})),
             _ => panic!("unknown change {change}"),
         };
@@ -104,7 +129,7 @@ struct Row {
 
 const ADDRESS: &[Row] = &[
     Row { name: "id-fill", command: "element.style", expected: ["CADAAAAAAC", "AADAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    Row { name: "id-delta", command: "element.move", expected: ["AADRRAAAAC", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
+    Row { name: "id-delta", command: "element.transform", expected: ["AADRRAAAAC", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "frame-child", command: "element.add", expected: ["AAAAAAAAAA", "AADAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "group-child", command: "element.add", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "bound-end", command: "connector.bind", expected: ["AADAAAAAAA", "AADAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
@@ -124,18 +149,18 @@ fn params(b: &Board, row: &Row) -> Value {
     let i = &b.ids;
     match row.name {
         "id-fill" => json!({"ids":[i["c"]],"style":{"fillColor": { "preset": "blue" }}}),
-        "id-delta" => json!({"ids":[i["c"]],"delta":[10,0]}),
+        "id-delta" => json!({"ids":[i["c"]],"dx":10,"dy":0}),
         "frame-child" | "group-child" => {
-            json!({"page":i["p"],"elements":[{"kind":"shape","position":[50,450],"text":"Agent","parent":i[if row.name == "frame-child" {"f"} else {"g"}]}]})
+            json!({"page":i["p"],"elements":[{"kind":"shape","frame":{"x":50,"y":450,"width":160,"height":100},"text":"Agent","parent":i[if row.name == "frame-child" {"f"} else {"g"}]}]})
         }
-        "bound-end" => json!({"id":i["k"],"terminal":"start","to":{"element":i["c"],"anchor":[1,0.5]}}),
+        "bound-end" => json!({"id":i["k"],"end":"start","to":{"element":i["c"],"anchor":[1,0.5]}}),
         "mind-node" => json!({"ids":[i["n"]],"style":{"fillColor": { "preset": "blue" }}}),
-        "page-id" => json!({"page":i["q"],"elements":[{"kind":"shape","position":[50,50],"text":"Agent"}]}),
-        "page-index" | "active-page" => json!({"elements":[{"kind":"shape","position":[50,50],"text":"Agent"}]}),
-        "page-gap" => json!({"name":"Agent","at":1}),
+        "page-id" => json!({"page":i["q"],"elements":[{"kind":"shape","frame":{"x":50,"y":50,"width":160,"height":100},"text":"Agent"}]}),
+        "page-index" | "active-page" => json!({"elements":[{"kind":"shape","frame":{"x":50,"y":50,"width":160,"height":100},"text":"Agent"}]}),
+        "page-gap" => json!({"name":"Agent","before":i["q"]}),
         "paste-ref" | "paste-at" => {
             let mut doc = b.f.doc();
-            let payload = doc.execute("edit.copy", json!({"ids":[i["c"]]})).unwrap();
+            let payload = exec(&mut doc, "edit.copy", json!({"ids":[i["c"]]})).unwrap();
             let mut p = json!({"page":i["p"],"payload":payload});
             if row.name == "paste-at" {
                 p["at"] = json!([800, 800]);
@@ -143,43 +168,84 @@ fn params(b: &Board, row: &Row) -> Value {
             p
         }
         "point-frame" => json!({"ids":[i["a"]],"delta":[50,400],"reparent":true}),
-        "align" => json!({"ids":[i["a"],i["c"],i["b"]],"horizontal": "left"}),
+        "align" => json!({"ids":[i["a"],i["c"],i["b"]],"edge": "left"}),
         "distribute" => json!({"ids":[i["a"],i["c"],i["b"]],"axis":"horizontal"}),
         "stack" => json!({"ids":[i["a"],i["c"],i["b"]],"axis":"horizontal","gap":20}),
         "fit" => json!({"id":i["f"],"padding":20}),
-        "connect" => json!({"page":i["p"],"from":{"element":i["c"]},"to":{"element":i["b"]}}),
+        "connect" => json!({"page":i["p"],"start":{"element":i["c"]},"end":{"element":i["b"]}}),
         "route" => json!({"id":i["k"],"waypoints":[[500,600]]}),
         "group" => json!({"ids":[i["c"],i["s"]]}),
-        "ungroup" => json!({"groupIds":[i["g"]]}),
-        "forward" => json!({"ids":[i["c"]],"placement":"forward"}),
-        "front" => json!({"ids":[i["c"]],"placement":"front"}),
+        "ungroup" => json!({"ids":[i["g"]]}),
+        "forward" | "front" => json!({"ids":[i["c"]]}),
         "card-auto" => json!({"page":i["p"],"url":"https://example.com"}),
-        "card-fixed" => json!({"page":i["p"],"url":"https://example.com","position":[1200,50]}),
+        "card-fixed" => json!({"page":i["p"],"url":"https://example.com","frame":{"x":1200,"y":50,"width":320,"height":200}}),
         "text-measure" => json!({"id":i["s"],"text":"Agent's measured text"}),
         "font-measure" => json!({"ids":[i["s"]],"style":{"fontSize":30}}),
-        "map-layout" => json!({"root":i["m"]}),
-        "map-child" => json!({"node":i["m"],"text":"Agent branch"}),
-        "map-child-node" => json!({"node":i["n"],"text":"Agent branch"}),
-        "map-sibling" => json!({"node":i["n"],"text":"Agent branch"}),
-        "map-collapse" => json!({"node":i["n"],"collapsed":true}),
-        "map-direction" => json!({"node":i["n"],"direction":"left"}),
-        "group-delta" => json!({"ids":[i["g"]],"delta":[10,0]}),
+        "map-layout" => json!({"id":i["m"]}),
+        "map-child" => json!({"id":i["m"],"text":"Agent branch"}),
+        "map-child-node" => json!({"id":i["n"],"text":"Agent branch"}),
+        "map-sibling" => json!({"id":i["n"],"text":"Agent branch"}),
+        "map-collapse" => json!({"id":i["n"],"collapsed":true}),
+        "map-direction" => json!({"id":i["n"],"direction":"left"}),
+        "group-delta" => json!({"ids":[i["g"]],"dx":10,"dy":0}),
         "image-auto" | "image-fixed" => {
             let image = json!({"asset":format!("kition-asset:{}", "3b".repeat(32)),"mime":"image/png","size":70,"pixelWidth":1,"pixelHeight":1});
             let mut p = json!({"page":i["p"],"image":image});
             if row.name == "image-fixed" {
-                p["position"] = json!([1200, 50]);
+                p["frame"] = json!({"x":1200,"y":50,"width":1,"height":1});
             }
             p
         }
-        "frame-scale" => json!({"ids":[i["f"]],"frame": { "x": 0, "y": 400, "width": 1000, "height": 600 }}),
+        "frame-scale" => json!({"ids":[i["f"]],"scaleX":2,"scaleY":2}),
         _ => panic!("unknown row {}", row.name),
     }
 }
 
 // UUIDs created by the two executions differ. Pair new objects by their saved page/list order;
 // keep every pre-existing id exact, including refs in ends, parents and sourceRefIds.
+/// An in-process (editor) command, given the ids an agent reads: answers with them typed again.
+fn exec(doc: &mut BoardDocument, command: &str, params: Value) -> Result<Value, String> {
+    doc.execute(command, untyped(&params)).map(|answer| typed(doc, answer))
+}
+
+/// `value` with every replica id of a page or an element as an agent reads it.
+fn typed(doc: &BoardDocument, value: Value) -> Value {
+    match value {
+        Value::String(text) => {
+            let id = kition_kit::kdm::ObjectId::from_string(&text);
+            if doc.model().page(&id).is_some() {
+                json!(format!("page:{text}"))
+            } else if doc.model().element(&id).is_some() {
+                json!(format!("shape:{text}"))
+            } else {
+                Value::String(text)
+            }
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(|item| typed(doc, item)).collect()),
+        Value::Object(map) => Value::Object(map.into_iter().map(|(key, value)| (key, typed(doc, value))).collect()),
+        other => other,
+    }
+}
+
+/// The branch (connector) into the mind-map node `node`, as an agent reads it.
+fn branch_of(doc: &BoardDocument, node: &Value) -> Value {
+    let node = untyped(node);
+    let model = doc.model();
+    let page = model.page_of(&kition_kit::kdm::ObjectId::from_string(node.as_str().unwrap())).unwrap();
+    let id = model
+        .elements_of(page)
+        .find(|element| {
+            element.end.as_ref().and_then(|end| end.binding.as_ref()).is_some_and(|binding| Some(binding.target.as_str()) == node.as_str())
+        })
+        .unwrap()
+        .id
+        .clone();
+    json!(format!("shape:{}", id.as_str()))
+}
+
 fn saved(doc: &BoardDocument, existing: &BTreeMap<&str, Value>) -> Value {
+    let existing: BTreeMap<&str, Value> = existing.iter().map(|(name, id)| (*name, untyped(id))).collect();
+    let existing = &existing;
     let mut names = BTreeMap::new();
     for page in doc.model().pages() {
         if !existing.values().any(|value| value.as_str() == Some(page.id.as_str())) {
@@ -288,7 +354,7 @@ async fn cell(b: &Board, row: &Row, p: Value, basis: Value, expected: char, labe
     if matches!(row.name, "page-index" | "active-page") {
         oracle_params["page"] = b.ids[if row.name == "page-index" { "q" } else { "p" }].clone();
     }
-    let oracle = oracle.execute(row.command, oracle_params).map(|_| saved(&oracle, &b.ids));
+    let oracle = exec(&mut oracle, row.command, oracle_params).map(|_| saved(&oracle, &b.ids));
     let mut input = json!({"basis":basis,"steps":[{"command":row.command,"params":p}]});
     if row.name == "page-index" {
         input["target"] = json!({"page":2});
@@ -350,23 +416,23 @@ async fn waiting_for_sdk_deleted_object_coverage() {
 // changes stored bends; its bound targets are derived readers, not inputs to that write. The
 // maps occupy a separate area and do not depend on the four address roles' hierarchy.
 const DERIVED: &[Row] = &[
-    Row { name: "align", command: "layout.align", expected: ["AADRRC AAAC", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    Row { name: "distribute", command: "layout.distribute", expected: ["AADRRC AAAC", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
+    Row { name: "align", command: "arrange.align", expected: ["AADRRC AAAC", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
+    Row { name: "distribute", command: "arrange.distribute", expected: ["AADRRC AAAC", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "stack", command: "layout.stack", expected: ["AADRRC AAAC", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "fit", command: "frame.fit", expected: ["AADRR CARRA", "AADRR RAAAC", "ACDRRCARRA", "AAAAAAAAAA"] },
     Row { name: "connect", command: "connector.add", expected: ["AADRRCAAAA", "AADRARAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "route", command: "connector.setWaypoints", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "group", command: "arrange.group", expected: ["AADAAAARRC", "AADAAAAAAA", "AADAAAARRC", "AAAAAAAAAA"] },
     Row { name: "ungroup", command: "arrange.ungroup", expected: ["AAAAAAAARA", "AAAAAAAARA", "AAAAAAAARA", "AAAAAAAAAA"] },
-    Row { name: "forward", command: "element.reorder", expected: ["AADAAARAAA", "AADAAARAAA", "AADAAARAAA", "AAAAAAAAAA"] },
-    Row { name: "front", command: "element.reorder", expected: ["AADAAAAAAA", "AADAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
+    Row { name: "forward", command: "arrange.bringForward", expected: ["AADAAARAAA", "AADAAARAAA", "AADAAARAAA", "AAAAAAAAAA"] },
+    Row { name: "front", command: "arrange.bringToFront", expected: ["AADAAAAAAA", "AADAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "card-auto", command: "card.add", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "card-fixed", command: "card.add", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "text-measure", command: "element.setText", expected: ["AAAAAAAAAA", "AADAAAAAAA", "ACDAAAAAAC", "AAAAAAAAAA"] },
     Row { name: "font-measure", command: "element.style", expected: ["AAAAAAAAAA", "AADAAAAAAA", "AADAAAAAAC", "AAAAAAAAAA"] },
     Row { name: "map-layout", command: "layout.mindmap", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
     Row { name: "map-child", command: "mindmap.addChild", expected: ["AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA", "AAAAAAAAAA"] },
-    Row { name: "frame-scale", command: "element.resize", expected: ["AADRR AARRC", "AADRR RAAAC", "AADRR AARRC", "AAAAAAAAAA"] },
+    Row { name: "frame-scale", command: "element.transform", expected: ["AADRR AARRC", "AADRR RAAAC", "AADRR AARRC", "AAAAAAAAAA"] },
 ];
 
 // The pin cannot replay a scoped derived predicate: root values are whole-register facts, and
@@ -434,7 +500,10 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("page-id", "element.add", "AAAAAAADA"),
     ("page-index", "element.add", "RRRAAAARR"),
     ("active-page", "element.add", "RDRAAAAAA"),
-    ("page-gap", "page.add", "RRRAAAARR"),
+    // `before` names the page the new one goes before (decision D4: an id that follows its page),
+    // translated from HEAD's index `at`: changes before or after that page leave the place, a
+    // rename of it too; only its deletion refuses the write ("RRRAAAARR" by index).
+    ("page-gap", "page.add", "AAAAAAADA"),
 ];
 
 async fn pages(waiting: bool) {
@@ -444,8 +513,7 @@ async fn pages(waiting: bool) {
         for (change, expected) in PAGE_CHANGES.iter().zip(expected.chars()) {
             let sdk = (*name == "page-index"
                 && matches!(*change, "insert-before" | "delete-before" | "move-before" | "delete-target" | "move-target"))
-                || (*name == "active-page" && matches!(*change, "insert-before" | "delete-before" | "move-before"))
-                || (*name == "page-gap" && *change == "delete-before");
+                || (*name == "active-page" && matches!(*change, "insert-before" | "delete-before" | "move-before"));
             if sdk != waiting {
                 continue;
             }
@@ -454,15 +522,15 @@ async fn pages(waiting: bool) {
             let basis = b.f.basis().await;
             let i = &b.ids;
             let step = match *change {
-                "insert-before" => ("page.add", json!({"name":"Colleague","at":0})),
+                "insert-before" => ("page.add", json!({"name":"Colleague","before":i["p"]})),
                 "delete-before" => ("page.delete", json!({"page":i["p"]})),
-                "move-before" => ("page.move", json!({"page":i["p"],"to":3})),
-                "insert-after" => ("page.add", json!({"name":"Colleague","at":5})),
+                "move-before" => ("page.move", json!({"page":i["p"],"before":i["w"]})),
+                "insert-after" => ("page.add", json!({"name":"Colleague"})),
                 "delete-after" => ("page.delete", json!({"page":i["w"]})),
-                "move-after" => ("page.move", json!({"page":i["w"],"to":3})),
+                "move-after" => ("page.move", json!({"page":i["w"],"before":i["v"]})),
                 "rename-target" => ("page.rename", json!({"page":i["q"],"name":"Colleague"})),
                 "delete-target" => ("page.delete", json!({"page":i["q"]})),
-                "move-target" => ("page.move", json!({"page":i["q"],"to":3})),
+                "move-target" => ("page.move", json!({"page":i["q"],"before":i["w"]})),
                 _ => panic!("{change}"),
             };
             b.f.outside(&[step]);
@@ -490,7 +558,7 @@ async fn ungroup_holds_member_locks() {
     let basis = b.f.basis().await;
     b.f.outside(&[("element.lock", json!({"ids":[b.ids["g1"]],"locked":true}))]);
     let before = b.f.file();
-    let answer = b.f.write(basis, "arrange.ungroup", json!({"groupIds":[b.ids["g"]]})).await;
+    let answer = b.f.write(basis, "arrange.ungroup", json!({"ids":[b.ids["g"]]})).await;
     assert!(answer.as_ref().is_err_and(|error| error["error"]["code"] == "conflict"), "{answer:?}");
     assert_eq!(b.f.file(), before);
     b.f.shutdown().await;
@@ -500,9 +568,9 @@ async fn ungroup_holds_member_locks() {
 fn ungroup_refuses_a_locked_member_without_writing() {
     let b = Board::new();
     let mut doc = b.f.doc();
-    doc.execute("element.lock", json!({"ids":[b.ids["g1"]],"locked":true})).unwrap();
+    exec(&mut doc, "element.lock", json!({"ids":[b.ids["g1"]],"locked":true})).unwrap();
     let before = doc.session().replica().state_json().unwrap();
-    let answer = doc.execute("arrange.ungroup", json!({"groupIds":[b.ids["g"]]}));
+    let answer = exec(&mut doc, "arrange.ungroup", json!({"ids":[b.ids["g"]]}));
     assert!(answer.as_ref().is_err_and(|error| error.contains("locked")), "{answer:?}");
     assert_eq!(doc.session().replica().state_json().unwrap(), before);
 }
@@ -510,7 +578,7 @@ fn ungroup_refuses_a_locked_member_without_writing() {
 // Each dependent column really changes a member of this command's own group or mind map.
 // The second scope is on the other page. These expectations predate this supplement's run.
 const DEPENDENTS: &[(&str, &str, &str, &str)] = &[
-    ("group-delta", "element.move", "g1", "AADRRAARRC"),
+    ("group-delta", "element.transform", "g1", "AADRRAARRC"),
     ("ungroup", "arrange.ungroup", "g1", "AADAAAARRC"),
     ("map-layout", "layout.mindmap", "n", "AADRRCAAAC"),
     ("map-child-node", "mindmap.addChild", "n", "AADRRCAARC"),
@@ -533,9 +601,9 @@ async fn own_dependencies(waiting: bool) {
                 let mut b = Board::new();
                 if *name == "map-collapse" {
                     let mut doc = b.f.doc();
-                    let added = doc.execute("mindmap.addChild", json!({"node":b.ids["n"],"text":"Grandchild"})).unwrap();
-                    b.ids.insert("nn", added["node"].clone());
-                    b.ids.insert("nn-edge", added["created"][0].clone());
+                    let added = exec(&mut doc, "mindmap.addChild", json!({"id":b.ids["n"],"text":"Grandchild"})).unwrap();
+                    b.ids.insert("nn", added["id"].clone());
+                    b.ids.insert("nn-edge", branch_of(&doc, &added["id"]));
                     std::fs::write(b.f.dir.path().join("Test.kboard"), doc.save(None).unwrap()).unwrap();
                 }
                 let p = params(&b, &row);
@@ -601,7 +669,7 @@ async fn z_indexes(waiting: bool) {
             }
             let b = Board::new();
             let doc = b.f.doc();
-            let from = doc.model().pages()[0].elements.iter().position(|id| Some(id.as_str()) == b.ids["c"].as_str()).unwrap();
+            let from = doc.model().pages()[0].elements.iter().position(|id| id.as_str() == bare(&b.ids["c"])).unwrap();
             let ops = json!([{"op":"list.move","target":b.ids["p"],"field":"elements","from":from,"to":from+2}]);
             let basis = b.f.basis().await;
             b.change(role, change);
@@ -652,15 +720,15 @@ async fn named_targets_and_content_extremes(waiting: bool) {
             let mut b = Board::new();
             if role == "extreme" {
                 let mut doc = b.f.doc();
-                let added = doc
-                    .execute(
-                        "element.add",
-                        json!({"page":b.ids["p"],"elements":[
-                            {"kind":"shape","position":[5000,-500],"size":[300,100],"text":"Extreme"}
-                        ]}),
-                    )
-                    .unwrap();
-                b.ids.insert("extreme", added["created"][0].clone());
+                let added = exec(
+                    &mut doc,
+                    "element.add",
+                    json!({"page":b.ids["p"],"elements":[
+                        {"kind":"shape","frame":{"x":5000,"y":-500,"width":300,"height":100},"text":"Extreme"}
+                    ]}),
+                )
+                .unwrap();
+                b.ids.insert("extreme", added["ids"][0].clone());
                 std::fs::write(b.f.dir.path().join("Test.kboard"), doc.save(None).unwrap()).unwrap();
             }
             let p = params(&b, &row);
@@ -692,21 +760,12 @@ async fn new_point_candidates_matrix() {
         b.f.outside(&[(
             "element.add",
             json!({"page":b.ids["p"],"elements":[
-                {"kind":kind,"position":[1500,400],"size":[200,200],"text":"Candidate"}
+                {"kind":kind,"frame":{"x":1500,"y":400,"width":200,"height":200},"text":"Candidate"}
             ]}),
         )]);
         let doc = b.f.doc();
-        let candidate = doc
-            .model()
-            .pages()
-            .iter()
-            .find(|page| page.id.as_str() == b.ids["p"].as_str().unwrap())
-            .unwrap()
-            .elements
-            .last()
-            .unwrap()
-            .as_str()
-            .to_owned();
+        let candidate =
+            doc.model().pages().iter().find(|page| page.id.as_str() == bare(&b.ids["p"])).unwrap().elements.last().unwrap().as_str().to_owned();
         let row = Row { name: "point-frame", command: "element.move", expected: [""; 4] };
         let p = params(&b, &row);
         let basis = b.f.basis().await;

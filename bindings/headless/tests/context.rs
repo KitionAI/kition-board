@@ -32,7 +32,12 @@ fn open(name: &str) -> (Headless<BoardDocument>, String, std::path::PathBuf) {
     let mut board = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
     let first = board.model().pages()[0].id.as_str().to_owned();
     board.execute("page.rename", json!({ "page": first, "name": "Plan" })).unwrap();
-    board.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [0, 0], "text": "Start" }] })).unwrap();
+    board
+        .execute(
+            "element.add",
+            json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 100 }, "text": "Start" }] }),
+        )
+        .unwrap();
     for name in ["Ideas", "Later"] {
         board.execute("page.add", json!({ "name": name })).unwrap();
     }
@@ -70,7 +75,7 @@ fn counts(kit: &mut Headless<BoardDocument>, id: &str) -> Vec<(String, u64)> {
 }
 
 fn shape() -> Value {
-    json!({ "elements": [{ "kind": "shape", "position": [400, 100], "text": "New" }] })
+    json!({ "elements": [{ "kind": "shape", "frame": { "x": 400, "y": 100, "width": 160, "height": 100 }, "text": "New" }] })
 }
 
 #[test]
@@ -78,8 +83,8 @@ fn what_an_agent_reads_of_the_board_leaves_out_the_page_the_editor_shows() {
     let (mut kit, id, root) = open("reads");
     let before = kit.describe(&id).unwrap().state;
     let ideas = page_id(&mut kit, &id, "Ideas");
-    // The person goes to another page.
-    run(&mut kit, &id, "page.activate", json!({ "page": ideas }), Origin::User);
+    // The person goes to another page (the editor names it by its replica id).
+    run(&mut kit, &id, "page.activate", json!({ "page": ideas.strip_prefix("page:").unwrap() }), Origin::User);
     let moved = kit.describe(&id).unwrap().state;
     assert_eq!(moved, before, "the shown page changed what the agent reads of the board");
     let shown = Value::Object(moved);
@@ -201,13 +206,13 @@ fn the_agents_commands_say_what_they_read_and_the_view_the_render_takes() {
     assert!(params("element.style").get("x-khp-reads").is_none());
     assert_eq!(params("element.style")["properties"]["ids"]["x-khp-role"], "targets");
     assert_eq!(params("element.setText")["properties"]["id"]["x-khp-role"], "targets");
-    assert_eq!(params("arrange.ungroup")["properties"]["groupIds"]["x-khp-role"], "targets");
-    assert_eq!(params("mindmap.addChild")["properties"]["node"]["x-khp-role"], "targets");
-    assert_eq!(params("layout.mindmap")["properties"]["root"]["x-khp-role"], "targets");
+    assert_eq!(params("arrange.ungroup")["properties"]["ids"]["x-khp-role"], "targets");
+    assert_eq!(params("mindmap.addChild")["properties"]["id"]["x-khp-role"], "targets");
+    assert_eq!(params("layout.mindmap")["properties"]["id"]["x-khp-role"], "targets");
     assert_eq!(params("frame.add")["properties"]["children"]["x-khp-role"], "object", "the children resolve live Element UUIDs");
     assert!(params("file.render").get("x-khp-reads").is_none());
     let mut view = params("file.render")["properties"]["target"]["properties"].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
     view.sort();
-    assert_eq!(view, ["area", "frame", "objectId", "page"]);
+    assert_eq!(view, ["area", "frame", "id", "objectId", "page"]);
     let _ = std::fs::remove_dir_all(root);
 }

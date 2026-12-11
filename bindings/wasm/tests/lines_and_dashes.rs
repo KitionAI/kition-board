@@ -8,7 +8,10 @@ use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
 fn created(value: &Value) -> Vec<String> {
-    value["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    value
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| value["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 /// Whether board point (x, y) is drawn dark.
@@ -28,8 +31,8 @@ fn a_tall_line_is_vertical() {
     doc.execute(
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "shapeKind": "line", "position": [100, 100], "size": [20, 300], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
-            { "kind": "shape", "shapeKind": "line", "position": [300, 100], "size": [300, 20], "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
+            { "kind": "shape", "shapeKind": "line", "frame": { "x": 100, "y": 100, "width": 20, "height": 300 }, "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
+            { "kind": "shape", "shapeKind": "line", "frame": { "x": 300, "y": 100, "width": 300, "height": 20 }, "strokeColor": { "rgb": "#000000" }, "strokeSize": "large" },
         ] }),
     )
     .unwrap();
@@ -60,7 +63,7 @@ fn strokes_take_a_dash_style() {
     // Dashed: along the line, ink and gaps.
     let along: Vec<bool> = (0..300).map(|i| dark(&doc, 150.0 + f64::from(i), 300.0)).collect();
     assert!(along.iter().any(|d| *d) && along.iter().any(|d| !*d), "a dashed stroke has gaps");
-    doc.execute("element.set", json!({ "id": id, "set": { "dashStyle": "solid" } })).unwrap();
+    doc.execute("element.style", json!({ "ids": [id], "style": { "dashStyle": "solid" } })).unwrap();
     assert!(!fragment(&doc, &id).contains("stroke-dasharray"));
     assert!((0..300).all(|i| dark(&doc, 150.0 + f64::from(i), 300.0)), "a solid stroke has none");
 }

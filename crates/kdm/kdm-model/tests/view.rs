@@ -40,6 +40,38 @@ fn bound_ends_are_derived_from_the_target() {
     assert!(!file::repair_once(&mut replica).unwrap(), "no repair transaction after the move");
 }
 
+/// A box's registers are each their own value (design note 1.3): a move by one writer
+/// (`position`) and a resize by another (`size`), made at once, both apply, and the box is the
+/// moved corner with the new size; two moves of the same element collide instead of mixing.
+#[test]
+fn a_concurrent_move_and_resize_both_apply() {
+    let mut a = board();
+    let page = first_page(&a);
+    let target = write(&mut a, |tx| Ok(add(tx, &page, shape(100.0, 100.0, 100.0, 50.0))));
+    let parted = a.version();
+    let mut b = fork(&a);
+    let mut c = fork(&a);
+    write(&mut a, |tx| {
+        tx.set(&target, "position", json!({ "x": 300, "y": 40 }))?;
+        Ok(())
+    });
+    write(&mut b, |tx| {
+        tx.set(&target, "size", json!({ "width": 220, "height": 130 }))?;
+        Ok(())
+    });
+    a.merge_changes(&b.export_changes(&parted).unwrap(), &person()).unwrap();
+    let element = a.model().element(&target).unwrap();
+    assert_eq!(element.position, Some(Point::new(300.0, 40.0)), "the move applies");
+    assert_eq!(element.size, Some(kition_board_kdm::Size::new(220.0, 130.0)), "and so does the resize");
+    // Another move of the same element at the same time collides on `position`.
+    write(&mut c, |tx| {
+        tx.set(&target, "position", json!({ "x": 0, "y": 0 }))?;
+        Ok(())
+    });
+    let conflicts = a.replica().merge_conflicts(&c.export_changes(&parted).unwrap()).unwrap();
+    assert!(!conflicts.is_empty(), "two moves collide rather than mix");
+}
+
 /// An end bound to an element on another page, or a deleted one, uses its stored point.
 #[test]
 fn ends_bound_to_nothing_readable_use_the_stored_point() {

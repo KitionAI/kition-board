@@ -22,7 +22,10 @@ fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
 }
 
 fn created(answer: &Value) -> Vec<String> {
-    answer["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    answer
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| answer["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 fn fragment(doc: &BoardDocument, id: &str) -> Value {
@@ -43,9 +46,9 @@ fn a_fixed_width_text_wraps_and_its_box_holds_its_lines() {
         &mut doc,
         "element.add",
         json!({ "elements": [
-            { "kind": "text", "position": [0, 0], "size": [160, 25], "text": WORDS },
-            { "kind": "text", "position": [0, 400], "text": WORDS },
-            { "kind": "text", "position": [400, 0], "size": [300, 200], "text": "short" },
+            { "kind": "text", "frame": { "x": 0, "y": 0, "width": 160, "height": 25 }, "text": WORDS },
+            { "kind": "text", "frame": { "x": 0, "y": 400 }, "text": WORDS },
+            { "kind": "text", "frame": { "x": 400, "y": 0, "width": 300, "height": 200 }, "text": "short" },
         ] }),
     ));
     let fixed = fragment(&doc, &ids[0]);
@@ -74,11 +77,15 @@ fn a_fixed_width_text_wraps_and_its_box_holds_its_lines() {
 #[test]
 fn a_bound_end_follows_a_fixed_width_text_as_it_grows() {
     let mut doc = board();
-    let text =
-        created(&run(&mut doc, "element.add", json!({ "elements": [{ "kind": "text", "position": [0, 0], "size": [160, 25], "text": "One" }] })))[0]
-            .clone();
+    let text = created(&run(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "text", "frame": { "x": 0, "y": 0, "width": 160, "height": 25 }, "text": "One" }] }),
+    ))[0]
+        .clone();
     let connector =
-        created(&run(&mut doc, "connector.add", json!({ "from": { "element": text, "anchor": [0.5, 1] }, "to": { "point": [80, 800] } })))[0].clone();
+        created(&run(&mut doc, "connector.add", json!({ "start": { "element": text, "anchor": [0.5, 1] }, "end": { "point": [80, 800] } })))[0]
+            .clone();
     let start = |doc: &BoardDocument| {
         let stored = End::parse(&doc.session().replica().get(&ObjectId::from_string(&connector), "start").unwrap()).unwrap().point;
         let element = doc.model().element(&ObjectId::from_string(&connector)).unwrap().clone();
@@ -100,9 +107,9 @@ fn fragments_say_where_their_text_is_laid_out() {
         &mut doc,
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "position": [0, 0], "size": [200, 100], "text": "Idea", "fontSize": 24 },
-            { "kind": "shape", "position": [300, 0], "size": [200, 100], "shapeStyle": "sticky" },
-            { "kind": "text", "position": [0, 300], "text": "Notes", "align": "center" },
+            { "kind": "shape", "frame": { "x": 0, "y": 0, "width": 200, "height": 100 }, "text": "Idea", "fontSize": 24 },
+            { "kind": "shape", "frame": { "x": 300, "y": 0, "width": 200, "height": 100 }, "shapeStyle": "sticky" },
+            { "kind": "text", "frame": { "x": 0, "y": 300 }, "text": "Notes", "align": "center" },
         ] }),
     ));
     let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 600, "y": 0, "width": 300, "height": 200 }, "text": "Plan" }));
@@ -125,7 +132,7 @@ fn fragments_say_where_their_text_is_laid_out() {
     assert!(title["area"][3].as_f64().unwrap() <= 0.0, "a frame's title is above it: {title}");
     // A connector's label: centred on the middle of its route, wrapping at 200, in world coordinates.
     let connector =
-        created(&run(&mut doc, "connector.add", json!({ "from": { "point": [0, 600] }, "to": { "point": [400, 600] }, "text": "Yes" })))[0].clone();
+        created(&run(&mut doc, "connector.add", json!({ "start": { "point": [0, 600] }, "end": { "point": [400, 600] }, "text": "Yes" })))[0].clone();
     let label = fragment(&doc, &connector);
     assert_eq!(label["frame"], "world");
     assert_eq!(label["text"]["area"], json!([100.0, 591.25, 300.0, 608.75]), "{label}");

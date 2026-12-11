@@ -24,23 +24,27 @@ impl Fixture {
     pub fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let mut doc = BoardDocument::create("Test.kboard", 1920, 1080).unwrap();
-        let page = json!(doc.model().pages()[0].id.as_str());
+        let page = json!(format!("page:{}", doc.model().pages()[0].id.as_str()));
         let made = doc
             .execute(
                 "element.add",
                 json!({"elements":[
-                    {"kind":"shape","position":[0,0],"text":"A"},
-                    {"kind":"shape","position":[300,0],"text":"B"},
-                    {"kind":"shape","position":[30,430],"text":"Child"}
+                    {"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100},"text":"A"},
+                    {"kind":"shape","frame":{"x":300,"y":0,"width":160,"height":100},"text":"B"},
+                    {"kind":"shape","frame":{"x":30,"y":430,"width":160,"height":100},"text":"Child"}
                 ]}),
             )
             .unwrap();
-        let (a, b, child) = (made["created"][0].clone(), made["created"][1].clone(), made["created"][2].clone());
+        let (a, b, child) = (made["ids"][0].clone(), made["ids"][1].clone(), made["ids"][2].clone());
         let frame = doc
             .execute("frame.add", json!({"frame": { "x": 0, "y": 400, "width": 500, "height": 300 },"children":[child],"text":"Frame"}))
             .unwrap()["id"]
             .clone();
-        let other_page = doc.execute("page.add", json!({"name":"Other"})).unwrap()["page"].clone();
+        let other_page = doc.execute("page.add", json!({"name":"Other"})).unwrap()["id"].clone();
+        // As an agent reads them: `shape:…`, `page:…`.
+        let shape = |id: Value| json!(format!("shape:{}", id.as_str().unwrap()));
+        let (a, b, child, frame) = (shape(a), shape(b), shape(child), shape(frame));
+        let other_page = json!(format!("page:{}", other_page.as_str().unwrap()));
         std::fs::write(dir.path().join("Test.kboard"), doc.save(None).unwrap()).unwrap();
         let definition = KitDefinition::from_manifest_text(include_str!("../../../../kit.json")).unwrap();
         let kits = KitManager::new(Some(dir.path().to_path_buf()), vec![(definition, Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-board"))))]);
@@ -54,11 +58,12 @@ impl Fixture {
         BoardDocument::open("Test.kboard", &self.file()).unwrap()
     }
 
-    /// A separate actor opens the current file and really replaces its bytes between calls.
+    /// A separate actor opens the current file and really replaces its bytes between calls: the
+    /// editor's commands, which name objects by their replica ids (the typed ids are read as them).
     pub fn outside(&self, steps: &[(&str, Value)]) {
         let mut doc = self.doc();
         for (command, params) in steps {
-            doc.execute(command, params.clone()).unwrap();
+            doc.execute(command, untyped(params)).unwrap();
         }
         std::fs::write(self.dir.path().join("Test.kboard"), doc.save(None).unwrap()).unwrap();
     }
@@ -89,7 +94,47 @@ impl Fixture {
     }
 }
 
+/// `value` with every `shape:…` and `page:…` id as the replica id it names.
+pub fn untyped(value: &Value) -> Value {
+    match value {
+        Value::String(text) => json!(text.strip_prefix("shape:").or_else(|| text.strip_prefix("page:")).unwrap_or(text)),
+        Value::Array(items) => Value::Array(items.iter().map(untyped).collect()),
+        Value::Object(map) => Value::Object(map.iter().map(|(key, value)| (key.clone(), untyped(value))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// A replica id as an agent reads it: an element's `shape:…`.
+pub fn shape_id(id: &Value) -> Value {
+    json!(format!("shape:{}", id.as_str().unwrap()))
+}
+
+/// A replica id as an agent reads it: a page's `page:…`.
+pub fn page_id(id: &Value) -> Value {
+    json!(format!("page:{}", id.as_str().unwrap()))
+}
+
+/// `id` as the replica names it.
+pub fn bare(id: &Value) -> String {
+    untyped(id).as_str().unwrap().to_owned()
+}
+
 pub fn conflict(answer: &Value, id: &Value, reason: &str) {
     assert_eq!(answer["error"]["code"], "conflict", "{answer}");
     assert!(answer["conflicts"].as_array().unwrap().iter().any(|item| item["id"] == *id && item["reason"] == reason), "{answer}");
+}
+
+/// `element.reparent`'s parameters that put `id` into `parent` where it is in the stacking order:
+/// just behind the element now in front of it (`before`), as a new parent alone does not reorder.
+pub fn in_place(doc: &BoardDocument, id: &Value, parent: &Value) -> Value {
+    let bare_id = bare(id);
+    let object = kition_kit::kdm::ObjectId::from_string(&bare_id);
+    let page = doc.model().page_of(&object).unwrap().clone();
+    let moving = doc.model().with_descendants(&object);
+    let at = page.elements.iter().position(|item| item.as_str() == bare_id).unwrap();
+    let mut params = json!({"ids":[id],"parent":parent});
+    if let Some(next) = page.elements.iter().skip(at + 1).find(|item| !moving.contains(item)) {
+        params["before"] = json!(format!("shape:{}", next.as_str()));
+    }
+    params
 }

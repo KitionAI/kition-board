@@ -22,8 +22,8 @@ const which = process.argv[2] ?? 'chromium'
 const h = await open(which)
 const { page, kit, mod, step, until, board, ai, screen, boxOf, centre, drawnBox, testid, cursorAt, selection, tool, editorOpen, storedOne, near, sameBox, fmt, fresh, drag } = h
 
-const RECT = { kind: 'shape', position: { x: 200, y: 200 }, size: { width: 160, height: 100 } }
-const NOTE = { kind: 'shape', shapeStyle: 'sticky', position: { x: 520, y: 200 }, size: { width: 180, height: 140 } }
+const RECT = { kind: 'shape', frame: { x: 200, y: 200, width: 160, height: 100 } }
+const NOTE = { kind: 'shape', shapeStyle: 'sticky', frame: { x: 520, y: 200, width: 180, height: 140 } }
 const gestureNow = () => board(() => window.kitBoard.gesture())
 const overlayNow = () => board(() => window.kitBoard.overlay())
 const transformOf = (id) => board((id) => document.querySelector(`[data-testid="board-elements"] [data-id="${id}"]`)?.getAttribute('transform') ?? '', id)
@@ -53,7 +53,7 @@ await h.run([
   ['focus-agent', async () => {
     await board(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
     const pageId = (await h.inspect()).page
-    await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', position: { x: 4000, y: 4000 }, size: { width: 80, height: 60 } }] } }])
+    await ai([{ command: 'element.add', params: { page: pageId, elements: [{ kind: 'shape', frame: { x: 4000, y: 4000, width: 80, height: 60 } }] } }])
     await page.waitForTimeout(300)
     await page.keyboard.press('a')
     step("after an agent's edit, A picks the connector without a click", await until(async () => (await tool()) === 'connector', 20), `tool ${await tool()}`)
@@ -156,7 +156,7 @@ await h.run([
       during && during.x0 > before.x0 + 100 && back && near(back.x0, during.x0 - 120, 3) && state.gesture == null && !state.captured && near(stored?.position?.x, 200, 0.01) && near(stored?.position?.y, 200, 0.01),
       `during ${fmt(during)}, after Escape ${fmt(back)}, ${JSON.stringify(state)}, stored ${JSON.stringify(stored?.position)}`,
     )
-    const [, other] = await fresh([RECT, { kind: 'shape', position: { x: 600, y: 200 }, size: { width: 120, height: 80 } }])
+    const [, other] = await fresh([RECT, { kind: 'shape', frame: { x: 600, y: 200, width: 120, height: 80 } }])
     await page.mouse.click((await centre(other)).x, (await centre(other)).y)
     await until(async () => (await selection())[0] === other)
     const empty = await screen(100, 600)
@@ -332,7 +332,7 @@ await h.run([
   }],
   // Shift+0 is 100%, Shift+1 fits everything, Shift+2 the selection.
   ['zoom-keys', async () => {
-    const [a, b] = await fresh([RECT, { kind: 'shape', position: { x: 2600, y: 1800 }, size: { width: 160, height: 100 } }])
+    const [a, b] = await fresh([RECT, { kind: 'shape', frame: { x: 2600, y: 1800, width: 160, height: 100 } }])
     await board(() => window.kitBoard.setViewport({ x: 0, y: 0, zoom: 2 }))
     await page.keyboard.press('Shift+Digit0')
     step('Shift+0 zooms to 100%', await until(async () => (await board(() => window.kitBoard.viewport().zoom)) === 1, 20), JSON.stringify(await board(() => window.kitBoard.viewport())))
@@ -362,10 +362,10 @@ await h.run([
   ['hit-rules', async () => {
     const [filled, outer, inner, locked, other] = await fresh([
       RECT,
-      { kind: 'shape', position: { x: 500, y: 150 }, size: { width: 300, height: 260 }, fillStyle: 'none' },
-      { kind: 'shape', position: { x: 560, y: 200 }, size: { width: 120, height: 100 }, fillStyle: 'none' },
-      { kind: 'shape', position: { x: 200, y: 450 }, size: { width: 200, height: 120 } },
-      { kind: 'shape', position: { x: 260, y: 640 }, size: { width: 80, height: 60 } },
+      { kind: 'shape', frame: { x: 500, y: 150, width: 300, height: 260 }, fillStyle: 'none' },
+      { kind: 'shape', frame: { x: 560, y: 200, width: 120, height: 100 }, fillStyle: 'none' },
+      { kind: 'shape', frame: { x: 200, y: 450, width: 200, height: 120 } },
+      { kind: 'shape', frame: { x: 260, y: 640, width: 80, height: 60 } },
     ])
     await ai([{ command: 'element.lock', params: { ids: [locked], locked: true } }])
     await page.waitForTimeout(300)
@@ -398,16 +398,16 @@ await h.run([
   ['multi-look', async () => {
     const [a, b, n1, n2] = await fresh([
       RECT,
-      { kind: 'shape', shapeKind: 'ellipse', position: { x: 500, y: 200 }, size: { width: 160, height: 100 } },
-      { kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', position: { x: 200, y: 450 }, size: { width: 160, height: 60 } },
-      { kind: 'shape', shapeStyle: 'mindNode', position: { x: 460, y: 450 }, size: { width: 160, height: 60 } },
+      { kind: 'shape', shapeKind: 'ellipse', frame: { x: 500, y: 200, width: 160, height: 100 } },
+      { kind: 'shape', shapeStyle: 'mindNode', mindMapDirection: 'right', frame: { x: 200, y: 450, width: 160, height: 60 } },
+      { kind: 'shape', shapeStyle: 'mindNode', frame: { x: 460, y: 450, width: 160, height: 60 } },
     ])
     const made = await ai([
-      { command: 'connector.add', params: { page: await pageNow(), from: { element: a }, to: { element: b } } },
-      { command: 'connector.add', params: { page: await pageNow(), from: { element: n1 }, to: { element: n2 } } },
+      { command: 'connector.add', params: { page: await pageNow(), start: { element: a }, end: { element: b } } },
+      { command: 'connector.add', params: { page: await pageNow(), start: { element: n1 }, end: { element: n2 } } },
     ])
-    const line = made.completed[0].result.created[0]
-    const branch = made.completed[1].result.created[0]
+    const line = made.completed[0].result.id
+    const branch = made.completed[1].result.id
     await until(async () => (await h.shown()).includes(line) && (await h.shown()).includes(branch))
     await marquee({ x: 150, y: 150 }, { x: 700, y: 350 })
     await until(async () => (await selection()).length === 3)
@@ -440,7 +440,7 @@ await h.run([
   // Cmd/Ctrl encloses (also switched mid-drag), Shift adds, a frame only whole; a drag on
   // a frame's empty inside is a marquee.
   ['marquee-modes', async () => {
-    const [a, b, c] = await fresh([RECT, { ...RECT, position: { x: 500, y: 200 } }, { kind: 'shape', position: { x: 260, y: 470 }, size: { width: 120, height: 80 } }])
+    const [a, b, c] = await fresh([RECT, { ...RECT, position: { x: 500, y: 200 } }, { kind: 'shape', frame: { x: 260, y: 470, width: 120, height: 80 } }])
     const framed = await ai([{ command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 420, width: 440, height: 220 }, text: 'Box', children: [c] } }])
     const frame = framed.completed[0].result.id
     await until(async () => (await h.shown()).includes(frame))
@@ -627,8 +627,8 @@ await h.run([
   // Rule 8: the hover outline of a connector follows its real route.
   ['hover-route', async () => {
     const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
-    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), from: { element: a, anchor: [1, 0.5] }, to: { element: b, anchor: [0, 0.5] }, connectorKind: 'elbow' } }])
-    const elbow = made.completed[0].result.created[0]
+    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), start: { element: a, anchor: [1, 0.5] }, end: { element: b, anchor: [0, 0.5] }, style: { connectorKind: 'elbow' } } }])
+    const elbow = made.completed[0].result.id
     await until(async () => (await h.shown()).includes(elbow))
     const route = (await board((id) => window.kitBoard.routes({ connectors: [{ id }] }), elbow))[0]
     const corners = route?.points ?? []
@@ -705,7 +705,7 @@ await h.run([
   // A frame's title shows the move cursor and drags the frame; a double-click on
   // it renames the frame; an untitled frame says where its title goes and takes a name there.
   ['frame-title', async () => {
-    const [c] = await fresh([{ kind: 'shape', position: { x: 260, y: 380 }, size: { width: 120, height: 80 } }])
+    const [c] = await fresh([{ kind: 'shape', frame: { x: 260, y: 380, width: 120, height: 80 } }])
     const framed = await ai([
       { command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 300, width: 400, height: 260 }, text: 'Plan', children: [c] } },
       { command: 'frame.add', params: { page: await pageNow(), frame: { x: 760, y: 300, width: 300, height: 200 } } },
@@ -875,8 +875,8 @@ await h.run([
     await page.keyboard.press('Enter')
     step('with one shape selected, ? types too (the shortcuts stay shut)', question === '?' && help === 0 && (await until(async () => (await storedOne(other))?.text === '?')), `box ${JSON.stringify(question)}, shortcuts ${help}`)
     await page.keyboard.press('Escape')
-    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), from: { point: [200, 500] }, to: { point: [600, 500] } } }])
-    const line = made.completed[0].result.created[0]
+    const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), start: { point: [200, 500] }, end: { point: [600, 500] } } }])
+    const line = made.completed[0].result.id
     await until(async () => (await h.shown()).includes(line))
     await clickAt(400, 500)
     await until(async () => same(await selection(), [line]), 20)

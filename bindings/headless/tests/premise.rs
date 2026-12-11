@@ -33,19 +33,28 @@ fn board() -> Vec<u8> {
         .execute(
             "element.add",
             json!({ "elements": [
-                { "kind": "shape", "position": [0, 0], "text": "Plan" },
-                { "kind": "shape", "position": [300, 0], "text": "Build" },
-                { "kind": "shape", "position": [600, 0], "text": "Ship" },
+                { "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 100 }, "text": "Plan" },
+                { "kind": "shape", "frame": { "x": 300, "y": 0, "width": 160, "height": 100 }, "text": "Build" },
+                { "kind": "shape", "frame": { "x": 600, "y": 0, "width": 160, "height": 100 }, "text": "Ship" },
             ] }),
         )
         .unwrap();
-    let (plan, build) = (made["created"][0].clone(), made["created"][1].clone());
-    doc.execute("connector.add", json!({ "from": { "element": plan }, "to": { "element": build } })).unwrap();
-    let inside = doc.execute("element.add", json!({ "elements": [{ "kind": "shape", "position": [40, 440], "text": "Inside" }] })).unwrap();
-    doc.execute("frame.add", json!({ "frame": { "x": 0, "y": 400, "width": 400, "height": 240 }, "text": "Sprint", "children": inside["created"] }))
+    let (plan, build) = (made["ids"][0].clone(), made["ids"][1].clone());
+    doc.execute("connector.add", json!({ "start": { "element": plan }, "end": { "element": build } })).unwrap();
+    let inside = doc
+        .execute(
+            "element.add",
+            json!({ "elements": [{ "kind": "shape", "frame": { "x": 40, "y": 440, "width": 160, "height": 100 }, "text": "Inside" }] }),
+        )
         .unwrap();
-    let ideas = doc.execute("page.add", json!({ "name": "Ideas" })).unwrap()["page"].clone();
-    doc.execute("element.add", json!({ "page": ideas, "elements": [{ "kind": "shape", "position": [0, 0], "text": "Idea" }] })).unwrap();
+    doc.execute("frame.add", json!({ "frame": { "x": 0, "y": 400, "width": 400, "height": 240 }, "text": "Sprint", "children": inside["ids"] }))
+        .unwrap();
+    let ideas = doc.execute("page.add", json!({ "name": "Ideas" })).unwrap()["id"].clone();
+    doc.execute(
+        "element.add",
+        json!({ "page": ideas, "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 100 }, "text": "Idea" }] }),
+    )
+    .unwrap();
     doc.save(None).unwrap()
 }
 
@@ -149,7 +158,7 @@ fn assert_conflict(refused: &Value, id: &str, reason: &str) {
 }
 
 fn style(id: &str, color: &str) -> Value {
-    json!({ "command": "element.style", "on": [id], "params": { "style": { "fillColor": { "preset": color } } } })
+    json!({ "command": "element.style", "params": { "ids": [id], "style": { "fillColor": { "preset": color } } } })
 }
 
 // ---- Receipts name what a call changed by the ids board_query lists ----
@@ -158,7 +167,7 @@ fn style(id: &str, color: &str) -> Value {
 async fn a_receipt_names_exactly_the_changed_element_by_its_id_with_before_and_after() {
     let f = Fixture::new();
     let ship = f.id(0, "Ship").await;
-    let ran = f.ok("run", json!({ "steps": [{ "command": "element.setText", "on": [ship], "params": { "text": "Launch" } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "element.setText", "params": { "id": ship, "text": "Launch" } }] })).await;
     assert_eq!(
         ran["changes"]["changed"],
         json!([{ "id": ship, "type": "Element", "fields": ["text"], "edits": [{ "field": "text", "before": "Ship", "after": "Launch" }] }]),
@@ -174,8 +183,14 @@ async fn a_receipt_names_exactly_the_changed_element_by_its_id_with_before_and_a
         "{ran}"
     );
     // A new element: `created` names it by the id the command answered and board_query lists.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "element.add", "params": { "elements": [{ "kind": "shape", "position": [900, 0], "text": "Review" }] } }] })).await;
-    let made = ran["completed"][0]["result"]["created"][0].as_str().unwrap().to_owned();
+    let page = f.pages().await.0[0]["id"].clone();
+    let ran = f
+        .ok(
+            "run",
+            json!({ "steps": [{ "command": "element.add", "params": { "page": page, "elements": [{ "kind": "shape", "frame": { "x": 900, "y": 0, "width": 160, "height": 100 }, "text": "Review" }] } }] }),
+        )
+        .await;
+    let made = ran["completed"][0]["result"]["ids"][0].as_str().unwrap().to_owned();
     assert_eq!(ids(&ran["changes"]["created"]), std::slice::from_ref(&made), "{ran}");
     assert_eq!(f.id(0, "Review").await, made);
     f.shutdown().await;
@@ -191,7 +206,7 @@ async fn a_deletion_receipt_tells_the_cascade() {
     let connector = elements.iter().find(|element| element["fields"]["kind"] == "connector").unwrap()["id"].as_str().unwrap().to_owned();
     let (plan, frame, inside) = (f.id(0, "Plan").await, f.id(0, "Sprint").await, f.id(0, "Inside").await);
     let page = f.pages().await.0[0]["id"].as_str().unwrap().to_owned();
-    let ran = f.ok("run", json!({ "steps": [{ "command": "element.delete", "on": [plan] }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "edit.delete", "params": { "ids": [plan] } }] })).await;
     assert_eq!(ran["completed"][0]["result"]["deleted"], json!([plan]), "{ran}");
     assert_eq!(ids(&ran["changes"]["deleted"]), std::slice::from_ref(&plan), "{ran}");
     assert_eq!(ran["changes"]["deleted"][0]["at"], json!({ "parent": page, "field": "elements", "index": 0 }), "{ran}");
@@ -202,7 +217,13 @@ async fn a_deletion_receipt_tells_the_cascade() {
     assert_eq!(edit["field"], "start.binding");
     assert_eq!((edit["before"]["target"].clone(), edit["after"].clone()), (json!(plan), Value::Null), "the end is free now: {ran}");
     let reopened = BoardDocument::open("Plan.kboard", &f.file()).unwrap();
-    let saved_end = reopened.model().element(&kition_kit::kdm::ObjectId::from_string(&connector)).unwrap().start.as_ref().unwrap();
+    let saved_end = reopened
+        .model()
+        .element(&kition_kit::kdm::ObjectId::from_string(connector.strip_prefix("shape:").unwrap_or(&connector)))
+        .unwrap()
+        .start
+        .as_ref()
+        .unwrap();
     assert!(saved_end.binding.is_none());
     let original = elements.iter().find(|element| element["id"] == connector).unwrap();
     assert_eq!(
@@ -210,7 +231,7 @@ async fn a_deletion_receipt_tells_the_cascade() {
         [original["fields"]["start"]["point"][0].as_f64().unwrap(), original["fields"]["start"]["point"][1].as_f64().unwrap()],
         "the detached end stays where it was drawn"
     );
-    let ran = f.ok("run", json!({ "steps": [{ "command": "element.delete", "on": [frame] }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "edit.delete", "params": { "ids": [frame] } }] })).await;
     assert_eq!(ids(&ran["changes"]["deleted"]), sorted(vec![frame, inside]), "the frame and what it held: {ran}");
     f.shutdown().await;
 }
@@ -264,8 +285,8 @@ async fn a_failing_later_step_changes_nothing() {
         .refused(
             "run",
             json!({ "steps": [
-                { "command": "element.setText", "on": [ship], "params": { "text": "kept?" } },
-                { "command": "element.add", "params": { "page": "nowhere", "elements": [{ "kind": "shape" }] } }
+                { "command": "element.setText", "params": { "id": ship, "text": "kept?" } },
+                { "command": "element.add", "params": { "page": "page:nowhere", "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 1, "height": 1 } }] } }
             ] }),
         )
         .await;
@@ -318,8 +339,8 @@ async fn ids_from_an_earlier_query_name_the_same_elements_and_pages_after_a_new_
         "run",
         json!({ "steps": [
             { "command": "page.rename", "params": { "page": pages[1]["id"], "name": "Backlog" } },
-            { "command": "page.move", "params": { "page": pages[1]["id"], "to": 0 } },
-            { "command": "element.setText", "on": [ship], "params": { "text": "Saved" } }
+            { "command": "page.move", "params": { "page": pages[1]["id"], "before": pages[0]["id"] } },
+            { "command": "element.setText", "params": { "id": ship, "text": "Saved" } }
         ] }),
     )
     .await;
@@ -335,7 +356,8 @@ async fn ids_from_an_earlier_query_name_the_same_elements_and_pages_after_a_new_
     // The object model and the commands take the earlier ids; the receipt names them.
     let read = f.ok("batch", json!({ "ops": [], "load": [{ "target": ship, "fields": ["kind"] }] })).await;
     assert_eq!(read["loaded"][0]["id"], ship.as_str(), "{read}");
-    let ran = f.ok("run", json!({ "target": { "page": 2 }, "steps": [style(&ship, "blue")] })).await;
+    // The element is named by its id alone, wherever its page is now.
+    let ran = f.ok("run", json!({ "steps": [style(&ship, "blue")] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), [ship], "{ran}");
     f.shutdown().await;
 }
@@ -369,7 +391,7 @@ async fn another_agents_edit_or_deletion_of_my_target_refuses_my_write() {
     assert_eq!(f.file(), before, "nothing changed in the file");
     // Deleted by the other agent: refused as deleted (by the targets parameter as by `on`).
     let basis = revision(&refused);
-    f.by(OTHER, "run", json!({ "steps": [{ "command": "element.delete", "params": { "ids": [target] } }] })).await;
+    f.by(OTHER, "run", json!({ "steps": [{ "command": "edit.delete", "params": { "ids": [target] } }] })).await;
     let gone = f.file();
     let refused =
         f.refused("run", json!({ "basis": basis, "steps": [{ "command": "element.setText", "params": { "id": target, "text": "Mine" } }] })).await;

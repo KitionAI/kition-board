@@ -1,0 +1,22 @@
+format: 1
+id: board.agent.one-way/saved-unchanged
+feature: board.agent.one-way
+intent: >-
+  Each board of the kit's corpus, opened and run with a step that changes nothing, saves to the same bytes and keeps every element id.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-board
+      test: one_way
+      filter: a_board_opened_and_saved_without_a_change_keeps_its_parts_and_ids
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

@@ -18,20 +18,22 @@ async fn property_move_parent_and_uniform_offset_receipt_sizes() {
     let f = Fixture::new();
     let receipt = f.write(f.basis().await, "element.style", json!({"ids":[f.a],"style":{"fillColor": { "preset": "blue" }}})).await.unwrap();
     bytes("one-property", &receipt);
-    let receipt = f.write(f.basis().await, "element.move", json!({"ids":[f.a],"delta":[10,20]})).await.unwrap();
+    let receipt = f.write(f.basis().await, "element.transform", json!({"ids":[f.a],"dx":10,"dy":20})).await.unwrap();
     bytes("one-move", &receipt);
     f.shutdown().await;
     for count in [5, 200] {
         let f = Fixture::new();
-        let elements = (1..count).map(|n| json!({"kind":"shape","parent":f.frame,"position":[f64::from(n)*5.0,450.0]})).collect::<Vec<_>>();
+        let elements = (1..count)
+            .map(|n| json!({"kind":"shape","parent":f.frame,"frame":{"x":f64::from(n)*5.0,"y":450.0,"width":160,"height":100}}))
+            .collect::<Vec<_>>();
         f.outside(&[("element.add", json!({"elements":elements}))]);
-        let receipt = f.write(f.basis().await, "element.move", json!({"ids":[f.frame],"delta":[10,20]})).await.unwrap();
+        let receipt = f.write(f.basis().await, "element.transform", json!({"ids":[f.frame],"dx":10,"dy":20})).await.unwrap();
         assert_eq!(receipt["completed"][0]["result"]["moved"].as_array().unwrap().len(), count as usize + 1);
         bytes(&format!("parent-{count}-children"), &receipt);
         f.shutdown().await;
     }
     let f = Fixture::new();
-    let elements = (0..200).map(|n| json!({"kind":"shape","position":[f64::from(n)*5.0,800.0]})).collect::<Vec<_>>();
+    let elements = (0..200).map(|n| json!({"kind":"shape","frame":{"x":f64::from(n)*5.0,"y":800.0,"width":160,"height":100}})).collect::<Vec<_>>();
     f.outside(&[("element.add", json!({"elements":elements}))]);
     let doc = f.doc();
     let ids = doc
@@ -43,7 +45,7 @@ async fn property_move_parent_and_uniform_offset_receipt_sizes() {
         .map(|element| json!(element.id.as_str()))
         .collect::<Vec<_>>();
     assert_eq!(ids.len(), 200);
-    let receipt = f.write(f.basis().await, "element.move", json!({"ids":ids,"delta":[10,20]})).await.unwrap();
+    let receipt = f.write(f.basis().await, "element.transform", json!({"ids":ids,"dx":10,"dy":20})).await.unwrap();
     bytes("offset-200-objects", &receipt);
     f.shutdown().await;
 }

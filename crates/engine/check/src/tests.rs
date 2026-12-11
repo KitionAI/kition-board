@@ -32,11 +32,11 @@ impl Board {
     }
 
     fn shape(&mut self, x: f64, y: f64, extra: Value) -> String {
-        let mut element = json!({ "kind": "shape", "position": [x, y], "size": [160, 80] });
+        let mut element = json!({ "kind": "shape", "frame": { "x": x, "y": y, "width": 160, "height": 80 } });
         if let (Some(target), Some(extra)) = (element.as_object_mut(), extra.as_object()) {
             target.extend(extra.clone());
         }
-        self.run("element.add", json!({ "elements": [element] }))["created"][0].as_str().unwrap().to_owned()
+        self.run("element.add", json!({ "elements": [element] }))["ids"][0].as_str().unwrap().to_owned()
     }
 
     fn check(&self) -> Vec<Diagnostic> {
@@ -57,7 +57,7 @@ fn a_healthy_board_has_nothing_to_report() {
     let mut board = Board::new();
     let a = board.shape(0.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Start" }));
     let b = board.shape(300.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "End" }));
-    board.run("connector.add", json!({ "from": { "element": a }, "to": { "element": b } }));
+    board.run("connector.add", json!({ "start": { "element": a }, "end": { "element": b } }));
     board.run("frame.add", json!({ "frame": { "x": -40, "y": -40, "width": 540, "height": 240 }, "children": [a, b] }));
     assert_eq!(board.codes(), Vec::<String>::new());
 }
@@ -88,13 +88,13 @@ fn overflowing_overlapping_and_outside_text() {
     board.shape(
         0.0,
         0.0,
-        json!({ "text": "A label far too long to fit inside a small box at all, wrapping onto many many lines", "size": [80, 40] }),
+        json!({ "text": "A label far too long to fit inside a small box at all, wrapping onto many many lines", "frame": { "x": 0, "y": 0, "width": 80, "height": 40 } }),
     );
     board.run(
         "element.add",
         json!({ "elements": [
-        { "kind": "text", "position": [0, 300], "text": "Notes" },
-        { "kind": "text", "position": [10, 305], "text": "More notes" },
+        { "kind": "text", "frame": { "x": 0, "y": 300 }, "text": "Notes" },
+        { "kind": "text", "frame": { "x": 10, "y": 305 }, "text": "More notes" },
     ] }),
     );
     let frame = board.run("frame.add", json!({ "frame": { "x": 500, "y": 0, "width": 200, "height": 200 } }))["id"].as_str().unwrap().to_owned();
@@ -117,7 +117,7 @@ fn connectors_through_nodes_and_dangling_bindings() {
     let b = board.shape(600.0, 0.0, json!({ "text": "B" }));
     let middle = board.shape(300.0, 0.0, json!({ "text": "In the way" }));
     let link =
-        board.run("connector.add", json!({ "from": { "element": a, "anchor": [1, 0.5] }, "to": { "element": b, "anchor": [0, 0.5] } }))["created"][0]
+        board.run("connector.add", json!({ "start": { "element": a, "anchor": [1, 0.5] }, "end": { "element": b, "anchor": [0, 0.5] } }))["id"]
             .as_str()
             .unwrap()
             .to_owned();
@@ -132,7 +132,7 @@ fn connectors_through_nodes_and_dangling_bindings() {
     let dangling: Vec<&Diagnostic> = found.iter().filter(|found| found.code == "board.dangling-binding").collect();
     assert_eq!(dangling.len(), 1, "{found:?}");
     assert_eq!(found[0].code, "board.dangling-binding", "errors come first");
-    assert_eq!(dangling[0].fix.as_ref().unwrap().params.as_ref().unwrap()["terminal"], "end");
+    assert_eq!(dangling[0].fix.as_ref().unwrap().params.as_ref().unwrap()["end"], "end");
     let _ = middle;
 }
 
@@ -141,8 +141,10 @@ fn pictures_without_an_asset_and_cards_without_targets() {
     let mut board = Board::new();
     let hash = "ab".repeat(32);
     let image = json!({ "asset": format!("kition-asset:{hash}"), "mime": "image/png", "size": 67 });
-    let picture =
-        board.run("image.insert", json!({ "image": image, "position": [0, 0], "size": [40, 40] }))["created"][0].as_str().unwrap().to_owned();
+    let picture = board.run("image.insert", json!({ "image": image, "frame": { "x": 0, "y": 0, "width": 40, "height": 40 } }))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     assert_eq!(count(&board.codes(), "board.image-no-asset"), 0, "the picture names its asset; its bytes are the host's");
     // A picture whose `image` is not a reference (a value written around the commands).
     let id = ObjectId::from_string(&picture);
@@ -153,8 +155,8 @@ fn pictures_without_an_asset_and_cards_without_targets() {
     assert_eq!(count(&board.codes(), "board.image-no-asset"), 1);
 
     // A card's target is checked only when files are lent.
-    board.run("card.add", json!({ "file": "plans/Missing.md", "position": [0, 200] }));
-    board.run("card.add", json!({ "url": "https://kition.ai", "position": [400, 200] }));
+    board.run("card.add", json!({ "file": "plans/Missing.md", "frame": { "x": 0, "y": 200, "width": 320, "height": 200 } }));
+    board.run("card.add", json!({ "url": "https://kition.ai", "frame": { "x": 400, "y": 200, "width": 320, "height": 200 } }));
     assert_eq!(count(&board.codes(), "board.card-target-missing"), 0, "nothing lent: unknown, not missing");
     let root = std::env::temp_dir().join(format!("kition-board-check-{}", std::process::id()));
     std::fs::create_dir_all(root.join("plans")).unwrap();

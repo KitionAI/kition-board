@@ -24,9 +24,26 @@ pub fn reads(id: &str) -> &'static [EditorState] {
 /// (`id`, `node`, `root`) or a list (`ids`, `groupIds`), as the command's schema types it.
 pub fn targets(id: &str) -> Option<&'static str> {
     Some(match id {
-        "element.delete" | "element.move" | "element.rotate" | "element.style" | "element.getStyle" | "element.duplicate" | "element.reorder"
-        | "element.lock" | "arrange.group" | "edit.copy" | "layout.align" | "layout.distribute" | "layout.stack" | "layout.apply" => "ids",
-        "arrange.ungroup" => "groupIds",
+        "edit.delete"
+        | "element.move"
+        | "element.rotate"
+        | "element.style"
+        | "element.getStyle"
+        | "edit.duplicate"
+        | "element.transform"
+        | "element.reparent"
+        | "arrange.bringToFront"
+        | "arrange.bringForward"
+        | "arrange.sendBackward"
+        | "arrange.sendToBack"
+        | "element.lock"
+        | "arrange.group"
+        | "arrange.ungroup"
+        | "edit.copy"
+        | "arrange.align"
+        | "arrange.distribute"
+        | "layout.stack"
+        | "layout.apply" => "ids",
         "element.set"
         | "element.resize"
         | "element.setText"
@@ -37,8 +54,7 @@ pub fn targets(id: &str) -> Option<&'static str> {
         | "connector.setWaypoints"
         | "card.setTarget"
         | "image.setAlt" => "id",
-        "mindmap.addChild" | "mindmap.addSibling" | "mindmap.collapse" | "mindmap.setDirection" | "mindmap.move" => "node",
-        "layout.mindmap" => "root",
+        "mindmap.addChild" | "mindmap.addSibling" | "mindmap.collapse" | "mindmap.setDirection" | "mindmap.move" | "layout.mindmap" => "id",
         _ => return None,
     })
 }
@@ -52,11 +68,11 @@ const PASTE_TYPES: &[(&str, &[&str])] =
 
 /// `connector.getRoute` reads stored connectors, the elements their new ends attach to and the
 /// elements it takes as moved; it writes nothing.
-const ROUTE: &[&str] = &["connectors[].id", "connectors[].from.element", "connectors[].to.element", "move.ids"];
+const ROUTE: &[&str] = &["connectors[].id", "connectors[].start.element", "connectors[].end.element", "move.ids"];
 const ROUTE_TYPES: &[(&str, &[&str])] = &[
     ("connectors[].id", &["Element"]),
-    ("connectors[].from.element", &["Element"]),
-    ("connectors[].to.element", &["Element"]),
+    ("connectors[].start.element", &["Element"]),
+    ("connectors[].end.element", &["Element"]),
     ("move.ids", &["Element"]),
 ];
 
@@ -64,21 +80,22 @@ pub fn objects(id: &str) -> &'static [&'static str] {
     match id {
         "edit.paste" => PASTE,
         "element.add" => &["page", "elements[].parent"],
-        "element.set" => &["set.parent"],
+        "edit.duplicate" => &["page"],
+        "element.reparent" => &["parent", "before"],
         "element.resize" => &["ids"],
         "frame.add" => &["page", "children"],
-        "connector.add" => &["page", "from.element", "to.element"],
+        "connector.add" => &["page", "start.element", "end.element"],
         "connector.bind" => &["to.element"],
         "connector.getRoute" => ROUTE,
-        "mindmap.move" => &["parent"],
-        "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.move"
-        | "page.activate" | "diagram.add" | "diagram.import" | "layout.apply" => &["page"],
+        "mindmap.move" => &["parent", "before"],
+        "page.add" => &["before"],
+        "page.move" => &["page", "before"],
+        "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.activate"
+        | "diagram.add" | "diagram.import" | "layout.apply" => &["page"],
         "file.export" => &["frame"],
         "file.render" => &["target.frame", "target.objectId"],
         "comment.add" => COMMENT_ANCHOR,
-        "comment.move" => &["id", "anchor.ids", "anchor.page"],
-        "comment.reply" | "comment.resolve" => &["id"],
-        "comment.edit" | "comment.delete" => &["id", "comment"],
+        "comment.move" => COMMENT_ANCHOR,
         _ => &[],
     }
 }
@@ -86,9 +103,6 @@ pub fn objects(id: &str) -> &'static [&'static str] {
 /// A comment anchor names elements and a page (`crate::comments::anchor`).
 const COMMENT_ANCHOR: &[&str] = &["anchor.ids", "anchor.page"];
 const COMMENT_ANCHOR_TYPES: &[(&str, &[&str])] = &[("anchor.ids", &["Element"]), ("anchor.page", &["Page"])];
-/// The thread a comment command acts on, and the comment of it.
-const THREAD: (&str, &[&str]) = ("id", &["CommentThread"]);
-const COMMENT: (&str, &[&str]) = ("comment", &["Comment"]);
 
 /// Types follow what the resolver accepts. Frames, groups and mind-map nodes are all Element
 /// records. A render's integer page is an ordinal; its UUID string is typed but not marked as
@@ -96,29 +110,29 @@ const COMMENT: (&str, &[&str]) = ("comment", &["Comment"]);
 pub fn object_types(id: &str) -> &'static [(&'static str, &'static [&'static str])] {
     match id {
         "element.add" => &[("page", &["Page"]), ("elements[].parent", &["Element"])],
-        "element.set" => &[("id", &["Element"]), ("set.parent", &["Element"])],
+        "element.set" => &[("id", &["Element"])],
+        "edit.duplicate" => &[("ids", &["Element"]), ("page", &["Page"])],
+        "element.reparent" => &[("ids", &["Element"]), ("parent", &["Element", "Page"]), ("before", &["Element"])],
+        "page.add" => &[("before", &["Page"])],
+        "page.move" => &[("page", &["Page"]), ("before", &["Page"])],
         "element.resize" => &[("id", &["Element"]), ("ids", &["Element"])],
         "frame.add" => &[("page", &["Page"]), ("children", &["Element"])],
-        "connector.add" => &[("page", &["Page"]), ("from.element", &["Element"]), ("to.element", &["Element"])],
+        "connector.add" => &[("page", &["Page"]), ("start.element", &["Element"]), ("end.element", &["Element"])],
         "connector.bind" => &[("id", &["Element"]), ("to.element", &["Element"])],
         "connector.getRoute" => ROUTE_TYPES,
-        "mindmap.move" => &[("node", &["Element"]), ("parent", &["Element"])],
+        "mindmap.move" => &[("id", &["Element"]), ("parent", &["Element"]), ("before", &["Element"])],
         "layout.apply" => &[("ids", &["Element"]), ("page", &["Page"])],
         "file.export" => &[("frame", &["Element"])],
-        "file.render" => &[("target.page", &["Page"]), ("target.frame", &["Element"]), ("target.objectId", &["Element"])],
+        "file.render" => &[("target.id", &["Page"]), ("target.page", &["Page"]), ("target.frame", &["Element"]), ("target.objectId", &["Element"])],
         "edit.paste" => PASTE_TYPES,
         "comment.add" => COMMENT_ANCHOR_TYPES,
-        "comment.move" => &[THREAD, ("anchor.ids", &["Element"]), ("anchor.page", &["Page"])],
-        "comment.reply" | "comment.resolve" => &[THREAD],
-        "comment.edit" | "comment.delete" => &[THREAD, COMMENT],
-        "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.move"
-        | "page.activate" | "diagram.add" | "diagram.import" => &[("page", &["Page"])],
+        "comment.move" => COMMENT_ANCHOR_TYPES,
+        "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.activate"
+        | "diagram.add" | "diagram.import" => &[("page", &["Page"])],
         _ => match targets(id) {
             Some("ids") => &[("ids", &["Element"])],
             Some("id") => &[("id", &["Element"])],
-            Some("node") => &[("node", &["Element"])],
-            Some("root") => &[("root", &["Element"])],
-            Some("groupIds") => &[("groupIds", &["Element"])],
+
             _ => &[],
         },
     }

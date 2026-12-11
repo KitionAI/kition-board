@@ -41,12 +41,14 @@ const PAGE: Option<&'static [&'static str]> = Some(&["Page"]);
 pub const COMMANDS: &[Spec] = &[
     Spec { shortcut: Some("Cmd+Z"), ..spec("edit.undo", "Undo", EDIT) },
     Spec { shortcut: Some("Cmd+Shift+Z"), ..spec("edit.redo", "Redo", EDIT) },
-    Spec { shortcut: Some("Cmd+D"), ..spec("element.duplicate", "Duplicate", EDIT) },
-    Spec { shortcut: Some("Delete"), ..spec("element.delete", "Delete", EDIT) },
+    Spec { shortcut: Some("Cmd+D"), ..spec("edit.duplicate", "Duplicate", EDIT) },
+    Spec { shortcut: Some("Delete"), ..spec("edit.delete", "Delete", EDIT) },
     Spec { mutates: false, ..spec("edit.copy", "Copy", None) },
     spec("edit.paste", "Paste", None),
     spec("element.add", "Create elements", None),
     spec("element.set", "Update an element", None),
+    spec("element.transform", "Transform", None),
+    spec("element.reparent", "Move into", None),
     spec("element.move", "Move", None),
     spec("element.resize", "Resize", None),
     spec("element.rotate", "Rotate", ARRANGE),
@@ -70,10 +72,13 @@ pub const COMMANDS: &[Spec] = &[
     spec("frame.fit", "Fit frame to content", ARRANGE),
     Spec { shortcut: Some("Cmd+G"), ..spec("arrange.group", "Group", ARRANGE) },
     Spec { shortcut: Some("Cmd+Shift+G"), ..spec("arrange.ungroup", "Ungroup", ARRANGE) },
-    spec("element.reorder", "Order", ARRANGE),
+    spec("arrange.bringToFront", "Bring to front", ARRANGE),
+    spec("arrange.bringForward", "Bring forward", ARRANGE),
+    spec("arrange.sendBackward", "Send backward", ARRANGE),
+    spec("arrange.sendToBack", "Send to back", ARRANGE),
     spec("element.lock", "Lock", ARRANGE),
-    spec("layout.align", "Align", ALIGN),
-    spec("layout.distribute", "Distribute", ALIGN),
+    spec("arrange.align", "Align", ALIGN),
+    spec("arrange.distribute", "Distribute", ALIGN),
     spec("layout.stack", "Stack", ALIGN),
     spec("layout.apply", "Tidy up", ARRANGE),
     spec("diagram.add", "Diagram", None),
@@ -94,7 +99,7 @@ pub const COMMANDS: &[Spec] = &[
     Spec { mutates: false, ..spec("file.export", "Export", None) },
     Spec { mutates: false, ..spec("file.print", "Print", None) },
     Spec { mutates: false, ..spec("file.inspect", "Inspect", None) },
-    Spec { mutates: false, ..spec("file.properties", "Properties", None) },
+    spec("file.properties", "Properties", None),
     Spec { mutates: false, ..spec("file.render", "Preview a view", None) },
     spec("link.retarget", "Retarget links", None),
     Spec { mutates: false, ..spec("comment.list", "List comment threads", None) },
@@ -139,12 +144,26 @@ fn measure(minimum: f64, maximum: f64, unit: &str, description: &str) -> Value {
     json!({"type":"number", "unit":unit, "minimum":minimum, "maximum":maximum, "description":description})
 }
 
-/// A position and size `{ x, y, width, height }` in board units (`params::frame`).
+/// An area `{ x, y, width, height }` in board units (`params::area`): a frame without a turn.
 fn frame_value(description: &str) -> Value {
     let coordinate = || required(measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "In board units"));
     let side = || required(measure(0.0, crate::params::MAX_DIMENSION, "px", "In board units"));
     json!({ "type": "object", "additionalProperties": false, "description": description, "properties": {
         "x": coordinate(), "y": coordinate(), "width": side(), "height": side(),
+    } })
+}
+
+/// An element's box, the one form it is stored, read and written in (`params::frame`, decision
+/// D2): `{ x, y, width, height, rotation? }` in board units (px).
+pub fn element_frame(description: &str) -> Value {
+    let coordinate = |what: &str| required(measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", what));
+    let side = |what: &str| measure(0.0, crate::params::MAX_DIMENSION, "px", what);
+    json!({ "type": "object", "additionalProperties": false, "description": format!("{description}: {{ x, y, width, height, rotation? }} in board units (px), the top-left corner of the unturned box, its size and its turn in degrees clockwise about its centre. A text leaves out width and height to size itself to its letters; frames and cards do not turn"), "properties": {
+        "x": coordinate("The left edge of the unturned box"),
+        "y": coordinate("The top edge of the unturned box"),
+        "width": side("The width (with height; a text without both sizes itself)"),
+        "height": side("The height (with width)"),
+        "rotation": measure(-3600.0, 3600.0, "deg", "Degrees clockwise about the box's centre; 0 when absent (shapes, texts and pictures)"),
     } })
 }
 
@@ -156,31 +175,18 @@ fn area_output(description: &str) -> Value {
     } })
 }
 
-/// A point the engine reads with `params::point`: `[x, y]` or `{ "x", "y" }` (a size, `[width, height]`
-/// or `{ "width", "height" }`, when the description starts with `[width, height]`), in board units.
+/// A point `[x, y]` in board units (`params::point`), the one form of a point (decision D12).
 fn pair(description: &str) -> Value {
-    let (a, b) = if description.starts_with("[width, height]") { ("width", "height") } else { ("x", "y") };
-    let (min, max) = if a == "width" { (0.0, crate::params::MAX_DIMENSION) } else { (-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE) };
-    bounded_pair(a, b, min, max, description)
-}
-
-fn bounded_pair(a: &str, b: &str, min: f64, max: f64, description: &str) -> Value {
-    let item = measure(min, max, "px", "One component");
-    json!({
-        "oneOf": [
-            { "type": "array", "items": item },
-            { "type": "object", "additionalProperties": false, "properties": { a: required(item.clone()), b: required(item.clone()) } },
-        ],
-        "description": description,
-    })
+    let item = measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "One component");
+    json!({ "type": "array", "items": item, "description": description })
 }
 
 fn points(description: &str) -> Value {
-    json!({ "type": "array", "items": { "type": "array", "items": measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "Coordinate") }, "description": description })
+    json!({ "type": "array", "items": { "type": "array", "description": "A point [x, y]", "items": measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "x or y of a point [x, y]") }, "description": description })
 }
 
 fn page() -> Value {
-    text("The page's id; the shown page when absent")
+    required(text("The page (`page:…`), as board_inspect lists it"))
 }
 
 /// A range of page numbers (KitCommon CM-F2 `pages`).
@@ -234,10 +240,10 @@ fn end(description: &str) -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "description": format!("{description}: {{ element, anchor? }} to attach to an element (anchor [0..1, 0..1] on its box, the nearest edge when absent), or {{ point: [x, y] }}"),
+        "description": format!("{description}: {{ element, anchor? }} to attach to an element (`shape:…`; anchor [0..1, 0..1] on its box, the nearest edge when absent), or {{ point: [x, y] }}"),
         "properties": {
-            "element": text("The element to attach to"),
-            "anchor": pair("[x, y] on the element's box, clamped to 0 to 1"),
+            "element": text("The element to attach to (`shape:…`)"),
+            "anchor": json!({ "type": "array", "items": number(0.0, 1.0, "One component"), "description": "[x, y] on the element's box, each 0 to 1" }),
             "point": pair("A free end at [x, y]"),
         },
     })
@@ -253,11 +259,9 @@ fn end_binding() -> Value {
 fn element_spec() -> Value {
     let mut properties = json!({
         "kind": required(choice(&["shape", "text", "frame", "stroke"], "What to make (connectors, pictures, cards and groups have their own commands)")),
-        "position": pair("[x, y] of the top-left corner, in board units (shape, text, frame)"),
-        "size": pair("[width, height] (shape 160 × 100 and frame 640 × 400 by default; text sizes itself)"),
+        "frame": element_frame("A shape's, text's or frame's box"),
         "text": text("The label, text or frame title"),
         "points": points("A stroke's points, at least two"),
-        "rotation": measure(-3600.0, 3600.0, "deg", "Clockwise about the centre"),
         "parent": text("A frame or group to put it in"),
         "key": text("An authoring id, unique on the page"),
         "shapeKind": choice(SHAPE_KINDS, "The shape (rectangle by default); a line runs along its box's longer side (rotation turns it)"),
@@ -273,44 +277,18 @@ fn element_spec() -> Value {
 }
 
 fn update_properties() -> Value {
-    let mut properties = style_properties();
-    if let Some(object) = properties.as_object_mut() {
-        object.insert("position".into(), pair("[x, y] in board units"));
-        object.insert("size".into(), pair("[width, height] in board units"));
-        object.insert("rotation".into(), measure(-3600.0, 3600.0, "deg", "Clockwise about the centre"));
-        object.insert("labelPosition".into(), measure(0.0, 1.0, "ratio", "Where along the route"));
-        object.insert("points".into(), points("Stroke points"));
-        object.insert("parent".into(), text("A frame or group UUID"));
-        for schema in object.values_mut() {
-            *schema = json!({"oneOf":[schema.clone(), {"type":"null"}]});
-        }
+    let all = element_spec();
+    let mut properties = serde_json::Map::new();
+    for field in crate::fields::UPDATABLE {
+        let schema = match *field {
+            "sourceRefIds" => {
+                json!({ "type": "array", "items": { "type": "string" }, "description": "Ids of the sources it was made from" })
+            }
+            _ => all.pointer(&format!("/properties/{field}")).cloned().unwrap_or_else(|| text(field)),
+        };
+        properties.insert((*field).to_owned(), json!({ "oneOf": [schema, { "type": "null" }] }));
     }
-    properties
-}
-
-/// A comment anchor (`crate::comments::anchor`): elements on one page, or a page and a point.
-fn comment_anchor() -> Value {
-    json!({
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Where the thread is: { ids, point? } on elements (the pin follows the first one when it moves), or { page, point } on a page",
-        "properties": {
-            "ids": ids("The elements the thread is on, all on one page"),
-            "page": text("The page: the elements' page when ids are given, else the page the point is on"),
-            "point": pair("[x, y] in board units: from the first element's top-left corner, else on the page; the element's top-right corner when absent"),
-            "label": text("A short name of the place, shown with the thread"),
-        },
-    })
-}
-
-/// The thread a comment command acts on.
-fn thread_id() -> Value {
-    required(text("The thread's id, as comment.list answers it"))
-}
-
-/// The author of a new or changed comment: the caller (the page's own person names themselves).
-fn comment_author() -> Value {
-    text("The principal writing it: the caller (by default)")
+    Value::Object(properties)
 }
 
 /// The `ParameterSchemaSpec` of command `id` (`None` for editor-only commands).
@@ -328,10 +306,24 @@ pub fn schema(id: &str) -> Option<Value> {
             "elements": required(json!({ "type": "array", "items": element_spec(), "description": "The elements to make, back to front" })),
         }),
         "element.set" => json!({
-            "id": required(text("The element")),
-            "set": required(json!({ "type": "object", "additionalProperties": true, "properties": update_properties(), "description": "Fields to set: position [x, y], size [width, height], rotation, parent, key, points, shapeKind, shapeStyle, style fields, labelPosition, mind-map fields; null clears an optional field" })),
+            "id": required(text("The element (`shape:…`)")),
+            "set": required(json!({ "type": "object", "additionalProperties": false, "properties": update_properties(), "description": "What the element is: key, a stroke's points, a shape's shapeKind and shapeStyle, textFormat, sourceRefIds; null clears an optional one. Its box is element.transform's, its place element.reparent's, its look element.style's, a connector's label connector.setLabel's, a mind map's members mindmap.*'s" })),
         }),
-        "element.delete" => json!({ "ids": required(ids("The elements; what is inside frames and groups goes with them")) }),
+        "edit.delete" => json!({ "ids": required(ids("The elements (`shape:…`); what is inside frames and groups goes with them")) }),
+        "element.transform" => json!({
+            "ids": required(ids("The elements (`shape:…`); one element with `frame`")),
+            "frame": element_frame("One element's whole new box, as board_query reads it"),
+            "dx": measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "Move right by this much (with dy)"),
+            "dy": measure(-crate::params::MAX_COORDINATE, crate::params::MAX_COORDINATE, "px", "Move down by this much (with dx)"),
+            "rotateBy": measure(-3600.0, 3600.0, "deg", "Turn each element about its own centre, clockwise"),
+            "scaleX": number(0.0, 1000.0, "Scale the box the elements cover together across, about its top-left corner (with scaleY; 1 by default)"),
+            "scaleY": number(0.0, 1000.0, "Scale it down the page (with scaleX; 1 by default)"),
+        }),
+        "element.reparent" => json!({
+            "ids": required(ids("The elements (`shape:…`), with what is inside them")),
+            "parent": required(text("Where they go: a frame or a group (`shape:…`) on their page, or their page itself (`page:…`) to be in no frame")),
+            "before": text("An element (`shape:…`) they go just behind in the stacking order; in front of everything when absent"),
+        }),
         "element.move" => json!({
             "ids": required(ids("The elements; what is inside them moves along")),
             "delta": pair("[dx, dy] to move by"),
@@ -367,12 +359,19 @@ pub fn schema(id: &str) -> Option<Value> {
         }),
         "text.mark" => json!({
             "id": required(text("The element")),
-            "range": required(json!({ "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "[start, end) in characters" })),
+            "range": required(json!({ "type": "object", "additionalProperties": false, "description": "{ start, end }: characters counted from 0, the end not included", "properties": {
+                "start": required(json!({ "type": "integer", "minimum": 0 })),
+                "end": required(json!({ "type": "integer", "minimum": 0 })),
+            } })),
             "mark": required(choice(&["bold", "italic", "link"], "The mark")),
             "value": json!({ "type": "json", "description": "true (bold, italic), { href } (link), or null to remove" }),
             "units": choice(&["scalar", "utf16"], "How range counts: characters (default) or UTF-16 code units"),
         }),
-        "element.duplicate" => json!({ "ids": required(ids("The elements")), "offset": pair("[dx, dy] of the copies (24, 24 by default)") }),
+        "edit.duplicate" => json!({
+            "ids": required(ids("The elements (`shape:…`), with what is inside frames and groups")),
+            "page": text("The page the copies go on (`page:…`); the elements' own page when absent"),
+            "offset": pair("[dx, dy] from the originals: [24, 24] on their own page, [0, 0] on another, by default"),
+        }),
         "edit.paste" => json!({
             "page": page(),
             "payload": required(json!({ "type": "object", "additionalProperties": true, "description": "A edit.copy payload (application/x-kition-board+json)", "properties": {
@@ -384,13 +383,12 @@ pub fn schema(id: &str) -> Option<Value> {
             } })),
             "at": pair("[x, y] for the copies' top-left corner"),
         }),
-        "element.reorder" => json!({
-            "ids": required(ids("The elements")),
-            "placement": required(choice(&["front", "forward", "backward", "back"], "Where in the stacking order")),
-        }),
         "element.lock" => json!({ "ids": required(ids("The elements")), "locked": required(json!({ "type": "boolean" })) }),
         "arrange.group" => json!({ "ids": required(ids("The elements to group")) }),
-        "arrange.ungroup" => json!({ "groupIds": required(ids("The groups")) }),
+        "arrange.ungroup" => json!({ "ids": required(ids("The groups (`shape:…`)")) }),
+        "arrange.bringToFront" | "arrange.bringForward" | "arrange.sendBackward" | "arrange.sendToBack" => {
+            json!({ "ids": required(ids("The elements (`shape:…`); a frame or a group moves with what is inside it")) })
+        }
         "frame.add" => json!({
             "page": page(),
             "frame": required(frame_value("The frame's position and size")),
@@ -409,19 +407,16 @@ pub fn schema(id: &str) -> Option<Value> {
         }),
         "connector.add" => json!({
             "page": page(),
-            "from": required(end("The start")),
-            "to": required(end("The end")),
+            "start": required(end("The start")),
+            "end": required(end("The end")),
             "text": text("The label"),
-            "connectorKind": choice(CONNECTOR_KINDS, "The route"),
-            "startArrowhead": choice(ARROWHEADS, "Arrowhead at the start (none by default)"),
-            "endArrowhead": choice(ARROWHEADS, "Arrowhead at the end (arrow by default)"),
             "waypoints": points("Bends in path order"),
             "key": text("An authoring id, unique on the page"),
             "style": connector_style(),
         }),
         "connector.bind" => json!({
             "id": required(text("The connector")),
-            "terminal": required(choice(&["start", "end"], "Which end")),
+            "end": required(choice(&["start", "end"], "Which end")),
             "to": required(end("Where the end goes")),
         }),
         "connector.setLabel" => json!({
@@ -433,13 +428,10 @@ pub fn schema(id: &str) -> Option<Value> {
             json!({ "id": required(text("The connector")), "waypoints": required(points("Bends in path order; empty for an automatic route")) })
         }
         "connector.getRoute" => json!({
-            "connectors": required(json!({ "type": "array", "description": "The connectors to draw, at most 500: each a stored one (id) with what replaces its fields, or a new one between from and to", "items": { "type": "object", "additionalProperties": false, "properties": {
-                "id": text("A connector to start from: its stored ends, fields and label, each replaced by what the entry gives (from or to alone moves that end, as connector.bind)"),
-                "from": end("The start (required without id)"),
-                "to": end("The end (required without id)"),
-                "connectorKind": choice(CONNECTOR_KINDS, "The route"),
-                "startArrowhead": choice(ARROWHEADS, "Arrowhead at the start"),
-                "endArrowhead": choice(ARROWHEADS, "Arrowhead at the end"),
+            "connectors": required(json!({ "type": "array", "description": "The connectors to draw, at most 500: each a stored one (id) with what replaces its fields, or a new one between start and end", "items": { "type": "object", "additionalProperties": false, "properties": {
+                "id": text("A connector to start from: its stored ends, fields and label, each replaced by what the entry gives (start or end alone moves that end, as connector.bind)"),
+                "start": end("The start (required without id)"),
+                "end": end("The end (required without id)"),
                 "labelPosition": measure(0.0, 1.0, "ratio", "Where the label sits along the route, 0 to 1"),
                 "waypoints": points("Bends in path order"),
                 "text": text("The label"),
@@ -461,8 +453,7 @@ pub fn schema(id: &str) -> Option<Value> {
             if let Some(object) = properties.as_object_mut() {
                 if id == "card.add" {
                     object.insert("page".into(), page());
-                    object.insert("position".into(), pair("[x, y]; right of the content when absent"));
-                    object.insert("size".into(), pair("[width, height]; 320 × 200 by default"));
+                    object.insert("frame".into(), element_frame("The card's box; 320 × 200 right of the content when absent"));
                     object.insert("text".into(), text("A caption under the card"));
                 } else {
                     object.insert("id".into(), required(text("The card")));
@@ -480,18 +471,16 @@ pub fn schema(id: &str) -> Option<Value> {
                 "pixelWidth": json!({ "type": "integer", "unit": "px", "minimum": 1, "description": "The picture's width in its own pixels (with pixelHeight)" }),
                 "pixelHeight": json!({ "type": "integer", "unit": "px", "minimum": 1, "description": "The picture's height in its own pixels (with pixelWidth)" }),
             } })),
-            "position": pair("[x, y]; right of the content when absent"),
-            "size": pair("[width, height]; from the picture, at most 800 wide, when absent"),
+            "frame": element_frame("The picture's box; its pixel size (at most 800 wide) right of the content when absent"),
             "alt": text("Alternative text"),
         }),
         "image.setAlt" => json!({ "id": required(text("The picture")), "alt": required(text("Alternative text; empty removes it")) }),
-        "layout.align" => json!({
-            "ids": required(ids("The elements")),
-            "horizontal": choice(&["left", "center", "right"], "Line up the left edges, the centres or the right edges (with vertical, or alone)"),
-            "vertical": choice(&["top", "center", "bottom"], "Line up the top edges, the centres or the bottom edges (with horizontal, or alone)"),
+        "arrange.align" => json!({
+            "ids": required(ids("The elements (`shape:…`)")),
+            "edge": required(choice(crate::layout::EDGES, "Line up their left edges, centres or right edges (across), or their top edges, middles or bottom edges (down)")),
         }),
-        "layout.distribute" => {
-            json!({ "ids": required(ids("Three or more elements")), "axis": required(choice(&["horizontal", "vertical"], "Direction")) })
+        "arrange.distribute" => {
+            json!({ "ids": required(ids("Three or more elements (`shape:…`)")), "axis": required(choice(&["horizontal", "vertical"], "Direction")) })
         }
         "layout.stack" => json!({
             "ids": required(ids("The elements")),
@@ -563,14 +552,19 @@ pub fn schema(id: &str) -> Option<Value> {
             "copies": { "type": "integer", "minimum": 1, "maximum": 99, "default": 1, "description": "How many times the pages are printed, 1 to 99" },
         }),
         "file.inspect" => json!({}),
-        "file.properties" => json!({}),
+        "file.properties" => json!({
+            "set": json!({ "type": "object", "additionalProperties": false, "description": "What to change: { title }; without it, the board's facts are read", "properties": {
+                "title": required(text("The board's title")),
+            } }),
+        }),
         "file.render" => json!({
             "target": {
                 "type": "object",
                 "additionalProperties": false,
                 "description": "The view to draw; without it the first page's document area. At most one of frame, objectId and area",
                 "properties": {
-                    "page": { "oneOf": [{ "type": "string" }, { "type": "integer", "minimum": 1 }], "description": "The page's id (or its number counted from 1, as diagnostics give it); the first page when absent" },
+                    "id": text("The page to draw by its id (`page:…`, as board_inspect lists it); the first page when neither id nor page is given"),
+                    "page": { "oneOf": [{ "type": "string" }, { "type": "integer", "minimum": 1 }], "description": "The page by its number counted from 1, as diagnostics give it (the editor also names it by its id)" },
                     "frame": text("A frame's id: its box"),
                     "objectId": text("An element's id: its bounds with a margin of 16 units"),
                     "area": { "type": "array", "items": { "type": "number" }, "description": "[x0, y0, x1, y1] in board units on the page" },
@@ -579,72 +573,41 @@ pub fn schema(id: &str) -> Option<Value> {
             "scale": { "type": "number", "maximum": 4, "description": "Pixels per board unit, more than 0 and at most 4 (1 by default)" },
             "maxSize": { "type": "integer", "minimum": 16, "maximum": 8192, "description": "The longest side in pixels, 16 to 8192; the scale is brought down to fit" },
         }),
-        "layout.mindmap" => json!({ "root": required(text("Any node of the mind map")) }),
+        "layout.mindmap" => json!({ "id": required(text("Any node of the mind map (`shape:…`)")) }),
         "mindmap.addChild" => json!({
-            "node": required(text("The node to branch from")),
+            "id": required(text("The node to branch from (`shape:…`)")),
             "text": text("The new node's text"),
             "side": choice(&["left", "right"], "Which side of the root, for a map that grows both ways"),
         }),
-        "mindmap.addSibling" => json!({ "node": required(text("A node other than the root")), "text": text("The new node's text") }),
+        "mindmap.addSibling" => json!({ "id": required(text("A node other than the root (`shape:…`)")), "text": text("The new node's text") }),
         "mindmap.collapse" => json!({
-            "node": required(text("A node with branches, not the root")),
-            "collapsed": { "type": "boolean", "description": "Hide (true) or show (false) what is below; toggles when absent" },
+            "id": required(text("A node with branches, not the root (`shape:…`)")),
+            "collapsed": required(json!({ "type": "boolean", "description": "Hide (true) or show (false) what is below" })),
         }),
         "mindmap.setDirection" => json!({
-            "node": required(text("Any node of the mind map")),
+            "id": required(text("Any node of the mind map (`shape:…`)")),
             "direction": required(choice(MIND_MAP_DIRECTIONS, "Where the map grows")),
         }),
         "mindmap.move" => json!({
-            "node": required(text("The node to move, with everything below it (not the root)")),
-            "parent": required(text("Its new parent: a node of the same map, not the node or one below it")),
-            "index": { "type": "integer", "minimum": 0, "description": "Its place among the new parent's other children, 0 first (last by default); at most their count" },
+            "id": required(text("The node to move, with everything below it (not the root; `shape:…`)")),
+            "parent": required(text("Its new parent: a node of the same map, not the node or one below it (`shape:…`)")),
+            "before": text("A child of the new parent it goes before (`shape:…`); last when absent"),
             "side": choice(&["left", "right"], "Which side of the root, when the new parent is the root of a map that grows both ways (the side its branch was on by default)"),
         }),
         "page.add" => {
             json!({
                 "name": text("The name (Page N by default)"),
-                "at": { "type": "integer", "minimum": 0, "description": "Position among the pages (last by default); at most the current page count" },
+                "before": text("The page it goes before (`page:…`); last when absent"),
                 "activate": { "type": "boolean", "description": "Make it the page being edited (false by default)" },
             })
         }
         "page.rename" => json!({ "page": required(text("The page")), "name": required(text("The new name")) }),
-        "comment.list" => json!({
-            "resolved": { "type": "boolean", "description": "Only resolved threads (true) or only open ones (false)" },
-            "author": text("Only threads with a comment by this principal"),
-            "page": text("Only threads shown on this page"),
-        }),
-        "comment.add" => json!({
-            "anchor": required(comment_anchor()),
-            "body": required(text("The comment's text")),
-            "author": comment_author(),
-            "name": text("The author's display name"),
-            "created": text("When it was written, ISO 8601 UTC (now by default)"),
-        }),
-        "comment.reply" => json!({
-            "id": thread_id(),
-            "body": required(text("The reply's text")),
-            "author": comment_author(),
-            "name": text("The author's display name"),
-            "created": text("When it was written, ISO 8601 UTC (now by default)"),
-        }),
-        "comment.edit" => json!({
-            "id": thread_id(),
-            "comment": required(text("The comment's id")),
-            "body": required(text("The comment's new text")),
-            "author": comment_author(),
-        }),
-        "comment.resolve" => json!({
-            "id": thread_id(),
-            "resolved": { "type": "boolean", "description": "false opens the thread again (true by default)" },
-        }),
-        "comment.move" => json!({ "id": thread_id(), "anchor": required(comment_anchor()) }),
-        "comment.delete" => json!({ "id": thread_id(), "comment": text("The comment's id; the whole thread without it") }),
         "page.duplicate" => json!({ "page": required(text("The page")), "name": text("The copy's name") }),
         "page.delete" => json!({ "page": required(text("The page; the last page stays")) }),
         "page.move" => json!({
             "page": required(text("The page")),
-            "to": { "type": "integer", "minimum": 0, "description": "The new position, less than the current page count" },
-            "placement": choice(&["previous", "next"], "One step (instead of to)"),
+            "before": text("The page it goes before (`page:…`); last when absent"),
+            "placement": choice(&["previous", "next"], "One step (instead of before)"),
         }),
         _ => return None,
     };
@@ -660,10 +623,10 @@ pub fn description(id: &str) -> &'static str {
         "edit.redo" => {
             "Puts back the last undone step of one scope (by default the caller's own); a new edit in that scope clears what can be redone."
         }
-        "element.duplicate" => {
-            "Copies the elements (with what is inside frames and groups) on the same page, offset by 24 units unless offset says otherwise; answers the copies' ids."
+        "edit.duplicate" => {
+            "Copies the elements (with what is inside frames and groups) on their page, offset by [24, 24], or onto the page `page` names in the same place; answers the copies' `{ids}` in the order given."
         }
-        "element.delete" => {
+        "edit.delete" => {
             "Removes the elements and everything inside frames and groups among them; connectors attached to them lose that end's binding."
         }
         "edit.copy" => {
@@ -673,10 +636,16 @@ pub fn description(id: &str) -> &'static str {
             "Places copies of a edit.copy payload on a page, at `at` or offset from the originals; answers the new elements' ids, and in `skipped` the pictures left out because this board does not store their bytes (copied on another board)."
         }
         "element.add" => {
-            "Makes one or more elements (shapes, text, sticky notes, strokes, frames, connectors, cards) on a page in one step; use it to build content, element.set to change existing elements."
+            "Makes shapes (a sticky note is a shape with shapeStyle sticky), texts, frames and strokes on the page `page`, each with its `frame` (a stroke: its points), text and look, in one step; answers their `{ids}` in the order given. Connectors, pictures, cards and groups have their own commands (connector.add, image.insert, card.add, arrange.group)."
         }
         "element.set" => {
-            "Sets fields of one existing element (position, size, rotation, parent, shape type and style, text placement, mind-map fields); null clears an optional field."
+            "Sets what one element is: its key, a stroke's points, a shape's shapeKind and shapeStyle, its textFormat, its sourceRefIds; null clears an optional one. Its box is element.transform's, its place element.reparent's, its look element.style's, a connector's label connector.setLabel's, a mind map's members mindmap.*'s."
+        }
+        "element.transform" => {
+            "Changes where elements are, one change per call: `frame` gives one element its whole box (as board_query reads it), `dx`/`dy` move elements, `rotateBy` turns each about its centre, `scaleX`/`scaleY` scale the box they cover about its top-left corner."
+        }
+        "element.reparent" => {
+            "Puts elements (with what is inside them) into a frame or a group, or onto their page itself (`parent: \"page:…\"`), just behind the element `before` names in the stacking order or in front of everything."
         }
         "element.move" => {
             "Moves the elements by delta or so the selection's top-left lands at `to`; with reparent each element joins the frame its centre lands in."
@@ -692,14 +661,16 @@ pub fn description(id: &str) -> &'static str {
         "shape.previews" => {
             "Answers the shape library without changing anything: the shapeKind values in their four groups (basic, flowchart, arrows, marks), each with a small SVG picture the engine draws of it."
         }
-        "element.setText" => "Replaces the whole text of a shape, text element, connector label, card caption or frame title.",
+        "element.setText" => {
+            "Replaces the whole text of a shape, a text, a frame's title or a card's caption (a connector's label is connector.setLabel's)."
+        }
         "text.mark" => "Applies or removes bold, italic or a link on a character range of one element's text.",
         "frame.add" => {
             "Makes a frame with a position, size and title and moves the named elements into it; answers its id; frames group content and export as one area."
         }
         "stroke.add" => "Draws a freehand stroke through at least two points, with optional ink colour, weight and opacity.",
         "connector.add" => {
-            "Draws a connector between two ends, each attached to an element or at a free point, with route kind, arrowheads, label and bends; answers its id."
+            "Draws a connector between `start` and `end`, each attached to an element or at a free point, with its label, bends and look (`style`: route kind, arrowheads, line); answers its `{id}`."
         }
         "template.insert" => {
             "Inserts a ready structure (mind map, flowchart, roadmap, kanban, retrospective, storyboard) centred at `at` or right of the content."
@@ -719,12 +690,17 @@ pub fn description(id: &str) -> &'static str {
         "card.setTarget" => "Points an existing card at another workspace file or web address, keeping its place and size.",
         "image.setAlt" => "Sets or removes a picture's alternative text, read by screen readers and exports.",
         "frame.fit" => "Resizes a frame to wrap its content with padding (32 units by default).",
-        "arrange.group" => "Groups the elements so they move, resize and select together; answers the group's id.",
-        "arrange.ungroup" => "Dissolves the groups, leaving their elements in place and in the same order.",
-        "element.reorder" => "Moves the elements to the front, one step forward, one step backward or to the back of the stacking order.",
+        "arrange.group" => "Groups the elements so they move, resize and select together; answers the group's `{id}`.",
+        "arrange.ungroup" => "Dissolves the groups `ids`, leaving their members in place and in the same order; answers the members' `{ids}`.",
+        "arrange.bringToFront" => "Moves the elements in front of every other element of their page (a frame or a group with what is inside it).",
+        "arrange.bringForward" => "Moves each element one step forward in its page's stacking order.",
+        "arrange.sendBackward" => "Moves each element one step backward in its page's stacking order.",
+        "arrange.sendToBack" => "Moves the elements behind every other element of their page.",
         "element.lock" => "Locks or unlocks the elements; locked elements cannot be selected, moved or edited by the person until unlocked.",
-        "layout.align" => "Lines up the elements horizontally (left, center or right) and vertically (top, center or bottom).",
-        "layout.distribute" => "Spaces three or more elements evenly between the outermost ones, horizontally or vertically.",
+        "arrange.align" => {
+            "Lines up the elements' left edges, centres or right edges (across), or their top edges, middles or bottom edges (down): `edge`."
+        }
+        "arrange.distribute" => "Spaces three or more elements evenly between the outermost ones, horizontally or vertically.",
         "layout.stack" => "Places the elements one after another in a row or column with a fixed gap (24 by default).",
         "layout.apply" => {
             "Tidies a diagram: lays the boxes and the connectors among them out again in layers (no overlaps, connectors between facing sides, around boxes rather than through them), leaving locked, grouped, turned and mind-map elements where they are; answers what moved and what it left."
@@ -739,18 +715,20 @@ pub fn description(id: &str) -> &'static str {
             "Answers what diagram.import would make of a text, without changing the board: the laid-out result drawn by the engine as SVG, its size and what it holds; a text the import refuses is refused with the same error."
         }
         "layout.mindmap" => "Re-lays out the whole mind map that a node belongs to, keeping the root in place.",
-        "mindmap.addChild" => "Adds a branch node under a mind-map node (on a chosen side for two-way maps) and lays the map out again.",
-        "mindmap.addSibling" => "Adds a node next to a non-root mind-map node, under the same parent.",
-        "mindmap.collapse" => "Hides or shows the branches below a mind-map node (toggles when collapsed is absent).",
+        "mindmap.addChild" => {
+            "Adds a branch node under a mind-map node (on a chosen side for two-way maps) and lays the map out again; answers the new node's `{id}`."
+        }
+        "mindmap.addSibling" => "Adds a node next to a non-root mind-map node, under the same parent; answers the new node's `{id}`.",
+        "mindmap.collapse" => "Hides (`collapsed: true`) or shows (`false`) the branches below a mind-map node.",
         "mindmap.setDirection" => "Sets which way the mind map grows (right, left, both ways, down) and lays it out again.",
         "mindmap.move" => {
             "Moves a mind-map node and everything below it under another node of the same map, or to another place among its siblings, and lays the map out again."
         }
-        "page.add" => "Adds a new page with a name (Page N by default) at a position (last by default); answers its id.",
+        "page.add" => "Adds a new page with a name (Page N by default) before the page `before` names (last by default); answers its `{id}`.",
         "page.rename" => "Gives a page a new name; its id and elements stay the same.",
-        "page.duplicate" => "Copies a page with all its elements, under a new name; answers the copy's id.",
+        "page.duplicate" => "Copies a page with all its elements, under a new name, right after it; answers the copy's `{id}`.",
         "page.delete" => "Deletes a page and its elements; the board's last page cannot be deleted.",
-        "page.move" => "Moves a page to a new position among the pages, or one step earlier or later.",
+        "page.move" => "Moves a page before the page `before` names (last without it).",
         "page.activate" => "Shows a page in the editor; this is view state, not an undo step, and the document does not change.",
         "file.export" => {
             "Draws the shown page (or the pages `pages` names, or one frame) as PNG, SVG or PDF and answers the file as base64 without changing the board."
@@ -761,24 +739,13 @@ pub fn description(id: &str) -> &'static str {
         "file.inspect" => {
             "Reads the structure of the whole board: its title, its pages in order with their element counts and areas, and the element count."
         }
-        "file.properties" => "Reads the board's facts (title, pages, elements, frames, connectors, pictures); a board has no metadata to change.",
+        "file.properties" => {
+            "Reads the board's facts (title, pages, elements, frames, connectors, pictures) and its title as metadata; with `set: { title }` gives the board a new title."
+        }
         "file.render" => {
             "Draws one view of the board as a PNG (a page, a frame, an element or an area, by id) for looking at it, without changing the board or the page the editor shows; the same call answers the same picture."
         }
         "link.retarget" => "Re-points every card that links to a moved or renamed workspace file or folder at its new path.",
-        "comment.list" => {
-            "Lists the comment threads with their comments, resolved state, anchor and the page each shows on now; a thread whose elements or page are gone is `orphaned`. Use it to get the thread ids the other comment commands take."
-        }
-        "comment.add" => {
-            "Starts a comment thread on elements (the pin follows the first one as it moves) or at a point on a page, and answers the thread's and the comment's ids. Comments sit beside the board's content."
-        }
-        "comment.reply" => "Adds a reply to the comment thread `id` and answers the new comment's id.",
-        "comment.edit" => "Changes the text of the comment `comment` of the thread `id`; a comment is changed by its author only.",
-        "comment.resolve" => "Marks the comment thread `id` resolved, or open again with `resolved: false`.",
-        "comment.move" => "Anchors the comment thread `id` to other elements or another point on a page.",
-        "comment.delete" => {
-            "Deletes the comment `comment` of the thread `id` (deleting its last one removes the thread), or the whole thread without `comment`."
-        }
         _ => "",
     }
 }
@@ -810,22 +777,6 @@ pub fn output(id: &str) -> Option<Value> {
         } }),
         "page.activate" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "page": { "type": "string", "required": true, "description": "The page now shown" },
-        } }),
-        "comment.list" => json!({ "type": "object", "additionalProperties": false, "properties": {
-            "threads": { "type": "array", "required": true, "description": "The threads, oldest first", "items": { "type": "object", "additionalProperties": false, "properties": {
-                "id": { "type": "string", "required": true, "description": "The thread's id: what the other comment commands take" },
-                "anchor": { "type": "json", "required": true, "description": "Where it is: { ids?, page, point?, label? }" },
-                "resolved": { "type": "boolean", "required": true },
-                "page": { "type": "string", "description": "The page the thread shows on now; absent when orphaned" },
-                "orphaned": { "type": "boolean", "description": "true when its elements or its page are gone" },
-                "comments": { "type": "array", "required": true, "description": "Its comments in order; the first opened it", "items": { "type": "object", "additionalProperties": false, "properties": {
-                    "id": { "type": "string", "required": true },
-                    "author": { "type": "string", "required": true, "description": "The principal who wrote it" },
-                    "name": { "type": "string", "description": "Their display name then" },
-                    "body": { "type": "string", "required": true },
-                    "created": { "type": "string", "description": "ISO 8601 UTC; absent when unknown" },
-                } } },
-            } } },
         } }),
         "connector.getRoute" => {
             let end = json!({ "type": "object", "additionalProperties": false, "properties": {
@@ -897,7 +848,7 @@ pub fn output(id: &str) -> Option<Value> {
         "file.properties" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "facts": { "type": "array", "required": true, "items": { "type": "object", "additionalProperties": false, "properties": {
                 "label": { "type": "string", "required": true }, "value": { "type": "string", "required": true } } } },
-            "metadata": { "type": "object", "required": true, "additionalProperties": true, "description": "What a person may change: nothing on a board" },
+            "metadata": { "type": "object", "required": true, "additionalProperties": false, "description": "What `set` changes", "properties": { "title": { "type": "string", "required": true } } },
         } }),
         "file.export" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "format": { "type": "string", "required": true, "enum": ["png", "svg", "pdf"] },
@@ -914,9 +865,38 @@ pub fn output(id: &str) -> Option<Value> {
 
 /// The commands as the engine lists them; `can_undo`/`can_redo` enable Undo and Redo.
 pub fn list(can_undo: bool, can_redo: bool) -> Vec<KitCommand> {
+    let shared = kition_kit::comments::commands(&crate::comments::BoardAnchors);
     COMMANDS
         .iter()
-        .map(|spec| KitCommand {
+        .map(|spec| match shared.iter().find(|command| command.id == spec.id) {
+            // The comment commands are the SDK's, with the board's anchor.
+            Some(command) => {
+                let mut command =
+                    KitCommand { objects: crate::acts::objects(spec.id), object_types: crate::acts::object_types(spec.id), ..command.clone() };
+                // A thread shows on the page of its first element still on the board; one whose
+                // elements or page are gone says so (KitCommon CM-C4).
+                if spec.id == "comment.list"
+                    && let Some(members) =
+                        command.output_schema.as_mut().and_then(|schema| schema.pointer_mut("/properties/threads/items/properties")).and_then(Value::as_object_mut)
+                {
+                    members.insert(
+                        "orphaned".into(),
+                        json!({ "type": "boolean", "description": "True when the elements or the page it was anchored to are gone." }),
+                    );
+                    command.description.push_str(
+                        " A thread's `anchor.page` is the page it shows on now (its first element's, as that element moves); one whose elements or page are gone is `orphaned`.",
+                    );
+                }
+                command
+            }
+            None => own(spec, can_undo, can_redo),
+        })
+        .collect()
+}
+
+fn own(spec: &Spec, can_undo: bool, can_redo: bool) -> KitCommand {
+    {
+        KitCommand {
             id: spec.id.into(),
             title: spec.title.into(),
             menu: spec.menu.map(|menu| menu.iter().map(|part| (*part).to_owned()).collect()),
@@ -937,16 +917,17 @@ pub fn list(can_undo: bool, can_redo: bool) -> Vec<KitCommand> {
             objects: crate::acts::objects(spec.id),
             object_types: crate::acts::object_types(spec.id),
             places: match spec.id {
-                "page.add" => &["at"],
-                "page.move" => &["to", "placement"],
-                "element.reorder" => &["placement"],
+                "page.add" => &["before"],
+                "page.move" => &["before", "placement"],
+                "element.reparent" => &["parent", "before"],
+                "mindmap.move" => &["parent", "before"],
                 "element.move" => &["reparent"],
                 "link.retarget" => &["from"],
                 _ => &[],
             },
             ..KitCommand::default()
-        })
-        .collect()
+        }
+    }
 }
 
 /// The commands that read workspace files through the host.

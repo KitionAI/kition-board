@@ -19,8 +19,8 @@ const FONTS: &[&str] = &["fonts/inter/Inter-Variable.ttf", "fonts/droid-sans-fal
 
 /// One shape: its type, label, top-left and size.
 fn shape(doc: &mut BoardDocument, shape_kind: &str, text: &str, at: [f64; 2], size: [f64; 2]) -> Value {
-    let element = json!({ "kind": "shape", "shapeKind": shape_kind, "shapeStyle": "flowNode", "position": at, "size": size, "text": text });
-    doc.execute("element.add", json!({ "elements": [element] })).unwrap()["created"][0].clone()
+    let element = json!({ "kind": "shape", "shapeKind": shape_kind, "shapeStyle": "flowNode", "frame": { "x": at[0], "y": at[1], "width": size[0], "height": size[1] }, "text": text });
+    doc.execute("element.add", json!({ "elements": [element] })).unwrap()["ids"][0].clone()
 }
 
 /// A connector from `from` at `from_anchor` to `to` at `to_anchor` (`None`: the edge facing the
@@ -30,9 +30,9 @@ fn connect(doc: &mut BoardDocument, from: &Value, from_anchor: Option<[f64; 2]>,
         Some(anchor) => json!({ "element": id, "anchor": anchor }),
         None => json!({ "element": id }),
     };
-    let mut params = json!({ "from": end(from, from_anchor), "to": end(to, to_anchor) });
+    let mut params = json!({ "start": end(from, from_anchor), "end": end(to, to_anchor) });
     params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-    doc.execute("connector.add", params).unwrap()["created"][0].clone()
+    doc.execute("connector.add", params).unwrap()["id"].clone()
 }
 
 fn main() {

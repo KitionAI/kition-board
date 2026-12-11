@@ -42,16 +42,19 @@ ordered list of `Element`s from back to front. An element's `kind` says which fi
 
 | `kind` | Geometry | Content |
 | --- | --- | --- |
-| `shape` | `position`, `size`, `rotation` | `text` (its label), `textFormat` |
-| `text` | `position`, `size` (absent: auto width), `rotation` | `text`, `textFormat` |
+| `shape` | `frame` | `text` (its label), `textFormat` |
+| `text` | `frame` (without `width` and `height`: auto width) | `text`, `textFormat` |
 | `stroke` | `points` | |
 | `connector` | `start`, `end`, `waypoints` | `text` (its label), `labelPosition` |
-| `image` | `position`, `size`, `rotation` | `image`, `alt` |
-| `card` | `position`, `size` | `card`, `text` (its caption) |
-| `frame` | `position`, `size` | `text` (its title) |
+| `image` | `frame` | `image`, `alt` |
+| `card` | `frame` (no `rotation`) | `card`, `text` (its caption) |
+| `frame` | `frame` (no `rotation`) | `text` (its title) |
 | `group` | none: its box is its members' | |
 
-`parent` names the frame or group an element is in; positions stay world coordinates. The style
+Every page and element holds its own id in `id` (read-only): an agent names them `page:<id>` and
+`shape:<id>`. A `frame` is `{ x, y, width, height, rotation? }`: the unturned box's top-left corner
+and size in world coordinates and its turn. `parent` names the frame or group an element is in;
+frames stay world coordinates. The style
 fields are words or colours: `shapeKind` one of 44 shapes (`rectangle`, `ellipse`, `diamond`,
 `rightTriangle`, `storedData`, …), `shapeStyle` (`default`, `sticky`, `mindNode`, `flowNode`,
 `imagePlaceholder`), `fillStyle`, `dashStyle`, `strokeSize` (`small`, `medium`, `large`, `extraLarge`),
@@ -96,8 +99,8 @@ and one board unit is one CSS pixel at 100% zoom (the unit `px` in the tables be
 
 | Value | Unit |
 | --- | --- |
-| `position`, `size`, `points`, an end's `point`, `waypoints`, `roundness`, `fontSize`, `Board.size` | board units, y down; positions and points are world coordinates |
-| `rotation` | degrees, clockwise on the screen, about the box's centre |
+| a `frame`'s `x`, `y`, `width`, `height`, `points`, an end's `point`, `waypoints`, `roundness`, `fontSize`, `Board.size` | board units, y down; frames and points are world coordinates |
+| a `frame`'s `rotation` | degrees, clockwise on the screen, about the box's centre |
 | `opacity` | a fraction, 1 being opaque |
 | `labelPosition` | a fraction of the connector's route from its start |
 | a binding's `anchor` | fractions of the target's unrotated box, `[0, 0]` its top-left corner |
@@ -164,6 +167,8 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 
 ### `Element`
 
+tool id `shape:` + `id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `align` | enum | one of `left`, `center`, `right` | optional |
@@ -178,6 +183,8 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `fillStyle` | string |  | optional |
 | `fontFamily` | enum | one of `sans`, `serif`, `mono` | optional |
 | `fontSize` | number |  | optional, ≥ 1, ≤ 1000, The text size in board units. |
+| `frame` | json | members `x`, `y`, `width`, `height`, `rotation` | optional, position, The element's box `{ x, y, width, height, rotation? }` in board units (px), world coordinates, y down: the top-left corner of the unturned box, its size and its turn. A text without width and height sizes itself to its letters; every other box has both. Absent on strokes, connectors and groups. |
+| `id` | string |  | optional, read-only, The element's own object id: what `shape:<id>` names. |
 | `image` | json | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref); members `mime`, `size`, `pixelWidth`, `pixelHeight` | optional, A picture: the asset reference of its bytes, which the host keeps, with the picture's pixel size beside it. |
 | `key` | string |  | optional |
 | `kind` | enum | one of `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame`, `group` | read-only |
@@ -190,12 +197,9 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `opacity` | number |  | optional, ≥ 0, ≤ 1, A fraction, 1 being opaque. |
 | `parent` | ref | `Element` | optional, position |
 | `points` | json | array of [`Point`](#point) | optional, A stroke's points in drawing order, at least two. |
-| `position` | json | members `x`, `y` | optional, position, The top-left corner of the unrotated box, in world coordinates (not relative to the parent). Absent on strokes, connectors and groups. |
-| `rotation` | number |  | optional, ≥ -3600, ≤ 3600, Degrees, clockwise on the screen, about the box's centre. |
 | `roundness` | number |  | optional, ≥ 0, ≤ 100000, The corner radius in board units; absent means the shape's default. |
 | `shapeKind` | string |  | optional |
 | `shapeStyle` | string |  | optional |
-| `size` | json | members `width`, `height` | optional, The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups. |
 | `sourceRefIds` | json | array of string | optional, Ids of the sources the element was made from, at most 16; kept with the element and copied with it. |
 | `start` | json | [`End`](#end) | optional, A connector's start. |
 | `startArrowhead` | string |  | optional |
@@ -205,6 +209,16 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `textFormat` | enum | one of `plain`, `markdown` | optional |
 | `waypoints` | json | array of [`Point`](#point) | optional, A connector's bends in path order; absent for an automatic route. |
 
+`Element.frame` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number (≥ -1000000, ≤ 1000000) | pixels | required | The left edge of the unturned box. |
+| `y` | number (≥ -1000000, ≤ 1000000) | pixels | required | The top edge of the unturned box. |
+| `width` | number (≥ 0, ≤ 100000) | pixels |  | The unturned box's width; absent with height on a text that sizes itself. |
+| `height` | number (≥ 0, ≤ 100000) | pixels |  | The unturned box's height; on a text with a width, at least its lines' height. |
+| `rotation` | number (≥ -3600, ≤ 3600) | degrees |  | Degrees clockwise about the box's centre; absent means 0. Shapes, texts and pictures turn; frames and cards do not. |
+
 `Element.image` members:
 
 | Member | Value | Unit | Default | Meaning |
@@ -213,20 +227,6 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 | `size` | integer |  | required | The picture's size in bytes; a board always stores it. |
 | `pixelWidth` | integer | pixels |  | The picture's width in its own pixels, above 0; given with pixelHeight. |
 | `pixelHeight` | integer | pixels |  | The picture's height in its own pixels, above 0; given with pixelWidth. |
-
-`Element.position` members:
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `x` | number (≥ -1000000, ≤ 1000000) | pixels | required |  |
-| `y` | number (≥ -1000000, ≤ 1000000) | pixels | required |  |
-
-`Element.size` members:
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `width` | number (≥ 0, ≤ 100000) | pixels | required |  |
-| `height` | number (≥ 0, ≤ 100000) | pixels | required |  |
 
 `Element.text` marks:
 
@@ -238,9 +238,12 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 
 ### `Page`
 
+tool id `page:` + `id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `elements` | list | `Element` |  |
+| `id` | string |  | optional, read-only, The page's own object id: what `page:<id>` names. |
 | `name` | string |  |  |
 
 ## Definitions
@@ -323,19 +326,19 @@ always `board`):
   "schemaVersion": 1,
   "objects": {
     "board": { "$type": "Board", "title": "Plan", "size": { "width": 1920, "height": 1080 }, "pages": ["p1"] },
-    "p1": { "$type": "Page", "name": "Page 1", "elements": ["f1", "a", "b", "c1"] },
-    "f1": { "$type": "Element", "kind": "frame", "position": { "x": 0, "y": 0 }, "size": { "width": 640, "height": 320 }, "text": "Sprint" },
+    "p1": { "$type": "Page", "id": "p1", "name": "Page 1", "elements": ["f1", "a", "b", "c1"] },
+    "f1": { "$type": "Element", "id": "f1", "kind": "frame", "frame": { "x": 0, "y": 0, "width": 640, "height": 320 }, "text": "Sprint" },
     "a": {
-      "$type": "Element", "kind": "shape", "parent": "f1", "shapeKind": "rectangle", "shapeStyle": "flowNode",
-      "position": { "x": 60, "y": 120 }, "size": { "width": 160, "height": 80 },
+      "$type": "Element", "id": "a", "kind": "shape", "parent": "f1", "shapeKind": "rectangle", "shapeStyle": "flowNode",
+      "frame": { "x": 60, "y": 120, "width": 160, "height": 80 },
       "text": [{ "insert": "Plan", "attributes": { "bold": true } }, { "insert": " it" }]
     },
     "b": {
-      "$type": "Element", "kind": "shape", "parent": "f1", "shapeKind": "ellipse", "fillColor": { "preset": "yellow" },
-      "position": { "x": 420, "y": 120 }, "size": { "width": 160, "height": 80 }, "text": "Build"
+      "$type": "Element", "id": "b", "kind": "shape", "parent": "f1", "shapeKind": "ellipse", "fillColor": { "preset": "yellow" },
+      "frame": { "x": 420, "y": 120, "width": 160, "height": 80 }, "text": "Build"
     },
     "c1": {
-      "$type": "Element", "kind": "connector", "endArrowhead": "arrow",
+      "$type": "Element", "id": "c1", "kind": "connector", "endArrowhead": "arrow",
       "start": { "point": [220, 160], "binding": { "target": "a", "anchor": [1, 0.5] } },
       "end": { "point": [420, 160], "binding": { "target": "b", "anchor": [0, 0.5] } }
     }
@@ -349,8 +352,8 @@ always `board`):
 - The board: its title, the size it was made as (1920 × 1080 board units from the origin) and its
   pages in order.
 - The page: its name and its elements from back to front.
-- The frame: its box (`position` is its top-left corner, `size` its width and height, in board
-  units) and its title.
+- The frame: its own id (`id`, the same as its key in `objects`), its box (`frame`: its top-left
+  corner, width and height, in board units) and its title.
 - The shapes: each in the frame (`parent`), with its shape, style, box and label; the first label's
   runs carry a `bold` mark on "Plan", the second label is plain text, so it is a string.
 - The connector: an arrow at its end, each end bound to a shape at a point of its box (the right

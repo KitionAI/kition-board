@@ -223,8 +223,9 @@ fn what_each_command_reads_and_the_parameter_on_fills_follow_from_the_code() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
     // What the code says: 12 commands read the shown page (nine, and diagram.add, layout.apply and
-    // diagram.import without `page`), and 31 take `on` (29, mindmap.move's `node` and
-    // layout.apply's `ids`).
+    // diagram.import without `page`), and 36 name their targets by id: the 31 of before, and
+    // element.transform, element.reparent and the four arrange.bring…/send… commands in
+    // element.reorder's place.
     assert_eq!(counts.get("[Part]"), Some(&12), "{counts:?}");
-    assert_eq!(counts.iter().filter(|(key, _)| key.starts_with("targets")).map(|(_, n)| n).sum::<usize>(), 31, "{counts:?}");
+    assert_eq!(counts.iter().filter(|(key, _)| key.starts_with("targets")).map(|(_, n)| n).sum::<usize>(), 36, "{counts:?}");
 }

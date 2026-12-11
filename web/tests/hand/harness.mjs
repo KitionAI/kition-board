@@ -124,12 +124,12 @@ export async function open(which = 'chromium', query = 'modes=classic') {
   const fresh = async (elements) => {
     const pageId = await personPage()
     const old = await shown()
-    if (old.length) await ai([{ command: 'element.delete', params: { ids: old } }])
+    if (old.length) await ai([{ command: 'edit.delete', params: { ids: old } }])
     await until(async () => (await shown()).length === 0)
     await board(() => window.kitBoard.setViewport({ x: 0, y: 0, zoom: 1 }))
     if (!elements.length) return []
     const answer = await ai([{ command: 'element.add', params: { page: pageId, elements } }])
-    const ids = answer.completed[0].result.created
+    const ids = answer.completed[0].result.ids
     await until(async () => {
       const now = await shown()
       return ids.every((id) => now.includes(id))

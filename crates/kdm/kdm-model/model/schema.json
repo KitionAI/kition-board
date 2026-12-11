@@ -38,7 +38,8 @@
       "fields": {
         "name": { "kind": "string" },
         "elements": { "kind": "list", "of": "Element" }
-      }
+      },
+      "toolId": { "field": "$id", "prefix": "page:" }
     },
     "Element": {
       "batchOps": { "*": { "direct": true } },
@@ -48,6 +49,7 @@
         "frame": {"description": "Unrotated frame rectangle for destination frame picking; null for other kinds"},
         "link": {"description": "Workspace card target path, null for other elements"}
       },
+      "toolId": { "field": "$id", "prefix": "shape:" },
       "fields": {
         "kind": { "kind": "enum", "values": ["shape", "text", "stroke", "connector", "image", "card", "frame", "group"], "readOnly": true },
         "position": {

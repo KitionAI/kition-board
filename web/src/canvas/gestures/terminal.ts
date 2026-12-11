@@ -25,7 +25,7 @@ export function downTerminal(ctx: GestureContext, input: PointerInput, connector
     move(ctx, input) {
       current = ctx.endAt(input.p, input, excluding)
       ctx.setConnectHint(targetHint(current))
-      query.request({ connectors: [{ id: connector, [terminal === 'start' ? 'from' : 'to']: endParams(current) }] })
+      query.request({ connectors: [{ id: connector, [terminal]: endParams(current) }] })
     },
     up(ctx, _input, dragged) {
       query.cancel()
@@ -34,7 +34,7 @@ export function downTerminal(ctx: GestureContext, input: PointerInput, connector
         ctx.clearPreview()
         return
       }
-      void ctx.commit('connector.bind', { id: connector, terminal, to: endParams(current) }, ctx.clearPreview)
+      void ctx.commit('connector.bind', { id: connector, end: terminal, to: endParams(current) }, ctx.clearPreview)
     },
     cancel(ctx) {
       query.cancel()

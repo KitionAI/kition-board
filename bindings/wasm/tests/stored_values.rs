@@ -24,7 +24,10 @@ fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
 }
 
 fn created(value: &Value) -> Vec<String> {
-    value["created"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect()
+    value
+        .get("id")
+        .map(|id| vec![id.as_str().unwrap().to_owned()])
+        .unwrap_or_else(|| value["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect())
 }
 
 /// A board with every element kind the schema has, and a comment thread.
@@ -34,46 +37,46 @@ fn every_kind() -> BoardDocument {
         &mut doc,
         "element.add",
         json!({ "elements": [
-            { "kind": "shape", "position": [0, 0], "size": [160, 80], "text": "Start", "shapeKind": "ellipse" },
-            { "kind": "shape", "position": [400, 0], "size": [160, 80], "text": "End" },
-            { "kind": "text", "position": [0, 200], "text": "A note" },
+            { "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 80 }, "text": "Start", "shapeKind": "ellipse" },
+            { "kind": "shape", "frame": { "x": 400, "y": 0, "width": 160, "height": 80 }, "text": "End" },
+            { "kind": "text", "frame": { "x": 0, "y": 200 }, "text": "A note" },
         ] }),
     ));
     let (start, end) = (made[0].clone(), made[1].clone());
-    run(&mut doc, "text.mark", json!({ "id": start, "range": [0, 5], "mark": "bold" }));
-    run(&mut doc, "text.mark", json!({ "id": made[2], "range": [0, 1], "mark": "link", "value": { "href": "https://kition.ai" } }));
+    run(&mut doc, "text.mark", json!({ "id": start, "range": { "start": 0, "end": 5 }, "mark": "bold" }));
+    run(&mut doc, "text.mark", json!({ "id": made[2], "range": { "start": 0, "end": 1 }, "mark": "link", "value": { "href": "https://kition.ai" } }));
     run(&mut doc, "stroke.add", json!({ "points": [[0, 300], [40, 340], [80, 300]], "style": { "strokeColor": { "preset": "blue" } } }));
-    let connector = created(&run(&mut doc, "connector.add", json!({ "from": { "element": start }, "to": { "element": end } }))).remove(0);
+    let connector = created(&run(&mut doc, "connector.add", json!({ "start": { "element": start }, "end": { "element": end } }))).remove(0);
     run(&mut doc, "connector.setWaypoints", json!({ "id": connector, "waypoints": [[280, 120]] }));
     run(&mut doc, "connector.setLabel", json!({ "id": connector, "text": "next", "labelPosition": 0.25 }));
-    let free = created(&run(&mut doc, "connector.add", json!({ "from": { "point": [0, 500] }, "to": { "point": [200, 500] } }))).remove(0);
+    let free = created(&run(&mut doc, "connector.add", json!({ "start": { "point": [0, 500] }, "end": { "point": [200, 500] } }))).remove(0);
     run(&mut doc, "element.lock", json!({ "ids": [free], "locked": true }));
     let image = json!({ "asset": format!("kition-asset:{}", "ab".repeat(32)), "mime": "image/png", "size": 70, "name": "chart.png", "pixelWidth": 4, "pixelHeight": 2 });
-    run(&mut doc, "image.insert", json!({ "image": image, "position": [600, 0], "alt": "A chart" }));
+    run(&mut doc, "image.insert", json!({ "image": image, "frame": { "x": 600, "y": 0, "width": 320, "height": 240 }, "alt": "A chart" }));
     run(
         &mut doc,
         "image.insert",
-        json!({ "image": { "asset": format!("kition-asset:{}", "cd".repeat(32)), "mime": "image/gif", "size": 14 }, "position": [600, 300] }),
+        json!({ "image": { "asset": format!("kition-asset:{}", "cd".repeat(32)), "mime": "image/gif", "size": 14 }, "frame": { "x": 600, "y": 300, "width": 320, "height": 240 } }),
     );
-    run(&mut doc, "card.add", json!({ "file": "notes/Plan.md", "position": [900, 0], "text": "The plan" }));
-    run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition", "position": [900, 300] }));
+    run(&mut doc, "card.add", json!({ "file": "notes/Plan.md", "frame": { "x": 900, "y": 0, "width": 320, "height": 200 }, "text": "The plan" }));
+    run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition", "frame": { "x": 900, "y": 300, "width": 320, "height": 200 } }));
     let grouped = created(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "position": [0, 700], "size": [80, 80] }, { "kind": "shape", "position": [100, 700], "size": [80, 80] }] }),
+        json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 700, "width": 80, "height": 80 } }, { "kind": "shape", "frame": { "x": 100, "y": 700, "width": 80, "height": 80 } }] }),
     ));
     run(&mut doc, "arrange.group", json!({ "ids": grouped }));
     run(&mut doc, "frame.add", json!({ "frame": { "x": -40, "y": -40, "width": 740, "height": 460 }, "text": "Flow" }));
     let root = created(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 1000], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 0, "y": 1000, "width": 160, "height": 60 }, "text": "Plan", "mindMapDirection": "right" }] }),
     ))
     .remove(0);
-    let goals = run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }))["node"].as_str().unwrap().to_owned();
-    run(&mut doc, "mindmap.addChild", json!({ "node": goals, "text": "Q4" }));
-    run(&mut doc, "mindmap.collapse", json!({ "node": goals, "collapsed": true }));
-    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [start], "point": [10, 0] }, "body": "Check this" }));
+    let goals = run(&mut doc, "mindmap.addChild", json!({ "id": root, "text": "Goals" }))["id"].as_str().unwrap().to_owned();
+    run(&mut doc, "mindmap.addChild", json!({ "id": goals, "text": "Q4" }));
+    run(&mut doc, "mindmap.collapse", json!({ "id": goals, "collapsed": true }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [start], "point": { "x": 10, "y": 0 } }, "body": "Check this" }));
     doc
 }
 
@@ -174,11 +177,22 @@ fn every_word() -> BoardDocument {
         for (index, word) in words.into_iter().enumerate() {
             let x = i64::try_from(index).unwrap() * 200;
             if kition_board_model::fields::uses(Kind::Shape, field) {
-                run(&mut doc, "element.add", json!({ "elements": [{ "kind": "shape", "position": [x, y], "size": [160, 80], field: word }] }));
+                run(
+                    &mut doc,
+                    "element.add",
+                    json!({ "elements": [{ "kind": "shape", "frame": { "x": x, "y": y, "width": 160, "height": 80 }, field: word }] }),
+                );
             } else {
                 let connector =
-                    created(&run(&mut doc, "connector.add", json!({ "from": { "point": [x, y] }, "to": { "point": [x + 160, y + 80] } }))).remove(0);
-                run(&mut doc, "element.set", json!({ "id": connector, "set": { field: word } }));
+                    created(&run(&mut doc, "connector.add", json!({ "start": { "point": [x, y] }, "end": { "point": [x + 160, y + 80] } })))
+                        .remove(0);
+                if kition_board_model::fields::STYLE_FIELDS.contains(&field) {
+                    run(&mut doc, "element.style", json!({ "ids": [connector], "style": { field: word } }));
+                } else {
+                    // A mind map's branch members, which only mindmap.* write: stored as they are.
+                    let id = kition_kit::kdm::ObjectId::from_string(&connector);
+                    doc.session_mut().record(&kition_kit::kdm::Origin::system("fixture"), |tx| Ok(tx.set(&id, field, json!(word))?)).unwrap();
+                }
             }
         }
         y += 200;
@@ -186,16 +200,20 @@ fn every_word() -> BoardDocument {
     let root = created(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, y], "size": [160, 60], "text": "Plan", "mindMapDirection": "both" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 0, "y": y, "width": 160, "height": 60 }, "text": "Plan", "mindMapDirection": "both" }] }),
     ))
     .remove(0);
-    run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }));
-    run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Risks" }));
+    run(&mut doc, "mindmap.addChild", json!({ "id": root, "text": "Goals" }));
+    run(&mut doc, "mindmap.addChild", json!({ "id": root, "text": "Risks" }));
     for (index, file) in ["notes/Plan.md", "Budget.ktable", "Flow.kboard", "Report.pdf"].into_iter().enumerate() {
         let x = i64::try_from(index).unwrap() * 400;
-        run(&mut doc, "card.add", json!({ "file": file, "position": [x, y + 400] }));
+        run(&mut doc, "card.add", json!({ "file": file, "frame": { "x": x, "y": y + 400, "width": 320, "height": 200 } }));
     }
-    run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition", "position": [1600, y + 400] }));
+    run(
+        &mut doc,
+        "card.add",
+        json!({ "url": "https://kition.ai", "title": "Kition", "frame": { "x": 1600, "y": y + 400, "width": 320, "height": 200 } }),
+    );
     doc
 }
 
@@ -301,24 +319,32 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
     let shape = created(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "position": [0, 200], "size": [160, 80], "text": "Store", "shapeKind": "storedData", "shapeStyle": "flowNode" }] }),
+        json!({ "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 200, "width": 160, "height": 80 }, "text": "Store", "shapeKind": "storedData", "shapeStyle": "flowNode" }] }),
     ))
     .remove(0);
     let connector = created(&run(
         &mut doc,
         "connector.add",
-        json!({ "from": { "point": [0, 400] }, "to": { "point": [200, 400] }, "connectorKind": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen" }),
+        json!({ "start": { "point": [0, 400] }, "end": { "point": [200, 400] }, "style": { "connectorKind": "elbow", "startArrowhead": "diamondOpen", "endArrowhead": "triangleOpen" } }),
     ))
     .remove(0);
     let root = created(&run(
         &mut doc,
         "element.add",
-        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "position": [0, 0], "size": [160, 60], "text": "Plan", "mindMapDirection": "right" }] }),
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 0, "y": 0, "width": 160, "height": 60 }, "text": "Plan", "mindMapDirection": "right" }] }),
     ))
     .remove(0);
-    let added = run(&mut doc, "mindmap.addChild", json!({ "node": root, "text": "Goals" }));
-    // `created` is the branch, then the node.
-    let (branch, node) = (added["created"][0].as_str().unwrap().to_owned(), added["created"][1].as_str().unwrap().to_owned());
+    let added = run(&mut doc, "mindmap.addChild", json!({ "id": root, "text": "Goals" }));
+    // The answer is the new node; its branch is the connector bound to it.
+    let node = added["id"].as_str().unwrap().to_owned();
+    let branch = doc
+        .model()
+        .elements_of(&doc.model().pages()[0])
+        .find(|element| element.end.as_ref().and_then(|end| end.binding.as_ref()).is_some_and(|binding| binding.target.as_str() == node))
+        .unwrap()
+        .id
+        .as_str()
+        .to_owned();
 
     let content = kboard::read(&doc.save(None).unwrap()).unwrap().content;
     let content: Value = serde_json::from_slice(&content).unwrap();
@@ -384,14 +410,17 @@ fn every_feature() -> BoardDocument {
         &mut doc,
         "element.add",
         json!({ "elements": [{
-            "kind": "shape", "position": [0, 1400], "size": [160, 80], "text": "Turned", "rotation": 30, "key": "turned",
+            "kind": "shape", "frame": { "x": 0, "y": 1400, "width": 160, "height": 80, "rotation": 30 }, "text": "Turned", "key": "turned",
             "sourceRefIds": ["source-1", "source-2"], "roundness": 12, "opacity": 0.5, "fontSize": 24, "fontFamily": "serif",
         }] }),
     ));
-    run(&mut doc, "text.mark", json!({ "id": made[0], "range": [0, 4], "mark": "italic" }));
-    run(&mut doc, "card.add", json!({ "file": "notes/Plan.md", "view": { "heading": ["Plan", "Risks"] }, "position": [900, 600] }));
-    let thread =
-        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [made[0]] }, "body": "Why turned?" }))["thread"].as_str().unwrap().to_owned();
+    run(&mut doc, "text.mark", json!({ "id": made[0], "range": { "start": 0, "end": 4 }, "mark": "italic" }));
+    run(
+        &mut doc,
+        "card.add",
+        json!({ "file": "notes/Plan.md", "view": { "heading": ["Plan", "Risks"] }, "frame": { "x": 900, "y": 600, "width": 320, "height": 200 } }),
+    );
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [made[0]] }, "body": "Why turned?" }))["id"].as_str().unwrap().to_owned();
     run(&mut doc, "comment.reply", json!({ "id": thread, "body": "To show it.", "author": "person:bob" }));
     run(&mut doc, "comment.resolve", json!({ "id": thread }));
     doc
@@ -441,7 +470,7 @@ fn a_board_using_every_feature_conforms_to_the_schema() {
 fn an_automatic_route_stores_no_waypoints() {
     let mut doc = BoardDocument::create("Route.kboard", 1920, 1080).unwrap();
     let connector =
-        created(&run(&mut doc, "connector.add", json!({ "from": { "point": [0, 0] }, "to": { "point": [200, 0] }, "waypoints": [] }))).remove(0);
+        created(&run(&mut doc, "connector.add", json!({ "start": { "point": [0, 0] }, "end": { "point": [200, 0] }, "waypoints": [] }))).remove(0);
     let payload = json!({ "type": "application/x-kition-board+json", "version": 1, "elements": [
         { "ref": "a", "kind": "connector", "start": { "point": [0, 100] }, "end": { "point": [200, 100] }, "waypoints": [] },
     ] });

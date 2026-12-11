@@ -16,7 +16,7 @@ export function downConnect(ctx: GestureContext, from: EndTarget, at: Point, cli
   let current: EndTarget = { element: null, point: at }
   const style = styleFor('connector', ctx.drawStyle())
   const query = ctx.routeQuery((routes) => ctx.setDraft({ type: 'routes', routes }))
-  const entry = () => ({ from: endParams(from), to: endParams(current), ...(Object.keys(style).length ? { style: styleParams(style) } : {}) })
+  const entry = () => ({ start: endParams(from), end: endParams(current), ...(Object.keys(style).length ? { style: styleParams(style) } : {}) })
   const end = () => {
     query.cancel()
     ctx.setDraft(null)

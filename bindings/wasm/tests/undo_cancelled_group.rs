@@ -16,7 +16,7 @@ fn board() -> BoardDocument {
 }
 
 fn create(doc: &mut BoardDocument, element: Value) -> String {
-    doc.execute("element.add", json!({ "elements": [element] })).unwrap()["created"][0].as_str().unwrap().to_owned()
+    doc.execute("element.add", json!({ "elements": [element] })).unwrap()["ids"][0].as_str().unwrap().to_owned()
 }
 
 fn element(doc: &BoardDocument, id: &str) -> kition_board_kdm::Element {
@@ -44,7 +44,7 @@ fn can_redo(doc: &BoardDocument) -> bool {
 #[test]
 fn a_shape_moved_and_moved_back_in_one_group_is_passed_over() {
     let mut doc = board();
-    let shape = create(&mut doc, json!({ "kind": "shape", "position": [10.0, 10.0], "size": [40.0, 30.0] }));
+    let shape = create(&mut doc, json!({ "kind": "shape", "frame": { "x": 10.0, "y": 10.0, "width": 40.0, "height": 30.0 } }));
     doc.execute("element.move", json!({ "ids": [shape], "delta": [50.0, 0.0] })).unwrap();
     group(
         &mut doc,
@@ -72,7 +72,8 @@ fn a_shape_moved_and_moved_back_in_one_group_is_passed_over() {
 #[test]
 fn text_typed_and_deleted_in_a_sticky_in_one_group_is_passed_over() {
     let mut doc = board();
-    let sticky = create(&mut doc, json!({ "kind": "shape", "shapeStyle": "sticky", "position": [10.0, 10.0], "size": [160.0, 160.0] }));
+    let sticky =
+        create(&mut doc, json!({ "kind": "shape", "shapeStyle": "sticky", "frame": { "x": 10.0, "y": 10.0, "width": 160.0, "height": 160.0 } }));
     doc.execute("element.setText", json!({ "id": sticky, "text": "Plan" })).unwrap();
     group(&mut doc, &[("element.setText", json!({ "id": sticky, "text": "Plans" })), ("element.setText", json!({ "id": sticky, "text": "Plan" }))]);
     assert_eq!(element(&doc, &sticky).text, "Plan");
@@ -89,7 +90,7 @@ fn text_typed_and_deleted_in_a_sticky_in_one_group_is_passed_over() {
 #[test]
 fn a_group_that_only_cancels_out_leaves_nothing_to_undo() {
     let mut doc = board();
-    let shape = create(&mut doc, json!({ "kind": "shape", "position": [10.0, 10.0], "size": [40.0, 30.0] }));
+    let shape = create(&mut doc, json!({ "kind": "shape", "frame": { "x": 10.0, "y": 10.0, "width": 40.0, "height": 30.0 } }));
     group(
         &mut doc,
         &[("element.move", json!({ "ids": [shape], "delta": [30.0, 0.0] })), ("element.move", json!({ "ids": [shape], "delta": [-30.0, 0.0] }))],
