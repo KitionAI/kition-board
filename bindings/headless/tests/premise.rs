@@ -329,7 +329,8 @@ async fn a_runs_target_a_time_or_a_stray_on_is_refused() {
         // A page named by a string: kition-sdk refuses it by its own words before it sees that the
         // kit takes no run context (`target.page` … counted from 1); a kition-sdk item.
         (json!({ "target": { "page": "nowhere" }, "steps": [{ "command": "element.add", "params": shape }] }), "`target.page`"),
-        (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "its own `params`"),
+        // Another kit's part: kition-sdk checks a target's shape first, by its own words.
+        (json!({ "target": { "sheet": 1 }, "steps": [{ "command": "element.add", "params": shape }] }), "names no part"),
         (json!({ "steps": [{ "command": "element.add", "at": { "time": 2 }, "params": shape }] }), "`at.time` is not taken"),
         (json!({ "steps": [{ "command": "page.rename", "on": [ship], "params": { "page": page, "name": "X" } }] }), "on"),
         (
