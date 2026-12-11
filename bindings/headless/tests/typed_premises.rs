@@ -171,10 +171,11 @@ type Beside = (&'static str, Value, fn(&kition_board_kdm::Element) -> bool);
 /// An agent reads and writes a box as one `frame` (the schema's `agentNames`), while the board
 /// keeps it as three stored members, `position`, `size` and `rotation`, which the guard compares:
 /// another writer's resize or turn of the box an agent moves lets the move apply with both in the
-/// file, and an agent's write of a whole `frame` holds all three members, so another writer's
-/// move, resize or turn of that box refuses it as a conflict naming the box.
+/// file, and an agent's write of a whole `frame` holds the box's place and size (the declared
+/// reading of `element.transform`), so another writer's move or resize of that box refuses it as
+/// a conflict naming the box.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_frame_is_three_stored_members_a_move_beside_a_resize_applies_and_a_whole_frame_holds_all_three() {
+async fn a_frame_is_three_stored_members_a_move_beside_a_resize_applies_and_a_whole_frame_holds_place_and_size() {
     // A move by the agent beside another writer's resize, and beside another writer's turn.
     let beside: [Beside; 2] = [
         ("element.resize", json!({"frame":{"x":0,"y":0,"width":300,"height":200}}), |a| a.size == Some(kition_board_kdm::Size::new(300.0, 200.0))),
@@ -198,12 +199,9 @@ async fn a_frame_is_three_stored_members_a_move_beside_a_resize_applies_and_a_wh
         assert!(theirs(a), "{command} stays beside the move: {a:?}");
         f.shutdown().await;
     }
-    // The agent reads the box as `frame`, and a write of a whole frame holds each stored member.
-    let others: [(&str, Value); 3] = [
-        ("element.move", json!({"delta":[5,0]})),
-        ("element.resize", json!({"frame":{"x":0,"y":0,"width":300,"height":200}})),
-        ("element.rotate", json!({"angle":30})),
-    ];
+    // The agent reads the box as `frame`, and a write of a whole frame holds its place and size.
+    let others: [(&str, Value); 2] =
+        [("element.move", json!({"delta":[5,0]})), ("element.resize", json!({"frame":{"x":0,"y":0,"width":300,"height":200}}))];
     // Each frame twice: as `board_query` read it (`rotation` null on an unturned box), and as
     // the guide writes one (`rotation` left out).
     let mut written_over = Vec::new();
