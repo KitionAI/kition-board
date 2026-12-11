@@ -11,9 +11,10 @@ elements outside their frame, overlaps, overflowing labels and broken cards and 
 
 One rule: name everything by the id you read, in the command's own parameter. An element is
 `shape:…` and a page `page:…`; a command that works on a page takes `page`, one on elements takes
-`id` or `ids`. A box is written as one `frame` `{x, y, width, height, rotation?}` in board units
-(px); `board_query` reads it as `position` `{x, y}`, `size` `{width, height}` and `rotation`. A
-point is `[x, y]`.
+`id` or `ids`. A box is read in three fields and written as one: where `board_query` reads
+`position` `{x: 40, y: 60}`, `size` `{width: 200, height: 100}` and `rotation` `15`, a command
+writes `frame` `{x: 40, y: 60, width: 200, height: 100, rotation: 15}` (board units, px). A point
+is `[x, y]`.
 
 1. `board_create {"path"}` makes a board; `board_inspect {"path"}` lists its pages (`page:…`)
    and its `revision`. A step can make the page it writes on: `page.add {name}` with `as`.
