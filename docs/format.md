@@ -51,8 +51,9 @@ ordered list of `Element`s from back to front. An element's `kind` says which fi
 | `frame` | `position`, `size` | `text` (its title) |
 | `group` | none: its box is its members' | |
 
-An agent names an element `shape:<object id>` and a page `page:<object id>` (the types' tool ids,
-over the objects' own ids; nothing more is stored), and writes an element's box as one `frame`
+An agent names an element `shape:<object id>`, a page `page:<object id>`, a comment thread
+`thread:<object id>` and a comment `comment:<object id>` (the types' tool ids, over the objects' own
+ids; nothing more is stored), and writes an element's box as one `frame`
 `{ x, y, width, height, rotation? }`, which the kit stores as `position`, `size` and `rotation`, each
 its own value so that a concurrent move and resize both apply.
 

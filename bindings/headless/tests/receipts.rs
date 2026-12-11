@@ -99,5 +99,13 @@ async fn a_receipt_names_every_object_by_its_typed_id_also_in_derived_values() {
     let mut found = Vec::new();
     bare_ids(&receipt, "receipt", &mut found);
     assert!(found.is_empty(), "bare ids in the receipt: {found:?}\n{receipt}");
+    // A comment: the receipt's created thread and comment are `thread:…` and `comment:…`, as the
+    // step's result names them.
+    let receipt = f.write(f.basis().await, "comment.add", json!({"anchor":{"ids":[f.a]},"body":"Why?"})).await.unwrap();
+    let shown = receipt["changes"]["created"].to_string();
+    assert!(shown.contains("\"thread:") && shown.contains("\"comment:"), "{receipt}");
+    let mut found = Vec::new();
+    bare_ids(&receipt, "receipt", &mut found);
+    assert!(found.is_empty(), "bare ids in the receipt: {found:?}\n{receipt}");
     f.shutdown().await;
 }
