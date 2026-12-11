@@ -7,13 +7,9 @@ use support::*;
 #[tokio::test(flavor = "multi_thread")]
 async fn batches_enforce_the_same_scalar_limits_as_commands_atomically() {
     let f = Fixture::new();
-    for (field, low, high) in [
-        ("opacity", 0.0, 1.0),
-        ("labelPosition", 0.0, 1.0),
-        ("frame.rotation", -3600.0, 3600.0),
-        ("roundness", 0.0, 100000.0),
-        ("fontSize", 1.0, 1000.0),
-    ] {
+    for (field, low, high) in
+        [("opacity", 0.0, 1.0), ("labelPosition", 0.0, 1.0), ("rotation", -3600.0, 3600.0), ("roundness", 0.0, 100000.0), ("fontSize", 1.0, 1000.0)]
+    {
         for value in [low - 0.25, high + 0.25] {
             let before = f.file();
             let result = f

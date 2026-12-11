@@ -28,7 +28,18 @@ async fn property_move_parent_and_uniform_offset_receipt_sizes() {
             .collect::<Vec<_>>();
         f.outside(&[("element.add", json!({"elements":elements}))]);
         let receipt = f.write(f.basis().await, "element.transform", json!({"ids":[f.frame],"dx":10,"dy":20})).await.unwrap();
-        assert_eq!(receipt["completed"][0]["result"]["moved"].as_array().unwrap().len(), count as usize + 1);
+        // The step's result names every element moved; one over the tool's 8,000-byte cut (the
+        // typed ids, `shape:…`, are longer than the bare ones were) is shown in part and says how
+        // many it names in all (`truncated.total` of `moved`).
+        let step = &receipt["completed"][0];
+        let moved = match step.get("truncated") {
+            Some(cut) => {
+                assert_eq!(cut["field"], "moved", "{cut}");
+                cut["total"].as_u64().unwrap() as usize
+            }
+            None => step["result"]["moved"].as_array().unwrap().len(),
+        };
+        assert_eq!(moved, count as usize + 1);
         bytes(&format!("parent-{count}-children"), &receipt);
         f.shutdown().await;
     }
@@ -42,7 +53,7 @@ async fn property_move_parent_and_uniform_offset_receipt_sizes() {
         .iter()
         .flat_map(|page| doc.model().elements_of(page))
         .filter(|element| element.position.is_some_and(|point| point.y == 800.0))
-        .map(|element| json!(element.id.as_str()))
+        .map(|element| shape_id(&json!(element.id.as_str())))
         .collect::<Vec<_>>();
     assert_eq!(ids.len(), 200);
     let receipt = f.write(f.basis().await, "element.transform", json!({"ids":ids,"dx":10,"dy":20})).await.unwrap();

@@ -19,7 +19,9 @@ fn agent() -> Origin {
 
 /// Creates one shape as `origin` and returns its id.
 fn shape(doc: &mut BoardDocument, x: f64, origin: Option<&Origin>) -> String {
-    let params = json!({ "elements": [{ "kind": "shape", "frame": { "x": x, "y": 10.0, "width": 40.0, "height": 30.0 } }] });
+    // An agent's command names its page (decision D17); the person's may too.
+    let page = doc.model().pages()[0].id.as_str().to_owned();
+    let params = json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": x, "y": 10.0, "width": 40.0, "height": 30.0 } }] });
     let created = match origin {
         Some(origin) => doc.execute_as("element.add", params, origin).unwrap(),
         None => doc.execute("element.add", params).unwrap(),

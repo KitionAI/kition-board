@@ -435,6 +435,25 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             if containers && let Some(page) = selected.first().and_then(|id| model.page_of(id)) {
                 finished.push(Premise::on(page.id.as_str()).fields(["~hierarchy"]).positions(std::iter::empty::<String>()));
             }
+            // One step passes the neighbour in front of (forward) or behind (backward) each
+            // element: that neighbour must still be there, at its place in the page's list. The
+            // window below says the same, but the guard reads a step's windows only when it names
+            // a place, and these commands name their elements by `ids` alone.
+            if step && let Some(page) = targets.first().and_then(|id| model.page_of(id)) {
+                for id in &targets {
+                    let Some(at) = page.elements.iter().position(|item| item == id) else { continue };
+                    let passed = if command == "arrange.bringForward" {
+                        page.elements.get(at + 1)
+                    } else {
+                        at.checked_sub(1).and_then(|at| page.elements.get(at))
+                    };
+                    if let Some(passed) = passed.filter(|passed| !targets.contains(passed))
+                        && !finished.iter().any(|premise| premise.id == json!(passed.as_str()))
+                    {
+                        finished.push(Premise::on(passed.as_str()).fields(std::iter::empty::<String>()).positions(["elements"]));
+                    }
+                }
+            }
             if step && let Some(page) = targets.first().and_then(|id| model.page_of(id)) {
                 for id in &targets {
                     if let Some(at) = page.elements.iter().position(|item| item == id) {
@@ -632,6 +651,13 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             needs.root("structure");
         }
         "link.retarget" => {}
+        // The board's title, which `set` replaces: another writer's title is not overwritten
+        // unseen. A read (no `set`) holds nothing.
+        "file.properties" => {
+            if params.get("set").is_some_and(|set| !set.is_null()) {
+                needs.add(&root_id(), ["title"]);
+            }
+        }
         _ => return None,
     }
     let mut under = Under { premises: needs.finish(), within, ..Under::default() };

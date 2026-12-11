@@ -151,7 +151,8 @@ fn check_page(model: &BoardModel, page: &PageView, index: usize, out: &mut Vec<D
                 format!("The flow-chart node {} has no connector.", label(element)),
                 index,
                 id,
-                Some(("connector.add", json!({ "start": { "element": id } }))),
+                // The page it is on: an agent's connector.add names its page.
+                Some(("connector.add", json!({ "page": page.id.as_str(), "start": { "element": id } }))),
             ));
         }
         if let Some(parent) = element.parent.as_ref().and_then(|parent| model.element(parent)).filter(|parent| parent.kind == Kind::Frame)

@@ -105,7 +105,11 @@ pub fn write_frame(tx: &mut Tx<'_>, id: &ObjectId, frame: &serde_json::Value) ->
     for (field, value) in frame_fields(frame) {
         let held = tx.get(id, field)?;
         let same = held == value
-            || (held.is_object() && value.is_object() && ["x", "y", "width", "height"].iter().all(|key| held.get(key).and_then(serde_json::Value::as_f64) == value.get(key).and_then(serde_json::Value::as_f64)))
+            || (held.is_object()
+                && value.is_object()
+                && ["x", "y", "width", "height"]
+                    .iter()
+                    .all(|key| held.get(key).and_then(serde_json::Value::as_f64) == value.get(key).and_then(serde_json::Value::as_f64)))
             || (held.as_f64().is_some() && held.as_f64() == value.as_f64());
         if !same {
             tx.set(id, field, value)?;

@@ -11,12 +11,13 @@ elements outside their frame, overlaps, overflowing labels and broken cards and 
 
 One rule: name everything by the id you read, in the command's own parameter. An element is
 `shape:…` and a page `page:…`; a command that works on a page takes `page`, one on elements takes
-`id` or `ids`. A box is one `frame` `{x, y, width, height, rotation?}` in board units (px), as
-`board_query` reads it; a point is `[x, y]`.
+`id` or `ids`. A box is written as one `frame` `{x, y, width, height, rotation?}` in board units
+(px); `board_query` reads it as `position` `{x, y}`, `size` `{width, height}` and `rotation`. A
+point is `[x, y]`.
 
 1. `board_create {"path"}` makes a board; `board_inspect {"path"}` lists its pages (`page:…`)
    and its `revision`. A step can make the page it writes on: `page.add {name}` with `as`.
-   `board_query` reads elements: `frame`, `text`, style fields, as you write them.
+   `board_query` reads elements: `position`, `size`, `rotation`, `text`, style fields.
 2. Write in one `board_run`: steps of `{command, params, as?}`. A step's `as` names the object it
    makes; a later step writes `"$name"` where it gives that id. Give your last `revision` as
    `basis`. A step that fails undoes the whole run.
@@ -58,7 +59,7 @@ board_check {"path": "Plan.kboard"}
 | Tool | Does |
 |---|---|
 | `board_inspect` | The board's pages, with their ids and element counts, and its `revision`; `preview: true` adds a picture of the first page, `target: {"id": "page:…"}` with it a picture of that page |
-| `board_query` | Reads elements: `follow: "pages.0.elements"` reads the first page's elements, with `fields` such as `kind`, `frame`, `text`, `parent`, `shapeStyle`, `start`, `end` |
+| `board_query` | Reads elements: `follow: "pages.0.elements"` reads the first page's elements, with `fields` such as `kind`, `position`, `size`, `rotation`, `text`, `parent`, `shapeStyle`, `start`, `end` |
 | `board_commands` | The commands, each with its parameters |
 | `board_run` | Runs command steps `{command, params, as?}` in order, as one change |
 | `board_check` | What is wrong with the board, as diagnostics |
@@ -78,6 +79,10 @@ your draft of the board; only the person merges or discards a draft.
   and its turn in degrees clockwise about its centre (absent: 0). Board units are pixels at 100 %,
   y grows down; the box is in the board's coordinates also inside a frame or a group. A text may
   leave out `width` and `height` to size itself to its letters. Frames and cards do not turn.
+  The board keeps a box as three values, so that one person's move and another's resize both
+  apply: `board_query` reads `position` `{x, y}`, `size` `{width, height}` (absent on a text that
+  sizes itself) and `rotation` (absent: 0); `frame` is `{x: position.x, y: position.y, width:
+  size.width, height: size.height, rotation}`.
   Strokes, connectors and groups have no frame: their points are theirs.
 - **Points** are `[x, y]`: a stroke's `points`, a connector's `waypoints`, a free end's
   `{point: [x, y]}`, `offset`. An end on an element is `{element: "shape:…", anchor?: [ax, ay]}`,

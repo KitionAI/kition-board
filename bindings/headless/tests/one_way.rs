@@ -9,8 +9,9 @@
 //!   naming the one form.
 //! - Each command and parameter `kit.json` keeps for a person (`agent.editorOnly`) is refused,
 //!   naming the kept way, and is not listed.
-//! - Read and write use one name: an element `board_query` reads, written back with
-//!   `element.transform`, `element.style` and `element.set`, is the same.
+//! - Read and write: an element `board_query` reads, written back with `element.transform`
+//!   (its `frame` from the stored `position`, `size` and `rotation`), `element.style` and
+//!   `element.set`, is the same.
 //! - On the boards of `conformance/` (the kit's corpus): two runs of two steps each with `basis`
 //!   are not refused, and a board opened and saved without a change keeps its parts and ids.
 //! - Where a step acts is named once: `target`, `at.part` and `on` are refused.
@@ -103,7 +104,7 @@ impl Workspace {
 
     /// The elements of the first page, as `board_query` reads them.
     async fn elements(&self, path: &str) -> Vec<Value> {
-        let read = self.ok("board_query", json!({ "path": path, "follow": "pages.0.elements", "fields": ["kind", "frame", "text", "parent", "fillColor", "fillStyle", "shapeKind", "shapeStyle"] })).await;
+        let read = self.ok("board_query", json!({ "path": path, "follow": "pages.0.elements", "fields": ["kind", "position", "size", "rotation", "text", "parent", "fillColor", "fillStyle", "shapeKind", "shapeStyle"] })).await;
         let objects = read.get("objects").or_else(|| read.get("results")).cloned().unwrap_or(read.clone());
         objects.as_array().cloned().unwrap_or_else(|| panic!("board_query answers a list: {read}"))
     }
@@ -112,6 +113,21 @@ impl Workspace {
         self.kits.shutdown().await;
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+/// An element's box as `element.transform` takes it, from what `board_query` reads: the stored
+/// `position` `{x, y}`, `size` `{width, height}` (absent on a text that sizes itself) and
+/// `rotation` (absent: 0), each its own field so that concurrent moves and resizes merge.
+fn frame_of(fields: &Value) -> Value {
+    let mut frame = json!({ "x": fields["position"]["x"], "y": fields["position"]["y"] });
+    if fields["size"].is_object() {
+        frame["width"] = fields["size"]["width"].clone();
+        frame["height"] = fields["size"]["height"].clone();
+    }
+    if fields["rotation"].as_f64().is_some_and(|turn| turn != 0.0) {
+        frame["rotation"] = fields["rotation"].clone();
+    }
+    frame
 }
 
 fn names(list: &[String]) -> BTreeSet<String> {
@@ -316,7 +332,7 @@ async fn an_element_read_and_written_back_is_the_same() {
     for element in &before {
         let id = element["id"].as_str().unwrap();
         assert!(id.starts_with("shape:"), "board_query reads the typed id: {element}");
-        let mut steps = vec![json!({ "command": "element.transform", "params": { "ids": [id], "frame": element["fields"]["frame"] } })];
+        let mut steps = vec![json!({ "command": "element.transform", "params": { "ids": [id], "frame": frame_of(&element["fields"]) } })];
         if element["fields"]["fillColor"].is_object() {
             let style = json!({ "fillColor": element["fields"]["fillColor"], "fillStyle": element["fields"]["fillStyle"] });
             steps.push(json!({ "command": "element.style", "params": { "ids": [id], "style": style } }));
@@ -344,7 +360,7 @@ async fn two_runs_of_two_steps_with_basis_are_not_refused_on_the_corpus() {
         assert!(page.starts_with("page:"), "{name}: {page}");
         let mut revision = inspected["revision"].clone();
         let elements = ws.elements(name).await;
-        let first = elements.iter().find(|element| element["fields"]["frame"].is_object()).map(|element| element["id"].clone());
+        let first = elements.iter().find(|element| element["fields"]["position"].is_object()).map(|element| element["id"].clone());
         for round in 0..2 {
             let mut steps = vec![
                 json!({ "command": "element.add", "params": { "page": page, "elements": [{ "kind": "shape", "frame": { "x": 2000 + round * 300, "y": 0, "width": 160, "height": 100 }, "text": "Added" }] }, "as": "added" }),

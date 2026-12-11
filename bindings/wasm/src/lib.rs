@@ -401,13 +401,22 @@ impl KitDocument for BoardDocument {
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
         let params = kition_board_model::ids::lenient(command, params);
-        let objects: Vec<kition_kit::CoveredAsk> =
+        let asked: Vec<kition_kit::CoveredAsk> =
             objects.iter().map(|ask| kition_kit::CoveredAsk { id: kition_board_model::ids::lenient("", &ask.id), ..ask.clone() }).collect();
-        let covered = kition_board_model::premises::covered(self.model(), command, &params, &objects);
+        let covered = kition_board_model::premises::covered(self.model(), command, &params, &asked);
         Ok(covered.map(|mut covered| {
-            covered.under.iter_mut().for_each(|id| self.typed(id));
+            // Each answer names its object as the guard asked about it: a deleted object has no
+            // tool id in the document now, so its type is not looked up again.
+            let as_asked = |id: &mut Value| {
+                if let Some(ask) = asked.iter().position(|ask| ask.id == *id).and_then(|at| objects.get(at)) {
+                    *id = ask.id.clone();
+                } else {
+                    self.typed(id);
+                }
+            };
+            covered.under.iter_mut().for_each(as_asked);
             for item in &mut covered.covered {
-                self.typed(&mut item.id);
+                as_asked(&mut item.id);
             }
             covered
         }))
@@ -736,8 +745,10 @@ impl BoardDocument {
             _ => {
                 let doc_id = self.doc_id();
                 // An agent names the page in the command's own `page` (decision D17): the page the
-                // editor shows is the person's, never where an agent's command works.
-                let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
+                // editor shows is the person's, never where an agent's command works, whether it
+                // comes through the agents' tools (the dispatch role) or as an agent's origin.
+                let agent =
+                    kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || origin.kind == kition_kit::kdm::OriginKind::Agent;
                 let active = if agent { None } else { self.active_page().map(|page| page.id.clone()) };
                 let (value, damage) = self.session.execute(origin, |model, tx| {
                     let mut ctx = kition_board_model::Ctx { doc_id: &doc_id, active_page: active.as_ref() };

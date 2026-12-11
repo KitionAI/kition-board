@@ -186,10 +186,12 @@ fn a_map_growing_down_reorders_along_its_rows() {
 /// growing right with `siblings` children, the first of them with two children of its own.
 fn agents_map(doc: &mut BoardDocument, siblings: usize) -> (String, Vec<String>) {
     let agent = Origin::agent("agent:test");
+    // An agent's command names its page (decision D17).
+    let page = doc.model().pages()[0].id.as_str().to_owned();
     let made = doc
         .execute_as(
             "element.add",
-            json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "mindMapDirection": "right", "frame": { "x": 120, "y": 300, "width": 160, "height": 60 }, "text": "Plan" }] }),
+            json!({ "page": page, "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "mindMapDirection": "right", "frame": { "x": 120, "y": 300, "width": 160, "height": 60 }, "text": "Plan" }] }),
             &agent,
         )
         .unwrap();

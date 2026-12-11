@@ -74,7 +74,15 @@ impl Fixture {
 
     pub async fn call_with(&self, action: &str, mut input: Value, options: CallOptions) -> Result<Value, Value> {
         input["path"] = json!("Test.kboard");
-        match tools::call_as(&self.kits, &format!("board_{action}"), &input, options, "agent-test").await {
+        // The object model's `board_batch` is the environment's (kition-env), not an agent's: the
+        // kit offers it to no agent (no `agent.batch`), so these calls take the environment's path.
+        let name = format!("board_{action}");
+        let called = if action == "batch" {
+            tools::call_as_environment(&self.kits, &name, &input, options, "agent-test").await
+        } else {
+            tools::call_as(&self.kits, &name, &input, options, "agent-test").await
+        };
+        match called {
             Some(Ok(output)) => Ok(output.output),
             Some(Err(error)) => Err(error.structured()),
             None => panic!("no board_{action}"),

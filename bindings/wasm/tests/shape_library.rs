@@ -230,10 +230,12 @@ fn a_persons_shape_change_keeps_the_connector_and_one_undo_restores_both() {
     use kition_kit::session::KitSessionDocument;
     let agent = Origin::agent("agent:test");
     let mut doc = BoardDocument::create("Shapes.kboard", 800, 600).unwrap();
+    // An agent's commands name their page (decision D17).
+    let page = doc.model().pages()[0].id.as_str().to_owned();
     let made = doc
         .execute_as(
             "element.add",
-            json!({ "elements": [
+            json!({ "page": page, "elements": [
                 { "kind": "shape", "frame": { "x": 80, "y": 120, "width": 200, "height": 120 }, "text": "Report" },
                 { "kind": "shape", "frame": { "x": 480, "y": 120, "width": 160, "height": 100 }, "text": "Archive" },
             ] }),
@@ -241,7 +243,7 @@ fn a_persons_shape_change_keeps_the_connector_and_one_undo_restores_both() {
         )
         .unwrap();
     let (a, b) = (made["ids"][0].as_str().unwrap().to_owned(), made["ids"][1].as_str().unwrap().to_owned());
-    let joined = doc.execute_as("connector.add", json!({ "start": { "element": a }, "end": { "element": b } }), &agent).unwrap();
+    let joined = doc.execute_as("connector.add", json!({ "page": page, "start": { "element": a }, "end": { "element": b } }), &agent).unwrap();
     let connector = joined["id"].as_str().unwrap().to_owned();
     let stored = |doc: &mut BoardDocument, id: &str| -> Value {
         let payload = doc.execute("edit.copy", json!({ "ids": [id] })).unwrap();

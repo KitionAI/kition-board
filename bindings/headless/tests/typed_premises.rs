@@ -69,6 +69,62 @@ const FAMILIES: &[Family] = &[
         both: |f, doc| doc.model().element(&ObjectId::from_string(bare(&f.a))).is_none() && element(doc, &f.b).text == "Theirs",
     },
     Family {
+        name: "element.transform frame",
+        write: |f| ("element.transform", json!({"ids":[f.a],"frame":{"x":0,"y":0,"width":200,"height":120}})),
+        same: |f| (("element.resize", json!({"id":f.a,"frame":{"x":0,"y":0,"width":300,"height":200}})), f.a.clone()),
+        other: |f| ("element.resize", json!({"id":f.b,"frame":{"x":300,"y":0,"width":300,"height":200}})),
+        both: |f, doc| {
+            element(doc, &f.a).size == Some(kition_board_kdm::Size::new(200.0, 120.0))
+                && element(doc, &f.b).size == Some(kition_board_kdm::Size::new(300.0, 200.0))
+        },
+    },
+    Family {
+        name: "element.set",
+        write: |f| ("element.set", json!({"id":f.a,"set":{"shapeKind":"ellipse"}})),
+        same: |f| (("element.set", json!({"id":f.a,"set":{"shapeKind":"diamond"}})), f.a.clone()),
+        other: |f| ("element.set", json!({"id":f.b,"set":{"shapeKind":"diamond"}})),
+        both: |f, doc| {
+            element(doc, &f.a).register("shapeKind") == Some(&json!("ellipse")) && element(doc, &f.b).register("shapeKind") == Some(&json!("diamond"))
+        },
+    },
+    Family {
+        name: "element.lock",
+        write: |f| ("element.lock", json!({"ids":[f.a],"locked":true})),
+        same: |f| (("element.lock", json!({"ids":[f.a],"locked":true})), f.a.clone()),
+        other: |f| ("element.lock", json!({"ids":[f.b],"locked":true})),
+        both: |f, doc| element(doc, &f.a).locked && element(doc, &f.b).locked,
+    },
+    Family {
+        name: "element.reparent",
+        write: |f| ("element.reparent", json!({"ids":[f.a],"parent":f.frame})),
+        same: |f| (("element.reparent", in_place(&f.doc(), &f.a, &f.frame)), f.a.clone()),
+        other: |f| ("element.style", json!({"ids":[f.b],"style":{"fillColor":{"preset":"red"}}})),
+        both: |f, doc| {
+            element(doc, &f.a).parent.as_ref().map(ObjectId::as_str) == Some(bare(&f.frame).as_str())
+                && element(doc, &f.b).register("fillColor") == Some(&json!({"preset":"red"}))
+        },
+    },
+    Family {
+        name: "arrange.bringToFront",
+        write: |f| ("arrange.bringToFront", json!({"ids":[f.a]})),
+        same: |f| (("edit.delete", json!({"ids":[f.a]})), f.a.clone()),
+        other: |f| ("element.setText", json!({"id":f.b,"text":"Theirs"})),
+        both: |f, doc| {
+            let page = &doc.model().pages()[0];
+            page.elements.last().map(ObjectId::as_str) == Some(bare(&f.a).as_str()) && element(doc, &f.b).text == "Theirs"
+        },
+    },
+    Family {
+        name: "connector.add",
+        write: |f| ("connector.add", json!({"page":f.page,"start":{"element":f.a},"end":{"element":f.b}})),
+        same: |f| (("element.rotate", json!({"ids":[f.a],"angle":30})), f.a.clone()),
+        other: |f| ("element.setText", json!({"id":f.child,"text":"Theirs"})),
+        both: |f, doc| {
+            let page = &doc.model().pages()[0];
+            doc.model().elements_of(page).any(|element| element.kind == kition_board_kdm::Kind::Connector) && element(doc, &f.child).text == "Theirs"
+        },
+    },
+    Family {
         name: "page.rename",
         write: |f| ("page.rename", json!({"page":f.other_page,"name":"Mine"})),
         same: |f| (("page.rename", json!({"page":f.other_page,"name":"Theirs"})), f.other_page.clone()),

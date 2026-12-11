@@ -21,7 +21,7 @@ fn direct_and_exchange_batches_refresh_cached_area_and_pixels() {
         doc.mark_saved();
         let width = doc.width();
         let pixels = doc.render(0.0, 0.0, 1.0, 100, 100).unwrap();
-        let request = json!({"ops":[{"op":"set","target":id,"field":"frame.x","value":5000}]});
+        let request = json!({"ops":[{"op":"set","target":id,"field":"position","value":{"x":5000,"y":0}}]});
         if direct {
             model::session_batch(&mut doc, &request, false).unwrap();
         } else {

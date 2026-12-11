@@ -307,7 +307,7 @@ pub fn schema(id: &str) -> Option<Value> {
         }),
         "element.set" => json!({
             "id": required(text("The element (`shape:…`)")),
-            "set": required(json!({ "type": "object", "additionalProperties": false, "properties": update_properties(), "description": "What the element is: key, a stroke's points, a shape's shapeKind and shapeStyle, textFormat, sourceRefIds; null clears an optional one. Its box is element.transform's, its place element.reparent's, its look element.style's, a connector's label connector.setLabel's, a mind map's members mindmap.*'s" })),
+            "set": required(json!({ "type": "object", "additionalProperties": true, "properties": update_properties(), "description": "What the element is: key, a stroke's points, a shape's shapeKind and shapeStyle, textFormat, sourceRefIds; null clears an optional one. Its box is element.transform's, its place element.reparent's, its look element.style's, a connector's label connector.setLabel's, a mind map's members mindmap.*'s" })),
         }),
         "edit.delete" => json!({ "ids": required(ids("The elements (`shape:…`); what is inside frames and groups goes with them")) }),
         "element.transform" => json!({
