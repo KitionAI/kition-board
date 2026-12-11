@@ -164,3 +164,81 @@ async fn a_change_of_what_a_write_reads_refuses_it_and_a_change_elsewhere_lets_i
         f.shutdown().await;
     }
 }
+
+/// Another writer's change of a box an agent moves, and what the file holds of it after.
+type Beside = (&'static str, Value, fn(&kition_board_kdm::Element) -> bool);
+
+/// An agent reads and writes a box as one `frame` (the schema's `agentNames`), while the board
+/// keeps it as three stored members, `position`, `size` and `rotation`, which the guard compares:
+/// another writer's resize or turn of the box an agent moves lets the move apply with both in the
+/// file, and an agent's write of a whole `frame` holds all three members, so another writer's
+/// move, resize or turn of that box refuses it as a conflict naming the box.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_frame_is_three_stored_members_a_move_beside_a_resize_applies_and_a_whole_frame_holds_all_three() {
+    // A move by the agent beside another writer's resize, and beside another writer's turn.
+    let beside: [Beside; 2] = [
+        ("element.resize", json!({"frame":{"x":0,"y":0,"width":300,"height":200}}), |a| a.size == Some(kition_board_kdm::Size::new(300.0, 200.0))),
+        ("element.rotate", json!({"angle":30}), |a| a.rotation == 30.0),
+    ];
+    for (command, mut params, theirs) in beside {
+        let f = Fixture::new();
+        let basis = f.basis().await;
+        if command == "element.resize" {
+            params["id"] = f.a.clone();
+        } else {
+            params["ids"] = json!([f.a]);
+        }
+        f.outside(&[(command, params)]);
+        f.write(basis, "element.transform", json!({"ids":[f.a],"dx":10,"dy":0}))
+            .await
+            .unwrap_or_else(|error| panic!("a move beside {command}: {error}"));
+        let doc = f.doc();
+        let a = element(&doc, &f.a);
+        assert_eq!(a.position.unwrap().x, 10.0, "the move beside {command} applies");
+        assert!(theirs(a), "{command} stays beside the move: {a:?}");
+        f.shutdown().await;
+    }
+    // The agent reads the box as `frame`, and a write of a whole frame holds each stored member.
+    let others: [(&str, Value); 3] = [
+        ("element.move", json!({"delta":[5,0]})),
+        ("element.resize", json!({"frame":{"x":0,"y":0,"width":300,"height":200}})),
+        ("element.rotate", json!({"angle":30})),
+    ];
+    // Each frame twice: as `board_query` read it (`rotation` null on an unturned box), and as
+    // the guide writes one (`rotation` left out).
+    let mut written_over = Vec::new();
+    for ((command, mut params), as_read) in others.iter().flat_map(|other| [(other.clone(), true), (other.clone(), false)]) {
+        let f = Fixture::new();
+        let read = f.ok("query", json!({"follow":"pages.0.elements","fields":["frame"]})).await;
+        let objects = read.get("objects").or_else(|| read.get("results")).cloned().unwrap_or(read.clone());
+        let mine = objects.as_array().unwrap().iter().find(|object| object["id"] == f.a).cloned().unwrap_or_else(|| panic!("{read}"));
+        assert_eq!(
+            mine["fields"]["frame"],
+            json!({"x":0,"y":0,"width":160,"height":100,"rotation":null}),
+            "board_query reads the box as one frame: {mine}"
+        );
+        let basis = f.basis().await;
+        if command == "element.resize" {
+            params["id"] = f.a.clone();
+        } else {
+            params["ids"] = json!([f.a]);
+        }
+        f.outside(&[(command, params)]);
+        let before = f.file();
+        let mut frame = mine["fields"]["frame"].clone();
+        frame["width"] = json!(200);
+        if !as_read {
+            frame.as_object_mut().unwrap().retain(|_, member| !member.is_null());
+        }
+        match f.write(basis, "element.transform", json!({"ids":[f.a],"frame":frame})).await {
+            Ok(applied) => written_over.push(format!("{command}, frame {frame}: {applied}")),
+            Err(refused) => {
+                assert_eq!(refused["error"]["code"], "conflict", "a frame after {command}: {refused}");
+                assert!(refused["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == f.a), "{command}: names the box: {refused}");
+                assert_eq!(f.file(), before, "{command}: nothing written");
+            }
+        }
+        f.shutdown().await;
+    }
+    assert!(written_over.is_empty(), "a whole frame was written over another writer's change of the box: {written_over:#?}");
+}

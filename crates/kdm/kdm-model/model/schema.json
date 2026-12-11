@@ -50,6 +50,7 @@
         "link": {"description": "Workspace card target path, null for other elements"}
       },
       "toolId": { "field": "$id", "prefix": "shape:" },
+      "agentNames": { "frame": { "x": "position.x", "y": "position.y", "width": "size.width", "height": "size.height", "rotation": "rotation" } },
       "fields": {
         "kind": { "kind": "enum", "values": ["shape", "text", "stroke", "connector", "image", "card", "frame", "group"], "readOnly": true },
         "position": {

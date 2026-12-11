@@ -148,7 +148,12 @@ pub fn frame(value: &Value, what: &str, kind: Kind) -> Result<Frame> {
         (None, None) => return Err(invalid(format!("`{what}` needs `width` and `height`: a frame is {form}"))),
         _ => return Err(invalid(format!("`{what}` gives `width` and `height` together: a frame is {form}"))),
     };
-    let rotation = member("rotation")?.unwrap_or(0.0);
+    // `board_query` reads an unturned box's `frame.rotation` as null (absent), and it is written
+    // back as read.
+    let rotation = match object.get("rotation") {
+        None | Some(Value::Null) => 0.0,
+        Some(value) => number(value, &format!("{what}.rotation"))?,
+    };
     if rotation != 0.0 && !kind.turns() {
         return Err(invalid(format!("a {} does not turn: leave `{what}.rotation` out", kind.as_str())));
     }
