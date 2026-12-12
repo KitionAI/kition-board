@@ -98,3 +98,34 @@ fn every_command_is_in_exactly_one_of_the_agents_set_the_shared_list_and_editor_
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// Through the person's editor (`ai/commands`, `ai/run`) an agent meets the face the headless kit
+/// gives it: the editor's own commands (`agent.editorOnly`) are not offered, and a step that names
+/// one as the agent is refused, saying what to use instead.
+#[test]
+fn through_the_editor_an_agent_is_not_offered_the_editors_commands_and_is_refused_them() {
+    use kition_kit::kdm::Origin;
+    use kition_kit::session::KitSessionDocument;
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let editor_only: BTreeSet<&str> =
+        manifest["agent"]["editorOnly"].as_object().unwrap().keys().filter(|key| !key.contains('#')).map(String::as_str).collect();
+    let mut doc = BoardDocument::create("Face.kboard", 800, 600).unwrap();
+    let offered: BTreeSet<String> = doc.agent_commands().into_iter().map(|command| command.id).collect();
+    let all: BTreeSet<String> = doc.commands().into_iter().map(|command| command.id).collect();
+    for command in &all {
+        assert_eq!(offered.contains(command), !editor_only.contains(command.as_str()), "{command}");
+    }
+    let page = format!("page:{}", doc.model().pages()[0].id.as_str());
+    let made = doc
+        .execute_as(
+            "element.add",
+            serde_json::json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 40, "height": 30 } }] }),
+            &Origin::agent("agent:test"),
+        )
+        .unwrap();
+    let refused = doc.execute_as("edit.copy", serde_json::json!({ "ids": [made["ids"][0]] }), &Origin::agent("agent:test")).unwrap_err();
+    assert!(refused.starts_with("not-allowed: `edit.copy` is the editor's") && refused.contains("edit.duplicate"), "{refused}");
+    // The person's editor runs it as before.
+    let id = made["ids"][0].as_str().unwrap().strip_prefix("shape:").unwrap();
+    assert!(doc.execute("edit.copy", serde_json::json!({ "ids": [id] })).is_ok());
+}

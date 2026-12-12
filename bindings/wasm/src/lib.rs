@@ -19,6 +19,21 @@ use kition_kit::session::{Damage, KitSession, KitSessionDocument, history_scope}
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 
+/// What kit.json's `agent.editorOnly` says an agent uses instead of `command`, when `command` is
+/// the editor's own (a person's, closed to agents); `None` for a command an agent may run.
+fn editor_only(command: &str) -> Option<&'static str> {
+    static ENTRIES: std::sync::OnceLock<Vec<(String, Option<String>)>> = std::sync::OnceLock::new();
+    let entries = ENTRIES.get_or_init(|| {
+        let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap_or(Value::Null);
+        manifest
+            .pointer("/agent/editorOnly")
+            .and_then(Value::as_object)
+            .map(|entries| entries.iter().map(|(key, instead)| (key.clone(), instead.as_str().map(str::to_owned))).collect())
+            .unwrap_or_default()
+    });
+    kition_kit::schema::editor_only_text(entries.iter().map(|(key, instead)| (key.as_str(), instead.as_deref())), command)
+}
+
 mod clock;
 mod collab;
 mod context;
@@ -522,6 +537,12 @@ impl KitDocument for BoardDocument {
         commands
     }
 
+    /// The commands an agent is offered through the person's editor, as the headless kit offers
+    /// them: every command but the editor's own (kit.json `agent.editorOnly`).
+    fn agent_commands(&self) -> Vec<KitCommand> {
+        self.commands().into_iter().filter(|command| editor_only(&command.id).is_none()).collect()
+    }
+
     /// Asked after every change: answered without building the command table's schemas (only
     /// Undo and Redo are ever disabled).
     fn disabled_commands(&self) -> Vec<String> {
@@ -652,6 +673,10 @@ impl KitSessionDocument for BoardDocument {
         // For an agent whether it comes through the agents' tools (the dispatch role, headless) or
         // as an agent's origin (the editor's `ai/run`, which sets no dispatch role).
         let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || origin.kind == kition_kit::kdm::OriginKind::Agent;
+        // The editor's own commands are refused to an agent, as the headless kit's gate refuses them.
+        if agent && let Some(instead) = editor_only(command) {
+            return Err(format!("not-allowed: `{command}` is the editor's, not an agent's command (agent.editorOnly): use {instead}"));
+        }
         // An agent names elements `shape:…` and pages `page:…` (what it reads); the engine reads
         // their identities.
         let params = if agent && params.is_object() {
