@@ -138,7 +138,8 @@ const mindMap = async () => {
   const root = made.completed[0].result.ids[0]
   const add = async (node, text) => {
     // The answer names the new node (`{id}`); its branch is the other element the step made, which
-    // the canvas shows with it.
+    // the canvas shows with it (once the canvas shows the node it grows from).
+    await until(async () => (await h.shown()).includes(node))
     const before = await h.shown()
     const ran = await ai([{ command: 'mindmap.addChild', params: { id: node, text } }])
     const made = ran.completed[0].result.id
