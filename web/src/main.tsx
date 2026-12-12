@@ -60,6 +60,8 @@ void connectHost({
   display: manifest.ui.display,
   exports: manifest.exports,
   exportData: manifest.agent.export.data,
+  // Its `editorOnly` closes the person's commands and parameters to an agent's `ai/run` too.
+  agent: manifest.agent,
 }).then((host) => {
   window.clearTimeout(alone)
   // No StrictMode: its doubled effects would open the document twice, in two engine workers.
