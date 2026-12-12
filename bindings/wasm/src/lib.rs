@@ -573,6 +573,11 @@ impl KitDocument for BoardDocument {
         kition_board_check::check_opened(self.session.model(), &self.detached)
     }
 
+    /// `board_check` as an agent reads it: an element a message names is named `shape:<id>`.
+    fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        kition_board_check::agent_check_opened(self.session.model(), &self.detached)
+    }
+
     /// The shown page as `format`, one of [`EXPORTS`], as `file.export` draws it with `options`
     /// (its parameters but `format`); the board does not change.
     fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {

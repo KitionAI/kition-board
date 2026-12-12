@@ -203,6 +203,36 @@ pub fn check_opened(model: &BoardModel, detached: &[(ObjectId, DanglingEnd)]) ->
     out
 }
 
+/// [`check_opened`] as an agent reads it (`KitDocument::agent_check`): the same diagnostics, and an
+/// element a message names by its id (`frame <id>`, `shape <id>`) is named by the id the agent reads
+/// and writes, `shape:<id>`. Targets and fixes are the same: the host shows their ids as tool ids.
+pub fn agent_check_opened(model: &BoardModel, detached: &[(ObjectId, DanglingEnd)]) -> Vec<Diagnostic> {
+    let mut out = check_opened(model, detached);
+    for found in &mut out {
+        found.message = agent_words(model, &found.message);
+    }
+    out
+}
+
+/// `message` with each element it names by its bare id (after its kind's word, or alone) named
+/// `shape:<id>`; an id that names no element (a dangling end's target) stays as it is.
+fn agent_words(model: &BoardModel, message: &str) -> String {
+    let words: Vec<&str> = message.split(' ').collect();
+    let mut out: Vec<String> = Vec::with_capacity(words.len());
+    for word in words {
+        let bare = word.trim_end_matches(['.', ',', ';', ':']);
+        let Some(element) = model.element(&ObjectId::from_string(bare)) else {
+            out.push(word.to_owned());
+            continue;
+        };
+        if out.last().is_some_and(|before| before == element.kind.as_str()) {
+            out.pop();
+        }
+        out.push(format!("shape:{word}"));
+    }
+    out.join(" ")
+}
+
 /// A card whose target the host says does not exist, or (a board card) whose path now holds
 /// another board than the one the card was made for.
 fn card_target(element: &Element, part: &str, out: &mut Vec<Diagnostic>) {

@@ -172,3 +172,32 @@ fn pictures_without_an_asset_and_cards_without_targets() {
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!((missing, present), (1, 0));
 }
+
+#[test]
+fn an_agent_reads_a_check_naming_each_element_by_the_id_it_writes() {
+    let mut board = Board::new();
+    let frame = board.run("frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 100, "height": 100 } }))["id"].as_str().unwrap().to_owned();
+    let named = board.shape(400.0, 0.0, json!({ "shapeStyle": "flowNode", "text": "Alone" }));
+    let bare = board.shape(800.0, 0.0, json!({ "shapeStyle": "flowNode" }));
+    let person = board.check();
+    let agent = crate::agent_check_opened(board.session.model(), &[]);
+    let message = |found: &[Diagnostic], code: &str, id: &str| {
+        found
+            .iter()
+            .find(|found| found.code == code && found.target.object_id.as_ref().and_then(|object| object.as_str()) == Some(id))
+            .unwrap()
+            .message
+            .clone()
+    };
+    assert_eq!(message(&person, "board.empty-frame", &frame), format!("The frame frame {frame} holds no elements."));
+    assert_eq!(message(&agent, "board.empty-frame", &frame), format!("The frame shape:{frame} holds no elements."));
+    assert_eq!(message(&person, "board.disconnected-node", &bare), format!("The flow-chart node shape {bare} has no connector."));
+    assert_eq!(message(&agent, "board.disconnected-node", &bare), format!("The flow-chart node shape:{bare} has no connector."));
+    assert_eq!(
+        message(&agent, "board.disconnected-node", &named),
+        "The flow-chart node \"Alone\" has no connector.",
+        "a labelled node is named by its text"
+    );
+    let rest = |found: &[Diagnostic]| found.iter().map(|found| (found.code.clone(), found.target.clone(), found.fix.clone())).collect::<Vec<_>>();
+    assert_eq!(format!("{:?}", rest(&agent)), format!("{:?}", rest(&person)), "the same codes, targets and fixes");
+}
