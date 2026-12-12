@@ -6,7 +6,7 @@
 // Run with the proxy variables unset: the dev server is on loopback.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { agentInspect, agentRun as runAsAgent } from './agent-ids.mjs'
+import { agentInspect, agentRun as runAsAgent, hostRun } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 // The commit budget (16 ms, one frame at 60 Hz) is a product target for a maintainer's machine,
@@ -64,7 +64,8 @@ const inspect = async () => {
   return answer.details ?? answer
 }
 const elementCount = async () => (await inspect()).elements
-const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }])).completed[0].result
+// The stored elements, read by the editor's own copy (closed to agents) as the host.
+const copy = async (ids) => (await hostRun(page, [{ command: 'edit.copy', params: { ids } }])).completed[0].result
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 const p95 = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * 0.95)]
 
@@ -484,7 +485,7 @@ try {
   await until(async () => near((await storedOf([right]))[0]?.frame?.height ?? 0, 70))
   step('one undo takes the whole scale back', near((await storedOf([left]))[0].frame.height, 70) && near((await storedOf([right]))[0].frame.height, 70))
 
-  await ai([{ command: 'element.rotate', params: { ids: [right], angle: 90 } }])
+  await ai([{ command: 'element.transform', params: { ids: [right], rotateBy: 90 } }])
   await page.keyboard.press('Escape')
   const rightCenter = await screen(310, 485)
   await page.mouse.click(rightCenter.x, rightCenter.y)
@@ -533,7 +534,7 @@ try {
   await page.keyboard.press(`${mod}+Shift+z`)
   await until(async () => (await parentOf(left)) === frameId)
   // Moving the frame takes its child along.
-  await ai([{ command: 'element.move', params: { ids: [frameId], delta: [20, 0] } }])
+  await ai([{ command: 'element.transform', params: { ids: [frameId], dx: 20, dy: 0 } }])
   await until(async () => near((await storedOf([left]))[0].frame.x, 100 + 630 + 20))
   step('moving the frame moves its child', near((await storedOf([left]))[0].frame.x, 750), JSON.stringify((await storedOf([left]))[0].frame))
   await page.keyboard.press('Escape')

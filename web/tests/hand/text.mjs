@@ -324,7 +324,7 @@ await h.run([
   ['other-texts', async () => {
     const pageId = await h.personPage()
     await fresh([])
-    const made = await ai([
+    const made = await h.host([
       { command: 'connector.add', params: { page: pageId, start: { point: [200, 300] }, end: { point: [600, 300] }, text: 'Yes' } },
       { command: 'frame.add', params: { page: pageId, frame: { x: 200, y: 420, width: 400, height: 180 }, text: 'Plan' } },
     ])

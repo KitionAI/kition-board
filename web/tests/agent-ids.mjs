@@ -39,3 +39,11 @@ export const agentRun = async (page, steps, ...rest) =>
 /** `ai/inspect`'s answer read as identities. */
 export const agentInspect = async (page, options) =>
   identities(await page.evaluate(async (options) => window.devHost.connection().ai.inspect(options), options))
+
+/**
+ * `ai/run` of `steps` as the host's own change (`origin: 'system'`), which names objects by their
+ * identities: a scene's setup and its reads by commands the editor keeps for itself (closed to
+ * agents: `edit.copy`, `frame.add`, …). The answer read as identities.
+ */
+export const hostRun = async (page, steps) =>
+  identities(await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), steps))

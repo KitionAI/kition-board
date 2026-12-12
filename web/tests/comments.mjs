@@ -8,7 +8,7 @@
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { agentInspect, agentRun } from './agent-ids.mjs'
+import { agentInspect, agentRun, hostRun } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -202,7 +202,7 @@ try {
   await page.mouse.click(spot.x, spot.y)
   step('the commenter selects an element', await until(async () => (await board(() => window.kitBoard.selection())).length === 1))
   const [target] = await board(() => window.kitBoard.selection())
-  const before = JSON.stringify(await ai([{ command: 'edit.copy', params: { ids: [target] } }]).then((answer) => answer.completed[0].result.elements))
+  const before = JSON.stringify(await hostRun(page, [{ command: 'edit.copy', params: { ids: [target] } }]).then((answer) => answer.completed[0].result.elements))
   step('the commenter has the comments panel', await openPanel())
   const begin = (await kit.getByTestId('board-comments-panel-new').count()) ? kit.getByTestId('board-comments-panel-new') : kit.getByTestId('board-comments-panel-empty-new')
   await begin.click()
@@ -216,7 +216,7 @@ try {
   await kit.getByTestId('board-canvas').focus()
   await page.keyboard.press('Delete')
   await page.waitForTimeout(300)
-  const after = JSON.stringify(await ai([{ command: 'edit.copy', params: { ids: [target] } }]).then((answer) => answer.completed[0].result.elements))
+  const after = JSON.stringify(await hostRun(page, [{ command: 'edit.copy', params: { ids: [target] } }]).then((answer) => answer.completed[0].result.elements))
   step('the element itself stays as it was', after === before && (await shown()).includes(target))
 } catch (error) {
   step('ran to the end', false, error instanceof Error ? error.stack : String(error))

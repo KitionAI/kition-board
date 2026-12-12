@@ -20,11 +20,12 @@ const guardedAgent = async steps => identities(await page.evaluate(async steps =
   }
 }, agentSteps(steps, await pageIdentities(page))))
 const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+// The outputs, read by the host (`origin: 'system'`): file.print is the editor's own command, closed to agents.
 const outputs = () => page.evaluate(async () => {
   const { ai } = window.devHost.connection()
   const results = [(await ai.preview(96)).png]
   for (const [command, params] of [['file.export', { format: 'png' }], ['file.export', { format: 'svg' }], ['file.export', { format: 'pdf' }], ['file.print', {}]]) {
-    const result = (await ai.run([{ command, params }], false)).completed[0].result
+    const result = (await ai.run([{ command, params }], false, { origin: 'system' })).completed[0].result
     results.push(result.base64)
   }
   return results
@@ -125,7 +126,7 @@ await h.run([
     const pageId = await h.personPage()
     await setPeers([ada], [held(scopes(pageId, ids[1]))])
     const before = await version()
-    const move = await guardedAgent([{ command: 'element.move', params: { ids: [groupId], delta: [10, 0] } }])
+    const move = await guardedAgent([{ command: 'element.transform', params: { ids: [groupId], dx: 10, dy: 0 } }])
     assert.equal(move.completed.length, 0, 'held member prevents moving the group')
     assert.deepEqual(await version(), before)
     await setPeers([ada], [held(scopes(pageId, groupId))])

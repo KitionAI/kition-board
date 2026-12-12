@@ -445,7 +445,7 @@ await h.run([
   // a frame's empty inside is a marquee.
   ['marquee-modes', async () => {
     const [a, b, c] = await fresh([RECT, { ...RECT, frame: { ...RECT.frame, x: 500, y: 200 } }, { kind: 'shape', frame: { x: 260, y: 470, width: 120, height: 80 } }])
-    const framed = await ai([{ command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 420, width: 440, height: 220 }, text: 'Box', children: [c] } }])
+    const framed = await h.host([{ command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 420, width: 440, height: 220 }, text: 'Box', children: [c] } }])
     const frame = framed.completed[0].result.id
     await until(async () => (await h.shown()).includes(frame))
     let touching = null
@@ -710,7 +710,7 @@ await h.run([
   // it renames the frame; an untitled frame says where its title goes and takes a name there.
   ['frame-title', async () => {
     const [c] = await fresh([{ kind: 'shape', frame: { x: 260, y: 380, width: 120, height: 80 } }])
-    const framed = await ai([
+    const framed = await h.host([
       { command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 300, width: 400, height: 260 }, text: 'Plan', children: [c] } },
       { command: 'frame.add', params: { page: await pageNow(), frame: { x: 760, y: 300, width: 300, height: 200 } } },
     ])

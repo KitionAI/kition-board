@@ -7,7 +7,7 @@
 // Run with the proxy variables unset: the dev server is on loopback.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { agentInspect, agentRun } from '../agent-ids.mjs'
+import { agentInspect, agentRun, hostRun } from '../agent-ids.mjs'
 
 export async function open(which = 'chromium', query = 'modes=classic') {
   const server = await createServer({ configFile: new URL('../../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -45,6 +45,8 @@ export async function open(which = 'chromium', query = 'modes=classic') {
 
   const board = (fn, arg) => frame.evaluate(fn, arg)
   const ai = (steps) => agentRun(page, steps, false)
+  /** A scene's setup by commands closed to agents, run as the host (`origin: 'system'`). */
+  const host = (steps) => hostRun(page, steps)
   const inspect = async () => {
     const answer = await agentInspect(page)
     return answer.details ?? answer
@@ -95,9 +97,9 @@ export async function open(which = 'chromium', query = 'modes=classic') {
   const shown = () => board(() => window.kitBoard.shown())
   const tool = () => kit.getByTestId('board-canvas').getAttribute('data-tool')
   const editorOpen = async () => (await kit.getByTestId('board-text-editor').count()) === 1
-  /** The stored elements of `ids` (an agent's copy reads them). */
+  /** The stored elements of `ids` (the editor's own copy reads them, run as the host: it is closed to agents). */
   const stored = async (ids) => {
-    const answer = await ai([{ command: 'edit.copy', params: { ids } }])
+    const answer = await host([{ command: 'edit.copy', params: { ids } }])
     const payload = answer.completed[0].result
     return payload.payload?.elements ?? payload.elements ?? []
   }
@@ -175,5 +177,5 @@ export async function open(which = 'chromium', query = 'modes=classic') {
     process.exit(failures ? 1 : 0)
   }
 
-  return { page, kit, frame, mod, step, until, board, ai, inspect, svgBox, screen, toBoard, boxOf, centre, drawnBox, testid, cursorAt, selection, shown, tool, editorOpen, stored, storedOne, near, sameBox, fmt, personPage, newPage, fresh, drag, run }
+  return { page, kit, frame, mod, step, until, board, ai, host, inspect, svgBox, screen, toBoard, boxOf, centre, drawnBox, testid, cursorAt, selection, shown, tool, editorOpen, stored, storedOne, near, sameBox, fmt, personPage, newPage, fresh, drag, run }
 }

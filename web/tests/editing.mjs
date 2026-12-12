@@ -25,7 +25,7 @@
 import { createHash } from 'node:crypto'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { agentInspect, agentRun } from './agent-ids.mjs'
+import { agentInspect, agentRun, hostRun } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -69,7 +69,8 @@ const inspect = async () => {
   return answer.details ?? answer
 }
 const elementCount = async () => (await inspect()).elements
-const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }])).completed[0].result
+// The stored elements, read by the editor's own copy (closed to agents) as the host.
+const copy = async (ids) => (await hostRun(page, [{ command: 'edit.copy', params: { ids } }])).completed[0].result
 
 /** A 2 × 2 PNG (as in flow.mjs's picture step), and the reference the host's asset store names it by. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGMIc73yH4QZYAwAUnYJuZK5ts8AAAAASUVORK5CYII='
