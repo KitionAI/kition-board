@@ -30,12 +30,11 @@ const rectOf = async (testId) => {
 /** The stored box of an element on the page (unrotated), and its rotated bounds. */
 const pageBox = async (id) => {
   const element = await storedOne(id)
-  if (!element?.position || !element?.size) return null
-  const { x, y } = element.position
-  const { width: w, height: hh } = element.size
+  if (element?.frame?.width == null || element.frame.height == null) return null
+  const { x, y, width: w, height: hh } = element.frame
   const a = await screen(x, y)
   const b = await screen(x + w, y + hh)
-  const r = ((element.rotation ?? 0) * Math.PI) / 180
+  const r = ((element.frame.rotation ?? 0) * Math.PI) / 180
   const cx = (a.x + b.x) / 2
   const cy = (a.y + b.y) / 2
   const corners = [
@@ -165,7 +164,7 @@ await h.run([
     await until(async () => (await engineLines(shape)).join(' ').endsWith('by hand'))
     const after = await engineLines(shape)
     step('after the commit the lines break where they broke in the box', typed && same(typed.lines, after), `box ${JSON.stringify(typed?.lines)} engine ${JSON.stringify(after)}`)
-    step('the shape kept its size', near((await storedOne(shape))?.size?.height, 100, 0.01), JSON.stringify((await storedOne(shape))?.size))
+    step('the shape kept its size', near((await storedOne(shape))?.frame?.height, 100, 0.01), JSON.stringify((await storedOne(shape))?.frame))
     const shown = await textHidden(shape)
     step('the text shows again once the box closes', !shown.editing && shown.hidden === false, JSON.stringify(shown))
   }],
@@ -252,7 +251,7 @@ await h.run([
     const made = (await selection())[0]
     const element = made ? await storedOne(made) : null
     await until(async () => (await engineLines(made)).length === 2)
-    step('committed: an auto-width text (no stored size) with the same two lines', element?.kind === 'text' && element.size == null && same(await engineLines(made), two?.lines), `${JSON.stringify(element)?.slice(0, 200)} ${JSON.stringify(await engineLines(made))}`)
+    step('committed: an auto-width text (no stored size) with the same two lines', element?.kind === 'text' && element.frame?.width == null && same(await engineLines(made), two?.lines), `${JSON.stringify(element)?.slice(0, 200)} ${JSON.stringify(await engineLines(made))}`)
     step('the tool is back to Select', (await tool()) === 'select', await tool())
   }],
   ['text-tool-drag', async () => {
@@ -272,28 +271,28 @@ await h.run([
     await until(async () => (await engineLines(made)).length >= 3)
     const element = made ? await storedOne(made) : null
     const drawn = await engineLines(made)
-    step('committed: a fixed-width text 220 wide, wrapped where the box wrapped', element?.kind === 'text' && near(element.size?.width, 220, 0.01) && same(drawn, state?.lines), `${JSON.stringify(element?.size)} box ${JSON.stringify(state?.lines)} engine ${JSON.stringify(drawn)}`)
+    step('committed: a fixed-width text 220 wide, wrapped where the box wrapped', element?.kind === 'text' && near(element.frame?.width, 220, 0.01) && same(drawn, state?.lines), `${JSON.stringify(element?.frame)} box ${JSON.stringify(state?.lines)} engine ${JSON.stringify(drawn)}`)
     const box = await h.boxOf(made)
     // The drawn box has half the text's stroke width around it.
     step('its box is as tall as its lines', box && near(box.y1 - box.y0, drawn.length * 25, 3), `${fmt(box)} for ${drawn.length} lines`)
   }],
   // A side handle makes an auto-width text fixed-width.
   ['text-handle', async () => {
-    const [text] = await fresh([{ kind: 'text', position: { x: 200, y: 200 }, text: 'An auto width text that a side handle narrows' }])
+    const [text] = await fresh([{ kind: 'text', frame: { x: 200, y: 200 }, text: 'An auto width text that a side handle narrows' }])
     const at = await centre(text)
     await page.mouse.click(at.x, at.y)
     await until(async () => (await selection())[0] === text)
     const east = await h.testid('board-handle-east')
     const target = await screen(360, 0)
     await drag(east, { x: target.x, y: east.y })
-    const narrowed = await until(async () => near((await storedOne(text))?.size?.width, 160, 2))
+    const narrowed = await until(async () => near((await storedOne(text))?.frame?.width, 160, 2))
     await until(async () => (await engineLines(text)).length > 1)
     const drawn = await engineLines(text)
     const box = await h.boxOf(text)
-    step('dragging the right handle makes it fixed-width: it wraps there', narrowed && drawn.length > 1 && box && near(box.y1 - box.y0, drawn.length * 25, 3), `${JSON.stringify((await storedOne(text))?.size)} ${JSON.stringify(drawn)} ${fmt(box)}`)
+    step('dragging the right handle makes it fixed-width: it wraps there', narrowed && drawn.length > 1 && box && near(box.y1 - box.y0, drawn.length * 25, 3), `${JSON.stringify((await storedOne(text))?.frame)} ${JSON.stringify(drawn)} ${fmt(box)}`)
     await openOn(text)
     const state = await boxState()
-    step('and its box wraps the same way', state && near(state.width, (await storedOne(text))?.size?.width ?? 0, 0.5) && same(state.lines, drawn), JSON.stringify(state?.lines))
+    step('and its box wraps the same way', state && near(state.width, (await storedOne(text))?.frame?.width ?? 0, 0.5) && same(state.lines, drawn), JSON.stringify(state?.lines))
     await close()
   }],
   // At 50% and at 200%.
@@ -308,7 +307,7 @@ await h.run([
   }],
   // A rotated shape: the box turns with it.
   ['rotated', async () => {
-    const [shape] = await fresh([{ ...RECT, text: 'Turned label', rotation: 30 }])
+    const [shape] = await fresh([{ ...RECT, text: 'Turned label', frame: { ...RECT.frame, rotation: 30 } }])
     await openOn(shape)
     const box = await rectOf('board-text-box')
     const element = await pageBox(shape)

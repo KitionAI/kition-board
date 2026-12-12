@@ -12,6 +12,7 @@
 // loopback.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+import { agentInspect, agentRun } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -47,8 +48,11 @@ const until = async (check, tries = 100) => {
   }
   return false
 }
-const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
-const inspect = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details ?? (await window.devHost.connection().ai.inspect()))
+const ai = (steps) => agentRun(page, steps, false)
+const inspect = async () => {
+  const answer = await agentInspect(page)
+  return answer.details ?? answer
+}
 const elementCount = async () => (await inspect()).elements
 const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }])).completed[0].result
 
@@ -173,7 +177,7 @@ try {
 
   // 2. Undo and redo (case board.history/editor) on a page of its own: the person draws a rectangle
   // (element.add), moves it with Cmd/Ctrl held (element.move, no snapping), fills it green from the
-  // style panel (element.style) and deletes it (element.delete).
+  // style panel (element.style) and deletes it (edit.delete).
   const historyPage = await ownPage()
   const pageElements = async () => (await inspect()).pages.find((listed) => listed.id === historyPage)?.elements ?? -1
   await page.mouse.click((await svgBox()).x + 5, (await svgBox()).y + 5)

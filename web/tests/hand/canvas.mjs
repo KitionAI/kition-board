@@ -29,7 +29,11 @@ const overlayNow = () => board(() => window.kitBoard.overlay())
 const transformOf = (id) => board((id) => document.querySelector(`[data-testid="board-elements"] [data-id="${id}"]`)?.getAttribute('transform') ?? '', id)
 const rotationIn = (transform) => Number(/rotate\(([-\d.e]+)/.exec(transform)?.[1] ?? 0)
 const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort())
-const positionOf = async (id) => (await storedOne(id))?.position ?? null
+/** An element's stored place, `{ x, y }` of its `frame`. */
+const positionOf = async (id) => {
+  const frame = (await storedOne(id))?.frame
+  return frame ? { x: frame.x, y: frame.y } : null
+}
 /** Clicks the board point (x, y). */
 const clickAt = async (x, y) => {
   const at = await screen(x, y)
@@ -153,8 +157,8 @@ await h.run([
     const stored = await storedOne(shape)
     step(
       'Escape during a drag puts the shape back, ends the gesture and lets the pointer go',
-      during && during.x0 > before.x0 + 100 && back && near(back.x0, during.x0 - 120, 3) && state.gesture == null && !state.captured && near(stored?.position?.x, 200, 0.01) && near(stored?.position?.y, 200, 0.01),
-      `during ${fmt(during)}, after Escape ${fmt(back)}, ${JSON.stringify(state)}, stored ${JSON.stringify(stored?.position)}`,
+      during && during.x0 > before.x0 + 100 && back && near(back.x0, during.x0 - 120, 3) && state.gesture == null && !state.captured && near(stored?.frame?.x, 200, 0.01) && near(stored?.frame?.y, 200, 0.01),
+      `during ${fmt(during)}, after Escape ${fmt(back)}, ${JSON.stringify(state)}, stored ${JSON.stringify(stored?.frame)}`,
     )
     const [, other] = await fresh([RECT, { kind: 'shape', frame: { x: 600, y: 200, width: 120, height: 80 } }])
     await page.mouse.click((await centre(other)).x, (await centre(other)).y)
@@ -228,8 +232,8 @@ await h.run([
     const overlayTurn = samples[0]?.overlay?.selection?.rotation ?? null
     step('mid-rotation the shape is drawn turned', Math.abs(turned) > 30, `transform "${samples[0]?.transform}"`)
     step('and the selection overlay turns with it', overlayTurn != null && near(overlayTurn, turned, 1), `overlay ${overlayTurn} vs ${turned}`)
-    const landed = await until(async () => Math.abs((await storedOne(shape))?.rotation ?? 0) > 20)
-    step('the rotation lands as one element.rotate', landed, JSON.stringify((await storedOne(shape))?.rotation))
+    const landed = await until(async () => Math.abs((await storedOne(shape))?.frame?.rotation ?? 0) > 20)
+    step('the rotation lands as one element.rotate', landed, JSON.stringify((await storedOne(shape))?.frame?.rotation))
   }],
   // Typing with one text-capable element selected writes into it.
   ['type-to-edit', async () => {
@@ -440,7 +444,7 @@ await h.run([
   // Cmd/Ctrl encloses (also switched mid-drag), Shift adds, a frame only whole; a drag on
   // a frame's empty inside is a marquee.
   ['marquee-modes', async () => {
-    const [a, b, c] = await fresh([RECT, { ...RECT, position: { x: 500, y: 200 } }, { kind: 'shape', frame: { x: 260, y: 470, width: 120, height: 80 } }])
+    const [a, b, c] = await fresh([RECT, { ...RECT, frame: { ...RECT.frame, x: 500, y: 200 } }, { kind: 'shape', frame: { x: 260, y: 470, width: 120, height: 80 } }])
     const framed = await ai([{ command: 'frame.add', params: { page: await pageNow(), frame: { x: 200, y: 420, width: 440, height: 220 }, text: 'Box', children: [c] } }])
     const frame = framed.completed[0].result.id
     await until(async () => (await h.shown()).includes(frame))
@@ -530,7 +534,7 @@ await h.run([
   }],
   // Rule 7: snapping within 8 px while the pointer is slow; not when it is fast, not with Cmd/Ctrl.
   ['move-snap', async () => {
-    const [a] = await fresh([RECT, { ...RECT, position: { x: 500, y: 450 } }])
+    const [a] = await fresh([RECT, { ...RECT, frame: { ...RECT.frame, x: 500, y: 450 } }])
     const at = await centre(a)
     /** Moves A by 293 across (7 px short of B's left edge): `slow` ends with slow steps, else one jump. */
     const move = async ({ slow, command }) => {
@@ -626,7 +630,7 @@ await h.run([
   }],
   // Rule 8: the hover outline of a connector follows its real route.
   ['hover-route', async () => {
-    const [a, b] = await fresh([{ ...RECT, position: { x: 100, y: 200 } }, { ...RECT, position: { x: 600, y: 450 } }])
+    const [a, b] = await fresh([{ ...RECT, frame: { ...RECT.frame, x: 100, y: 200 } }, { ...RECT, frame: { ...RECT.frame, x: 600, y: 450 } }])
     const made = await ai([{ command: 'connector.add', params: { page: await pageNow(), start: { element: a, anchor: [1, 0.5] }, end: { element: b, anchor: [0, 0.5] }, style: { connectorKind: 'elbow' } } }])
     const elbow = made.completed[0].result.id
     await until(async () => (await h.shown()).includes(elbow))
@@ -669,15 +673,15 @@ await h.run([
     await page.keyboard.up('Shift')
     await until(async () => (await selection()).length === 1 && (await selection())[0] !== made?.ref)
     const square = await storedOne((await selection())[0])
-    step('Shift held, the shape is drawn square', near(square?.size?.width, 160, 1) && near(square?.size?.height, 160, 1), JSON.stringify(square?.size))
+    step('Shift held, the shape is drawn square', near(square?.frame?.width, 160, 1) && near(square?.frame?.height, 160, 1), JSON.stringify(square?.frame))
     await page.keyboard.press('Escape')
   }],
   // A click selects the group, a double-click goes in and selects the member, the next
   // double-click edits it; Escape goes back up.
   ['group-drill', async () => {
-    const [a, b] = await fresh([{ ...RECT, text: 'A' }, { ...RECT, position: { x: 450, y: 200 }, text: 'B' }])
+    const [a, b] = await fresh([{ ...RECT, text: 'A' }, { ...RECT, frame: { ...RECT.frame, x: 450, y: 200 }, text: 'B' }])
     const grouped = await ai([{ command: 'arrange.group', params: { ids: [a, b] } }])
-    const group = grouped.completed[0].result.group
+    const group = grouped.completed[0].result.id
     await until(async () => (await board((id) => window.kitBoard.parent(id), a)) === group)
     await clickAt(280, 250)
     const whole = await until(async () => same(await selection(), [group]), 20)
@@ -764,7 +768,7 @@ await h.run([
   // Cmd/Ctrl+Shift+G takes the group apart and its members stay selected, as
   // Cmd/Ctrl+G leaves the new group selected (before, nothing was selected after it).
   ['ungroup-selects', async () => {
-    const [a, b] = await fresh([{ ...RECT, text: 'A' }, { ...RECT, position: { x: 450, y: 200 }, text: 'B' }])
+    const [a, b] = await fresh([{ ...RECT, text: 'A' }, { ...RECT, frame: { ...RECT.frame, x: 450, y: 200 }, text: 'B' }])
     await clickAt(280, 250)
     await page.keyboard.down('Shift')
     await clickAt(530, 250)
@@ -796,7 +800,7 @@ await h.run([
     await until(async () => (copy = (await h.shown()).find((id) => !before.includes(id)) ?? null) != null, 40)
     const copied = copy ? await storedOne(copy) : null
     const original = await positionOf(shape)
-    step('Alt held from the press leaves the original where it was and drops a copy', copied?.kind === 'shape' && near(copied.position?.x, 400, 1) && near(copied.position?.y, 240, 1) && original?.x === 200 && original?.y === 200 && sameBox(during, await boxOf(shape), 1.5), `copy ${JSON.stringify(copied?.position)} original ${JSON.stringify(original)} drawn during ${fmt(during)}`)
+    step('Alt held from the press leaves the original where it was and drops a copy', copied?.kind === 'shape' && near(copied.frame?.x, 400, 1) && near(copied.frame?.y, 240, 1) && original?.x === 200 && original?.y === 200 && sameBox(during, await boxOf(shape), 1.5), `copy ${JSON.stringify(copied?.position)} original ${JSON.stringify(original)} drawn during ${fmt(during)}`)
     step('the copy is selected', await until(async () => same(await selection(), [copy]), 20), JSON.stringify(await selection()))
     await page.keyboard.press(`${mod}+z`)
     step('one undo takes the copy away', await until(async () => !(await h.shown()).includes(copy)), JSON.stringify(await h.shown()))
@@ -840,7 +844,7 @@ await h.run([
   // selected, with a connector selected, and right after a text box closed. Before, a lower-case tool
   // letter on a plain shape picked its tool ("hello" ended on the hand tool).
   ['type-letters', async () => {
-    const [shape, other] = await fresh([RECT, { ...RECT, position: { x: 500, y: 200 } }])
+    const [shape, other] = await fresh([RECT, { ...RECT, frame: { ...RECT.frame, x: 500, y: 200 } }])
     await clickAt(280, 250)
     await until(async () => same(await selection(), [shape]))
     await page.keyboard.type('hello')

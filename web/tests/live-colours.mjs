@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { agentSteps, identities, pageIdentities } from './agent-ids.mjs'
 import { open } from './hand/harness.mjs'
 
 const h = await open(process.argv[2], 'modes=classic&locale=en-US&replica=1&live=1&leases=1&presence=1')
@@ -11,13 +12,13 @@ const held = scope => ({ scope, holder: { principalId: ada.principal, name: ada.
 const setPeers = (peers, leases) => page.evaluate(([peers, leases]) => window.devHost.setPeers(peers, leases), [peers, leases])
 // Agent lease refusals are RPC errors. Keep the number of completed writes observable
 // alongside the version check, and verify the host carried the holder on the refusal.
-const guardedAgent = steps => page.evaluate(async steps => {
+const guardedAgent = async steps => identities(await page.evaluate(async steps => {
   try { return await window.devHost.connection().ai.run(steps, false) }
   catch (err) {
     if (err.data?.reason !== 'held' || err.data.holder?.name !== 'Ada' || err.data.holder?.color !== '#bd4776') throw err
     return { completed: steps.slice(0, err.data.step) }
   }
-}, steps)
+}, agentSteps(steps, await pageIdentities(page))))
 const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
 const outputs = () => page.evaluate(async () => {
   const { ai } = window.devHost.connection()

@@ -6,6 +6,7 @@
 // Run with the proxy variables unset: the dev server is on loopback.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+import { agentInspect, agentRun as runAsAgent } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 // The commit budget (16 ms, one frame at 60 Hz) is a product target for a maintainer's machine,
@@ -57,8 +58,11 @@ const until = async (check, tries = 100) => {
   }
   return false
 }
-const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
-const inspect = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details ?? (await window.devHost.connection().ai.inspect()))
+const ai = (steps) => runAsAgent(page, steps, false)
+const inspect = async () => {
+  const answer = await agentInspect(page)
+  return answer.details ?? answer
+}
 const elementCount = async () => (await inspect()).elements
 const copy = async (ids) => (await ai([{ command: 'edit.copy', params: { ids } }])).completed[0].result
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
@@ -288,12 +292,9 @@ try {
   // protocol 2.9): `page.add { activate }` makes the page and puts the run's next steps there.
   const personPage = async () => (await inspect()).page
   const pageBefore = await personPage()
-  const agentRun = await ai([
-    { command: 'page.add', params: { name: 'Agent', activate: true } },
-    { command: 'element.add', params: { elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 40, height: 40 } }] } },
-  ])
-  const agentPage = agentRun.completed[0].result.page
-  const agentMade = agentRun.completed[1].result.ids[0]
+  // page.add answers the new page's `{id}`; element.add names its page (decision D17).
+  const agentPage = (await ai([{ command: 'page.add', params: { name: 'Agent', activate: true } }])).completed[0].result.id
+  const agentMade = (await ai([{ command: 'element.add', params: { page: agentPage, elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 40, height: 40 } }] } }])).completed[0].result.ids[0]
   const agentPageElements = async () => (await inspect()).pages.find((listed) => listed.id === agentPage)?.elements
   await page.waitForTimeout(300)
   step(
@@ -734,12 +735,13 @@ try {
 
   // 10. The pan budget: 5,000 elements on a new page, panned for 120 frames.
   const before5000 = await elementCount()
-  // The person's New page; the agent's paste goes to the page the person shows.
+  // The person's New page; the paste goes to the page the person shows.
   const toolsPage = await personPage()
   await newPage()
   await until(async () => (await personPage()) !== toolsPage && (await board(() => window.kitBoard.shown().length)) === 0)
   const t0 = Date.now()
-  await ai([{ command: 'edit.paste', params: { payload: bigPayload() } }])
+  // The person pastes the board's clipboard text: edit.paste is the editor's own command (closed to agents).
+  await board((text) => window.kitBoard.paste([], text), `kition-board:${JSON.stringify(bigPayload())}`)
   const pasteMs = Date.now() - t0
   await until(async () => (await board(() => window.kitBoard.shown().length)) > 10, 600)
   const showMs = Date.now() - t0 - pasteMs

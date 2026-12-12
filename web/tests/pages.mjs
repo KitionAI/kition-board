@@ -8,6 +8,7 @@
 // SHOT=<dir> writes screenshots of the tabs in light and dark.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+import { agentInspect, agentRun } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.env.SHOT ?? null
@@ -36,11 +37,11 @@ const until = async (check, tries = 60) => {
   }
   return false
 }
-const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
-const inspect = () => page.evaluate(async () => {
-  const answer = await window.devHost.connection().ai.inspect()
+const ai = (steps) => agentRun(page, steps, false)
+const inspect = async () => {
+  const answer = await agentInspect(page)
   return answer.details ?? answer
-})
+}
 
 try {
   await page.goto(`${origin}/dev.html`)
@@ -233,11 +234,10 @@ try {
   // An agent's run never moves the person's page, also when it makes and shows pages of its own.
   await tab(second).click()
   await until(async () => (await personPage()) === second)
-  const run = await ai([
-    { command: 'page.add', params: { name: 'Agent', activate: true } },
-    { command: 'element.add', params: { elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 160, height: 100 }, text: 'by the agent' }] } },
-  ])
-  const agentPage = run.completed?.[0]?.result?.page
+  // page.add answers the new page's `{id}`; element.add names its page (decision D17).
+  const run = await ai([{ command: 'page.add', params: { name: 'Agent', activate: true } }])
+  const agentPage = run.completed?.[0]?.result?.id
+  await ai([{ command: 'element.add', params: { page: agentPage, elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 160, height: 100 }, text: 'by the agent' }] } }])
   await page.waitForTimeout(300)
   step("an agent's run does not move the person's page", Boolean(agentPage) && (await personPage()) === second && (await settled()) && (await tabs()).some((item) => item.id === agentPage && item.name === 'Agent'), JSON.stringify(run).slice(0, 300))
   // An agent deleting the person's page leaves them on its neighbour, not on nothing.

@@ -8,6 +8,7 @@
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+import { agentInspect, agentRun } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -38,9 +39,9 @@ const until = async (check, tries = 100) => {
 const kit = page.frameLocator('#kit')
 const frame = async () => (await page.$('#kit')).contentFrame()
 const board = async (fn, arg) => (await frame()).evaluate(fn, arg)
-const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
+const ai = (steps) => agentRun(page, steps, false)
 const inspect = async () => {
-  const answer = await page.evaluate(async () => window.devHost.connection().ai.inspect())
+  const answer = await agentInspect(page)
   return answer.details ?? answer
 }
 const threads = async () => (await ai([{ command: 'comment.list', params: {} }])).completed[0].result.threads
@@ -99,7 +100,7 @@ try {
   await kit.getByTestId('board-comments-panel-composer-send').click()
   step('the engine holds the thread', await until(async () => (await threads()).length === 1))
   let [thread] = await threads()
-  step('anchored to the shape on its page', JSON.stringify(thread.anchor.ids) === JSON.stringify([shape]) && thread.anchor.page === shownPage && thread.page === shownPage, JSON.stringify(thread.anchor))
+  step('anchored to the shape on its page', JSON.stringify(thread.anchor.ids) === JSON.stringify([shape]) && thread.anchor.page === shownPage && thread.anchor.page === shownPage, JSON.stringify(thread.anchor))
   step('with its text', thread.comments.length === 1 && thread.comments[0].body === 'Why this shape?', JSON.stringify(thread.comments))
   step('the panel lists it', await until(async () => (await panel().textContent()).includes('Why this shape?')))
 

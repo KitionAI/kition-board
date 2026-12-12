@@ -110,7 +110,7 @@ for (const [typed, wanted] of [
   step(
     'a refused mark does not stop the marks after it',
     JSON.stringify(refused) === JSON.stringify(['invalid-params: a link must be http, https or mailto']) &&
-      shape === JSON.stringify([['link', [9, 13], 'utf16', { href: 'https://example.com' }], ['bold', [0, 4], 'utf16', 'none'], ['italic', [5, 13], 'utf16', 'none']]),
+      shape === JSON.stringify([['link', { start: 9, end: 13 }, 'utf16', { href: 'https://example.com' }], ['bold', { start: 0, end: 4 }, 'utf16', 'none'], ['italic', { start: 5, end: 13 }, 'utf16', 'none']]),
     `refused ${JSON.stringify(refused)}; sent ${shape}`,
   )
 }

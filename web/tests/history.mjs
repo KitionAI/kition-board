@@ -9,6 +9,7 @@
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+import { agentInspect } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const FILE = 'Sample.kboard'
@@ -36,11 +37,10 @@ const until = async (check, tries = 100) => {
   }
   return false
 }
-const inspect = () =>
-  page.evaluate(async () => {
-    const answer = await window.devHost.connection().ai.inspect()
-    return answer.details ?? answer
-  })
+const inspect = async () => {
+  const answer = await agentInspect(page)
+  return answer.details ?? answer
+}
 const pageCount = async () => (await inspect()).pages.length
 const kit = page.frameLocator('#kit')
 /** Waits for the editor in the frame to open the board again after `reopen` ran. */

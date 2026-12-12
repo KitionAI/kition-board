@@ -7,6 +7,7 @@
 // Run with the proxy variables unset: the dev server is on loopback.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+import { agentInspect, agentRun } from '../agent-ids.mjs'
 
 export async function open(which = 'chromium', query = 'modes=classic') {
   const server = await createServer({ configFile: new URL('../../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -43,9 +44,9 @@ export async function open(which = 'chromium', query = 'modes=classic') {
   await frame.evaluate(() => document.fonts.ready)
 
   const board = (fn, arg) => frame.evaluate(fn, arg)
-  const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
+  const ai = (steps) => agentRun(page, steps, false)
   const inspect = async () => {
-    const answer = await page.evaluate(async () => window.devHost.connection().ai.inspect())
+    const answer = await agentInspect(page)
     return answer.details ?? answer
   }
   const svgBox = () => kit.getByTestId('board-svg').boundingBox()

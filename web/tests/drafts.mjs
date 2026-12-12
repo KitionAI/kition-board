@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+import { agentInspect, agentRun, identities } from './agent-ids.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const FILE = 'Sample.kboard'
@@ -33,11 +34,10 @@ const until = async (check, message) => {
   assert.fail(typeof message === 'function' ? await message() : message)
 }
 /** The board as the editor answers it (`ai/inspect`), or (`draft`) the agent's draft of it. */
-const inspect = (draft = false) =>
-  page.evaluate(async (draft) => {
-    const answer = await window.devHost.connection().ai.inspect(draft ? { draft: true } : undefined)
-    return answer.details ?? answer
-  }, draft)
+const inspect = async (draft = false) => {
+  const answer = await agentInspect(page, draft ? { draft: true } : undefined)
+  return answer.details ?? answer
+}
 const pageOf = async (id, draft = false) => (await inspect(draft)).pages.find((listed) => listed.id === id)
 /** What the canvas draws now: the ids of the shown page's elements. */
 const shown = async () => (await (await page.$('#kit')).contentFrame()).evaluate(() => window.kitBoard?.shown() ?? [])
@@ -67,16 +67,12 @@ try {
   await addPage()
   const second = (await inspect()).pages.at(-1).id
   // The agent drafts a shape on the first page; the board does not show it.
-  const ran = await page.evaluate(
-    async (first) =>
-      (await window.devHost.connection().ai.run([{ command: 'element.add', params: { page: first, elements: [{ kind: 'shape', frame: { x: 40, y: 40, width: 240, height: 100 }, text: 'From the draft' }] } }], false, { draft: true })).completed[0].result,
-    first,
-  )
+  const ran = (await agentRun(page, [{ command: 'element.add', params: { page: first, elements: [{ kind: 'shape', frame: { x: 40, y: 40, width: 240, height: 100 }, text: 'From the draft' }] } }], false, { draft: true })).completed[0].result
   const drafted = ran.ids?.[0]
   assert.ok(drafted, `the draft answers the shape's id: ${JSON.stringify(ran)}`)
   assert.equal((await pageOf(first, true)).elements, elementsBefore + 1, 'the draft holds the shape')
   // The comparison lists the shape and changes nothing in the board.
-  const compared = await page.evaluate(() => window.devHost.connection().draft.compare({ maxSize: 256 }))
+  const compared = identities(await page.evaluate(() => window.devHost.connection().draft.compare({ maxSize: 256 })))
   assert.ok(compared.summary.created.some((change) => change.id === drafted), `the comparison lists the shape: ${JSON.stringify(compared.summary)}`)
   assert.equal((await pageOf(first)).elements, elementsBefore, 'the board does not hold the shape')
   // The person renames the new page meanwhile.
