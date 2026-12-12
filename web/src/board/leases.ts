@@ -36,7 +36,7 @@ function collides(left: string, right: string, view?: BoardView) {
 }
 
 const targetCommands = new Set([
-  'element.set', 'edit.delete', 'element.move', 'element.resize', 'element.rotate', 'element.style',
+  'element.set', 'edit.delete', 'element.move', 'element.resize', 'element.rotate', 'element.transform', 'element.reparent', 'element.style',
   'arrange.bringToFront', 'arrange.bringForward', 'arrange.sendBackward', 'arrange.sendToBack', 'element.lock', 'frame.fit', 'frame.add', 'connector.bind', 'connector.setWaypoints',
   'card.setTarget', 'image.setAlt', 'arrange.group', 'arrange.ungroup', 'arrange.align', 'arrange.distribute',
   'layout.stack', 'layout.apply', 'layout.mindmap', 'mindmap.addChild', 'mindmap.addSibling',
