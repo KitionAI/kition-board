@@ -231,11 +231,12 @@ try {
   await redo()
   step('Redo of the delete', (await until(async () => (await pageIds()).length === 2 && (await personPage()) === first)) && (await settled()))
 
-  // An agent's run never moves the person's page, also when it makes and shows pages of its own.
+  // An agent's run never moves the person's page, also when it makes pages of its own and works on
+  // them (it names the page in each command; `page.add#activate` is the person's).
   await tab(second).click()
   await until(async () => (await personPage()) === second)
   // page.add answers the new page's `{id}`; element.add names its page (decision D17).
-  const run = await ai([{ command: 'page.add', params: { name: 'Agent', activate: true } }])
+  const run = await ai([{ command: 'page.add', params: { name: 'Agent' } }])
   const agentPage = run.completed?.[0]?.result?.id
   await ai([{ command: 'element.add', params: { page: agentPage, elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 160, height: 100 }, text: 'by the agent' }] } }])
   await page.waitForTimeout(300)

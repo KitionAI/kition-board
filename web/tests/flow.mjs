@@ -290,16 +290,17 @@ try {
   step('the saved board reopens with every element', (await elementCount()) === 6 && (await board(() => window.kitBoard.shown().length)) === 6)
 
   // An agent's step runs in an editor state of its own and never moves the person's page (Kit UI
-  // protocol 2.9): `page.add { activate }` makes the page and puts the run's next steps there.
+  // protocol 2.9): its `page.add` makes the page, and its next step names that page in its own
+  // `page` (`page.add#activate` is the person's, kit.json `agent.editorOnly`).
   const personPage = async () => (await inspect()).page
   const pageBefore = await personPage()
   // page.add answers the new page's `{id}`; element.add names its page (decision D17).
-  const agentPage = (await ai([{ command: 'page.add', params: { name: 'Agent', activate: true } }])).completed[0].result.id
+  const agentPage = (await ai([{ command: 'page.add', params: { name: 'Agent' } }])).completed[0].result.id
   const agentMade = (await ai([{ command: 'element.add', params: { page: agentPage, elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 40, height: 40 } }] } }])).completed[0].result.ids[0]
   const agentPageElements = async () => (await inspect()).pages.find((listed) => listed.id === agentPage)?.elements
   await page.waitForTimeout(300)
   step(
-    "an agent's page.add { activate } leaves the person's page, and its next step goes to the new page",
+    "an agent's page.add leaves the person's page, and its next step goes to the new page",
     (await personPage()) === pageBefore && (await board(() => window.kitBoard.shown().length)) === 6 && !(await board(() => window.kitBoard.shown())).includes(agentMade) && (await agentPageElements()) === 1,
     `${await personPage()} vs ${pageBefore}, ${await board(() => window.kitBoard.shown().length)} shown, ${await agentPageElements()} on the agent's page`,
   )
@@ -741,8 +742,9 @@ try {
   await newPage()
   await until(async () => (await personPage()) !== toolsPage && (await board(() => window.kitBoard.shown().length)) === 0)
   const t0 = Date.now()
-  // The person pastes the board's clipboard text: edit.paste is the editor's own command (closed to agents).
-  await board((text) => window.kitBoard.paste([], text), `kition-board:${JSON.stringify(bigPayload())}`)
+  // The host pastes them (edit.paste is the editor's own command, closed to agents), as the agent
+  // did: nothing is selected, so the commits below measure the move and not a 5,000-element selection.
+  await hostRun(page, [{ command: 'edit.paste', params: { payload: bigPayload() } }])
   const pasteMs = Date.now() - t0
   await until(async () => (await board(() => window.kitBoard.shown().length)) > 10, 600)
   const showMs = Date.now() - t0 - pasteMs
