@@ -202,19 +202,15 @@ async fn a_frame_is_three_stored_members_a_move_beside_a_resize_applies_and_a_wh
     // The agent reads the box as `frame`, and a write of a whole frame holds its place and size.
     let others: [(&str, Value); 2] =
         [("element.move", json!({"delta":[5,0]})), ("element.resize", json!({"frame":{"x":0,"y":0,"width":300,"height":200}}))];
-    // Each frame twice: as `board_query` read it (`rotation` null on an unturned box), and as
-    // the guide writes one (`rotation` left out).
+    // Each frame twice: as `board_query` read it (an unturned box reads without `rotation`), and
+    // as the guide writes one (null members left out).
     let mut written_over = Vec::new();
     for ((command, mut params), as_read) in others.iter().flat_map(|other| [(other.clone(), true), (other.clone(), false)]) {
         let f = Fixture::new();
         let read = f.ok("query", json!({"follow":"pages.0.elements","fields":["frame"]})).await;
         let objects = read.get("objects").or_else(|| read.get("results")).cloned().unwrap_or(read.clone());
         let mine = objects.as_array().unwrap().iter().find(|object| object["id"] == f.a).cloned().unwrap_or_else(|| panic!("{read}"));
-        assert_eq!(
-            mine["fields"]["frame"],
-            json!({"x":0,"y":0,"width":160,"height":100,"rotation":null}),
-            "board_query reads the box as one frame: {mine}"
-        );
+        assert_eq!(mine["fields"]["frame"], json!({"x":0,"y":0,"width":160,"height":100}), "board_query reads the box as one frame: {mine}");
         let basis = f.basis().await;
         if command == "element.resize" {
             params["id"] = f.a.clone();
