@@ -153,6 +153,8 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 
 ### `Comment`
 
+tool id `comment:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `author` | string |  |  |
@@ -162,6 +164,8 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 
 ### `CommentThread`
 
+tool id `thread:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `anchor` | json | **not described** |  |
@@ -170,7 +174,7 @@ Generated from the kit's `model/schema.json` (`kit.board`, schema version 1). Th
 
 ### `Element`
 
-tool id `shape:` + the object's own id.
+tool id `shape:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -246,7 +250,7 @@ tool id `shape:` + the object's own id.
 
 ### `Page`
 
-tool id `page:` + the object's own id.
+tool id `page:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
