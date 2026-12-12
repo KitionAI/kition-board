@@ -31,15 +31,16 @@ export const VIEW_MENUS = ['View']
 /**
  * The Insert menu's tool rows, in the rail's order: each picks the rail's tool (`rail`, a rail id),
  * as a click on the rail does; Shape picks the shape tool with the shape used last and opens the
- * shape picker beside the rail. Picture and Card are the
- * engine's rows (`image.insert`, `card.add`), which run the rail's tools too (`INSERT_ENGINE_ROWS`).
+ * shape picker beside the rail. Picture and Card name the engine's commands (`image.insert`,
+ * `card.add`) and run the rail's tools too (`INSERT_ENGINE_ROWS`): the editor's own rows, since the
+ * commands' parameters (the page among them) are what the tools fill in, not a dialog.
  */
 export const INSERT_TOOLS: ReadonlyArray<{ name: string; rail: string; label: string }> = [
   { name: 'tool.shape', rail: 'shape', label: 'toolShape' },
   ...(['note', 'mindmap', 'text', 'connector', 'pen', 'highlight', 'frame'] as const).map((rail) => ({ name: `tool.${rail}`, rail, label: TOOLS.find((tool) => tool.id === rail)?.label ?? rail })),
 ]
 
-/** The engine's Insert rows, by the rail tool each runs instead of its parameters dialog. */
+/** The Insert rows of engine commands, by the rail tool each runs instead of a parameters dialog. */
 export const INSERT_ENGINE_ROWS: ReadonlyArray<{ command: string; rail: string; label: string }> = [
   { command: 'image.insert', rail: 'image', label: 'toolImage' },
   { command: 'card.add', rail: 'card', label: 'toolCard' },
@@ -89,7 +90,7 @@ export function boardMenus(t: (key: string) => string): readonly MenuRow[] {
     kit(EDIT, t('menuSelectAll'), 'edit.selectAll', 'Cmd+A'),
 
     ...INSERT_TOOLS.map(({ name, label }) => kit(INSERT, t(label), name, TOOLS.find((tool) => tool.id === name.slice('tool.'.length))?.shortcut ?? (name === 'tool.shape' ? 'R' : null))),
-    ...INSERT_ENGINE_ROWS.map(({ command, label }) => row(INSERT, t(label), command)),
+    ...INSERT_ENGINE_ROWS.map(({ command, label }) => kit(INSERT, t(label), command)),
     kit(INSERT, t('toolLink'), 'tool.link'),
     SEPARATOR(INSERT),
     kit(INSERT, t('fromTextMenu'), 'diagram.fromText'),

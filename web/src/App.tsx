@@ -292,14 +292,11 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   // The rail's tool for an Insert row (set once the rail's handler exists, below).
   const railRow = useRef<(id: string) => void>(() => undefined)
   // Menu rows that work on the selection run on it; New page shows the page it makes (the editor
-  // has no other way to reach it); Insert's Card and Picture run the rail's tools; the rest open
-  // their dialog.
+  // has no other way to reach it); the rest open their dialog.
   const onCommand = useCallback(
     (id: string) => {
       const ids = selectionRef.current
-      const rail = INSERT_ENGINE_ROWS.find((item) => item.command === id)?.rail
-      if (rail) railRow.current(rail)
-      else if (id === 'page.add') void editor.run(id, { activate: true })
+      if (id === 'page.add') void editor.run(id, { activate: true })
       else if (ids.length && idsOnly(byId.get(id))) void editor.run(id, { ids })
       else void editor.run(id)
     },
@@ -828,6 +825,9 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     const ids = selectionRef.current
     const order = ORDER_ROWS.find((item) => item.name === name)
     const insert = INSERT_TOOLS.find((item) => item.name === name)
+    // Insert's Card and Picture run the rail's tools.
+    const engineRow = INSERT_ENGINE_ROWS.find((item) => item.command === name)
+    if (engineRow) return railRow.current(engineRow.rail)
     // Shape picks the shape tool with the shape used last and opens the picker beside the rail.
     if (insert?.rail === 'shape') {
       if (ui.state('tool:shape').denied) return
