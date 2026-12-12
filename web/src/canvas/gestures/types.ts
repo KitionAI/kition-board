@@ -117,7 +117,7 @@ export type GestureContext = {
   clearPreview: () => void
   /** Runs one engine command; `done` drops the preview once its change is shown (or it was refused). */
   commit: (command: string, params: Record<string, unknown>, done?: () => void, refused?: (reason: string) => void) => Promise<Record<string, unknown> | null>
-  /** element.duplicate of `ids` by `offset`, selecting the copies. */
+  /** edit.duplicate of `ids` by `offset`, selecting the copies. */
   duplicate: (ids: readonly string[], offset: Point, done: () => void) => void
   openText: (id: string | null, at?: Point) => void
   /** Opens a new text starting at `x` with its first line centred on `y`: auto width, or `width` wide (it wraps). */

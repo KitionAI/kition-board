@@ -1,7 +1,7 @@
 /**
  * Eraser: it erases ink only, the pen's and the highlighter's strokes; shapes, texts, connectors, frames, groups and pictures under it are left alone and do not
  * fade. The unlocked strokes the pointer passes fade at once and are deleted together on release
- * (one element.delete, one undo step); Escape shows them again. The canvas draws the eraser as a
+ * (one edit.delete, one undo step); Escape shows them again. The canvas draws the eraser as a
  * round cursor (`BoardCanvas`, `board-eraser-ring`).
  */
 import { GestureHold } from './hold'

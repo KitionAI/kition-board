@@ -53,8 +53,8 @@ registerCommandIcons({
   'edit.cut': ScissorsIcon,
   'edit.copy': CopyIcon,
   'edit.paste': ClipboardPasteIcon,
-  'element.duplicate': CopyPlusIcon,
-  'element.delete': TrashIcon,
+  'edit.duplicate': CopyPlusIcon,
+  'edit.delete': TrashIcon,
   'edit.selectAll': SquareDashedMousePointerIcon,
   // Insert: the rail's icons.
   'tool.shape': ShapesIcon,

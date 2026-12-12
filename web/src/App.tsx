@@ -34,7 +34,7 @@ import { BoardCanvas, type BoardCanvasApi } from './canvas/BoardCanvas'
 import type { DocumentArea } from './canvas/Minimap'
 import { useColorScheme } from './colorScheme'
 import { BoardSync, type BoardEngine } from './board/sync'
-import { boardScope, installBoardLeases } from './board/leases'
+import { agentParams, boardScope, installBoardLeases } from './board/leases'
 import { elementLabel, pinPage, pinSpot, type PinAnchor } from './board/comments'
 import { useBoardViewState } from './board/viewState'
 import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
@@ -101,7 +101,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }
   const opened = useKitSession(host, engine, describe, {
     agentLeaseScope: async (command, params) => {
       await board.current?.pull()
-      return scope(command, params)
+      // The agent names its objects by their typed ids; the leases name them by identity.
+      return scope(command, agentParams(params))
     },
     viewState: () => keptView.current?.(),
   })

@@ -1192,7 +1192,7 @@ export function BoardCanvas(props: Props) {
     void commit('edit.duplicate', { ids: [...ids], ...(offset ? { offset: [offset.x, offset.y] } : {}) }, done).then((answer) => selectMade(createdOf(answer)))
   }
   /**
-   * Deletes `ids` in one element.delete (one undo step). A mind-map node goes with everything below
+   * Deletes `ids` in one edit.delete (one undo step). A mind-map node goes with everything below
    * it and the branches into and below it; a lone node's parent is selected after.
    */
   const deleteIds = (ids: readonly string[]) => {

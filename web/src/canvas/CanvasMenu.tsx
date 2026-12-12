@@ -6,7 +6,7 @@
  * menu opened on (or a copy, which changes nothing), and a row that cannot apply is disabled.
  * kit-editor's `ContextMenu`, as the page tabs' menu. The clipboard rows are the board's own, not
  * `clipboardItems()`: a board copies through its canvas (the system clipboard and the board's
- * payload), cuts as a copy and `element.delete`, and its engine has no `edit.cut` or `edit.delete`.
+ * payload), cuts as a copy and `edit.delete`, and its engine has no `edit.cut`.
  */
 import { ContextMenu, MenuItem, MenuSeparator, type ContextMenuPoint, type Strings } from '@kition/sdk/editor'
 

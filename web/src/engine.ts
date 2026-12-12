@@ -17,5 +17,8 @@ export function engineManifest(): KitModuleManifest {
     documentClass: 'BoardDocument',
     fonts: [new URL('./fonts/Inter-Variable.ttf', document.baseURI).href, new URL('./fonts/DroidSansFallbackFull.ttf', document.baseURI).href],
     commentCommands: COMMENT_COMMANDS,
+    // The comment commands are kition-sdk's shared ones (kit.json `collaboration.comments.shared`):
+    // the editor names a comment by its own `comment:…` id.
+    sharedComments: true,
   }
 }

@@ -46,6 +46,21 @@ const targetCommands = new Set([
 /** Comment commands on a thread: they hold `thread:<id>` (taken with the `comment` permission). */
 const threadCommands = new Set(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
 
+/** An id as an agent names it (`shape:…`, `page:…`, `thread:…`, `comment:…`), as its identity. */
+const identity = (value: unknown): unknown =>
+  typeof value === 'string' ? value.replace(/^(?:shape|page|thread|comment):/, '') : Array.isArray(value) ? value.map(identity) : value
+
+/** The parameters of the ids an agent's step names, the step's lease reads (`boardScope`). */
+const AGENT_ID_PARAMS = new Set(['page', 'id', 'ids', 'children', 'parent', 'connector', 'before'])
+
+/**
+ * An agent's step parameters with the ids it names (its typed ids, what it reads) as the identities
+ * the editor and its leases name objects by; everything else as it is.
+ */
+export function agentParams(params: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(params).map(([key, value]) => [key, AGENT_ID_PARAMS.has(key) ? identity(value) : value]))
+}
+
 /** Resolve all existing targets before the first write. A compound key stays inside this editor. */
 export function boardScope(view: BoardView | undefined, active: string | null, command: string, params: Record<string, unknown>): string | null {
   const page = typeof params.page === 'string' ? params.page : active

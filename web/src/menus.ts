@@ -83,8 +83,8 @@ export function boardMenus(t: (key: string) => string): readonly MenuRow[] {
     kit(EDIT, t('commonCopy'), 'edit.copy', 'Cmd+C'),
     kit(EDIT, t('commonPaste'), 'edit.paste', 'Cmd+V'),
     SEPARATOR(EDIT),
-    row(EDIT, 'Duplicate', 'element.duplicate'),
-    row(EDIT, 'Delete', 'element.delete'),
+    row(EDIT, 'Duplicate', 'edit.duplicate'),
+    row(EDIT, 'Delete', 'edit.delete'),
     SEPARATOR(EDIT),
     kit(EDIT, t('menuSelectAll'), 'edit.selectAll', 'Cmd+A'),
 

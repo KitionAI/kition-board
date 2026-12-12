@@ -17,7 +17,7 @@
  * A mind map's root carries its whole map: every node below it moves with it (a node's own drag is
  * `mindmove.ts`).
  *
- * Alt held makes copies at the drop instead (one `element.duplicate`), whether it was down at the
+ * Alt held makes copies at the drop instead (one `edit.duplicate`), whether it was down at the
  * press or pressed during the drag: the originals stay drawn where they
  * are and a dashed box shows the copies, which do not snap; releasing Alt before the drop makes it
  * a move again. Cmd or Ctrl held turns snapping off.
@@ -136,7 +136,7 @@ export function downMove(ctx: GestureContext, input: PointerInput, hit: string):
         return
       }
       if (input.alt) {
-        // Copies at the drop, the originals untouched: one element.duplicate, one undo step.
+        // Copies at the drop, the originals untouched: one edit.duplicate, one undo step.
         ctx.duplicate(unlocked, delta, ctx.clearPreview)
         return
       }
