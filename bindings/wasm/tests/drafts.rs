@@ -26,12 +26,15 @@ fn board() -> BoardDocument {
 fn shape(doc: &mut BoardDocument, x: f64, y: f64, origin: Option<&Origin>) -> String {
     // An agent's command names its page (decision D17); the person's may too.
     let page = doc.model().pages()[0].id.as_str().to_owned();
-    let params = json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": x, "y": y, "width": 40.0, "height": 30.0 } }] });
+    let params =
+        |page: String| json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": x, "y": y, "width": 40.0, "height": 30.0 } }] });
+    // An agent names the page `page:…` and reads the new element as `shape:…`, as it reads them.
     let created = match origin {
-        Some(origin) => doc.execute_as("element.add", params, origin).unwrap(),
-        None => doc.execute("element.add", params).unwrap(),
+        Some(origin) => doc.execute_as("element.add", params(format!("page:{page}")), origin).unwrap(),
+        None => doc.execute("element.add", params(page)).unwrap(),
     };
-    created["ids"][0].as_str().unwrap().to_owned()
+    let id = created["ids"][0].as_str().unwrap();
+    id.strip_prefix("shape:").unwrap_or(id).to_owned()
 }
 
 fn has(doc: &BoardDocument, id: &str) -> bool {
@@ -159,7 +162,14 @@ fn a_merge_the_repair_takes_back_whole_records_nothing() {
     let (mut draft, base) = draft_of(&doc);
     let agent = Origin::agent("agent:test");
     // Into the frame where it is in the stacking order (just behind the frame, as before).
-    draft.execute_as("element.reparent", json!({ "ids": [mine], "parent": frame, "before": frame }), &agent).unwrap();
+    // The agent names the elements `shape:…`, as it reads them.
+    draft
+        .execute_as(
+            "element.reparent",
+            json!({ "ids": [format!("shape:{mine}")], "parent": format!("shape:{frame}"), "before": format!("shape:{frame}") }),
+            &agent,
+        )
+        .unwrap();
     let changes = __export_changes(&draft, &base.encode()).unwrap();
 
     let with_frame = state(&doc);

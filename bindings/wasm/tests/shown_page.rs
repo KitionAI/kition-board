@@ -95,13 +95,14 @@ fn an_agent_deleting_the_persons_page_leaves_them_on_its_neighbour() {
     // Kit UI protocol 2.9: the person's state is put aside, the agent's step runs in its own, and
     // the person's is put back.
     let person = doc.editor_state();
-    doc.execute_as("page.delete", json!({ "page": c }), &Origin::agent("agent:test")).unwrap();
+    // The agent names the page `page:…`, as it reads it.
+    doc.execute_as("page.delete", json!({ "page": format!("page:{c}") }), &Origin::agent("agent:test")).unwrap();
     doc.restore_editor_state(&person).unwrap();
     assert_eq!(shown(&doc), b);
     // And an agent's step that deletes another page leaves the person where they are.
     let person = doc.editor_state();
     let a = first(&doc);
-    doc.execute_as("page.delete", json!({ "page": a }), &Origin::agent("agent:test")).unwrap();
+    doc.execute_as("page.delete", json!({ "page": format!("page:{a}") }), &Origin::agent("agent:test")).unwrap();
     doc.restore_editor_state(&person).unwrap();
     assert_eq!(shown(&doc), b);
 }

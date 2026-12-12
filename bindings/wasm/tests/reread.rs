@@ -49,7 +49,8 @@ fn an_outside_save_keeps_the_agents_undo_and_the_colleagues_edit() {
         .execute("element.add", json!({"elements":[{"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100},"text":"A"},{"kind":"shape","frame":{"x":300,"y":0,"width":160,"height":100},"text":"B"}]}))
         .unwrap();
     let (a, b) = (made["ids"][0].clone(), made["ids"][1].clone());
-    live.execute_as("element.move", json!({"ids":[a],"delta":[10,0]}), &agent()).unwrap();
+    // The agent names the element `shape:…`, as it reads it.
+    live.execute_as("element.move", json!({"ids":[format!("shape:{}", a.as_str().unwrap())],"delta":[10,0]}), &agent()).unwrap();
     let bytes = store(&mut live);
     let fresh = outside(&bytes, &[("element.setText", json!({"id":b,"text":"Colleague"}))]);
     let revision = live.revision();

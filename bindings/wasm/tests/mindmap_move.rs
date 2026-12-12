@@ -186,8 +186,9 @@ fn a_map_growing_down_reorders_along_its_rows() {
 /// growing right with `siblings` children, the first of them with two children of its own.
 fn agents_map(doc: &mut BoardDocument, siblings: usize) -> (String, Vec<String>) {
     let agent = Origin::agent("agent:test");
-    // An agent's command names its page (decision D17).
-    let page = doc.model().pages()[0].id.as_str().to_owned();
+    // An agent's command names its page (decision D17), as `page:…`; it names and reads the nodes
+    // as `shape:…`, and the person's moves below name their identities.
+    let page = format!("page:{}", doc.model().pages()[0].id.as_str());
     let made = doc
         .execute_as(
             "element.add",
@@ -195,9 +196,10 @@ fn agents_map(doc: &mut BoardDocument, siblings: usize) -> (String, Vec<String>)
             &agent,
         )
         .unwrap();
-    let root = made["ids"][0].as_str().unwrap().to_owned();
+    let identity = |id: &Value| id.as_str().unwrap().strip_prefix("shape:").unwrap().to_owned();
+    let root = identity(&made["ids"][0]);
     let add = |doc: &mut BoardDocument, node: &str, text: String| {
-        doc.execute_as("mindmap.addChild", json!({ "id": node, "text": text }), &agent).unwrap()["id"].as_str().unwrap().to_owned()
+        identity(&doc.execute_as("mindmap.addChild", json!({ "id": format!("shape:{node}"), "text": text }), &agent).unwrap()["id"])
     };
     let mut nodes = Vec::new();
     for i in 0..siblings {

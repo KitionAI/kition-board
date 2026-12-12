@@ -649,7 +649,9 @@ impl KitSessionDocument for BoardDocument {
     /// fails; only the commands whose work is moving the editor (`page.activate`, `page.add`
     /// with `activate`) keep their effect. A person's commands run as they always did.
     fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
-        let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
+        // For an agent whether it comes through the agents' tools (the dispatch role, headless) or
+        // as an agent's origin (the editor's `ai/run`, which sets no dispatch role).
+        let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || origin.kind == kition_kit::kdm::OriginKind::Agent;
         // An agent names elements `shape:…` and pages `page:…` (what it reads); the engine reads
         // their identities.
         let params = if agent && params.is_object() {

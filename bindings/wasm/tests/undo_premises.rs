@@ -27,7 +27,8 @@ fn waiting_for_sdk_an_agents_undo_holds_the_objects_of_the_step_it_takes_back() 
     let made = doc.execute("element.add", json!({"elements":[{"kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100}},{"kind":"shape","frame":{"x":300,"y":0,"width":160,"height":100}}]})).unwrap();
     let (a, b) = (made["ids"][0].clone(), made["ids"][1].clone());
     let agent = Origin::agent("agent:test");
-    doc.execute_as("element.transform", json!({"ids":[a],"dx":10,"dy":0}), &agent).unwrap();
+    // The agent names the element `shape:…`, as it reads it.
+    doc.execute_as("element.transform", json!({"ids":[format!("shape:{}", a.as_str().unwrap())],"dx":10,"dy":0}), &agent).unwrap();
     // The premises name the elements as the agent reads them (`shape:…`).
     let (a, b) = (json!(format!("shape:{}", a.as_str().unwrap())), json!(format!("shape:{}", b.as_str().unwrap())));
     let undo = held(&doc, "edit.undo");
