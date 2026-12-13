@@ -795,10 +795,9 @@ impl BoardDocument {
             "file.properties" if params.get("set").is_some_and(|set| !set.is_null()) => self.set_properties(&params, origin),
             "file.properties" => self.file_properties(&params),
             "file.render" => self.render_view(&params),
-            _ if kition_kit::comments::NAVIGATION.contains(&command) => {
-                let listed = self.comment_list(&json!({}))?;
-                kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string())
-            }
+            "comment.goto" => self.comment_visit(command, &params),
+            "comment.next" => self.comment_visit(command, &params),
+            "comment.previous" => self.comment_visit(command, &params),
             "comment.list" => self.comment_list(&params),
             "comment.add" => self.comment_write(command, &params, origin),
             "comment.reply" => self.comment_write(command, &params, origin),
@@ -858,6 +857,11 @@ impl BoardDocument {
         let (value, damage) = self.session.execute(origin, |_, tx| kition_kit::comments::write(tx, command, params, &caller, &anchors))?;
         self.changed(&damage);
         Ok(value)
+    }
+
+    fn comment_visit(&self, command: &str, params: &Value) -> Result<Value, String> {
+        let listed = self.comment_list(&json!({}))?;
+        kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string())
     }
 
     /// `comment.list { resolved?, author? }` → `{ threads }`: kition-sdk's list
