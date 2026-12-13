@@ -21,8 +21,7 @@ board_run { "path": "<file>", "steps": [{ "command": "<command id>", "params": {
 A run is one step in the document's history. `board_commands` finds commands by words; the
 lists below are the whole catalogue. A parameter marked required must be given; a parameter left out
 takes the engine's default (listed where the engine states one). Commands marked (reads) answer
-without changing the document. Every time and duration is a number of seconds (`1.5`), as the
-parameters marked seconds below say; Kition converts it to the kit's own ticks.
+without changing the document.
 
 ## Value lists
 
@@ -153,7 +152,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `id` string, required, The node to move, with everything below it (not the root; `shape:…`)
   - `parent` string, required, Its new parent: a node of the same map, not the node or one below it (`shape:…`)
   - `side` string, one of `left` | `right`, Which side of the root, when the new parent is the root of a map that grows both ways (the side its branch was on by default)
-- `file.properties` (writes): Reads the board's facts (title, pages, elements, frames, connectors, pictures) and its title as metadata; with `set: { title }` gives the board a new title.
+- `file.properties` (reads, writes with `set`): Reads the board's facts (title, pages, elements, frames, connectors, pictures) and its title as metadata; with `set: { title }` gives the board a new title.
   - `set` object, What to change: { title }; without it, the board's facts are read
 - `link.retarget` (writes): Re-points every card that links to a moved or renamed workspace file or folder at its new path.
   - `from` string, required, The workspace path cards link to now, a file or a folder (KitLinks LK2)
