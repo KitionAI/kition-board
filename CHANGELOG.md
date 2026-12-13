@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- In Simplified Chinese, Board now tells you in Chinese when a collaborator deletes the object you are editing.
+
 ## 0.2.2
 
 - The editor uses Kition SDK 0.2.2. Agents use the same commands and data types in the editor and in headless sessions.

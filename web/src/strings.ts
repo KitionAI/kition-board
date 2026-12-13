@@ -327,6 +327,7 @@ const zhCN: Catalog = {
   opening: '正在打开白板…',
   openFailed: '白板没有打开',
   syncFailed: '白板视图没有跟上',
+  editedObjectRemoved: '你正在编辑的对象已被删除。',
   textPlaceholder: '在这里输入',
   marks: '文字标记',
   markBold: '粗体',
