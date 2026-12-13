@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "test:strings": "node tests/strings.mjs",
     "test:live-engine": "node tests/live-engine.mjs",
     "test:live-colours": "node tests/live-colours.mjs chromium",
     "test:live-colours-webkit": "node tests/live-colours.mjs webkit",

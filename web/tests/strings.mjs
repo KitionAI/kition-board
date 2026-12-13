@@ -20,6 +20,15 @@ const stringsFor = (locale) => {
 }
 
 const en = stringsFor('en-US')
+const zh = stringsFor('zh-CN')
+const missing = Object.keys(CATALOGS['en-US']).filter((key) => {
+  // Only the other form is used in Chinese. An ordinary key ending in .one still needs a translation.
+  if (key.endsWith('.one') && Object.hasOwn(CATALOGS['en-US'], key.slice(0, -4) + '.other')) return false
+  return !CATALOGS['zh-CN'][key]?.trim()
+})
+step('zh-CN covers the editor strings', !missing.length, missing.join(', '))
+step('zh-CN explains why the edit ended', zh('editedObjectRemoved') === '你正在编辑的对象已被删除。', zh('editedObjectRemoved'))
+
 for (const [elements, pages, expected] of [
   [0, 1, '0 elements · 1 page'],
   [1, 1, '1 element · 1 page'],

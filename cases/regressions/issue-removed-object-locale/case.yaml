@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-removed-object-locale
+feature: board.collab.live
+intent: >-
+  When another writer deletes the object being edited, the notification reads in the
+  editor's language. The Simplified Chinese catalog covers the editor's English keys,
+  using the plural categories of Chinese.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: web/tests/strings.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [node, web/tests/strings.mjs] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-13"
