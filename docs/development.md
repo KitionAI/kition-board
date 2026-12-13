@@ -7,7 +7,7 @@ Board in your own app, start with the [README](../README.md).
 
 | Path | What |
 |---|---|
-| `kit.json` | The kit manifest (KHP 1.0 and Kition platform fields) |
+| `kit.json` | The kit manifest (KHP 202612 and Kition platform fields) |
 | `crates/kdm/kdm-model` | `kition-board-kdm`: the schema, the materialised view, validation and repair, the file as a replica |
 | `crates/engine/model` | `kition-board-model`: the commands, each one transaction with a parameter schema |
 | `crates/engine/check` | `kition-board-check`: `board_check`, twelve codes (catalogue: `agent/checks.json`, fixtures: `conformance/`) |

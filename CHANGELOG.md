@@ -4,6 +4,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- The manifest declares KHP 202612. The document format is unchanged.
 - In Simplified Chinese, Board now tells you in Chinese when a collaborator deletes the object you are editing.
 
 ## 0.2.2

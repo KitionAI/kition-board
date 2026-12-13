@@ -1,5 +1,5 @@
 //! `kition-board-check`: `board_check` (design note 5.3), what is wrong with a board, so an
-//! agent can check its own work and a host can show it (KHP 1.0 A21, A38).
+//! agent can check its own work and a host can show it (KHP 202612 A21, A38).
 //!
 //! Twelve codes, errors first. The catalogue with a trigger fixture per code is
 //! `agent/checks.json`; the fixtures are in `conformance/`.

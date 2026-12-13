@@ -1,4 +1,4 @@
-//! `board_check` against its catalogue (`agent/checks.json`, KHP 1.0 A38): every fixture in
+//! `board_check` against its catalogue (`agent/checks.json`, KHP 202612 A38): every fixture in
 //! `conformance/` makes the check report its code, every code the fixtures make is catalogued, and
 //! the catalogue holds the twelve codes of the design note (5.3).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
