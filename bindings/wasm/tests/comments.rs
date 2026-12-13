@@ -229,3 +229,28 @@ fn threads_are_saved_with_the_board_and_undone_as_one_step() {
     KitSessionDocument::redo(&mut doc).unwrap();
     assert_eq!(bodies(&threads(&mut doc)[0]), ["Keep me"]);
 }
+
+#[test]
+fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), String> {
+    let mut doc = board();
+    let page = page(&doc);
+    for x in [1, 2] {
+        doc.execute("comment.add", json!({"body":format!("Review {x}"), "anchor":{"page":page,"point":{"x":x,"y":24}}}))?;
+    }
+    let commands = doc.commands();
+    for id in ["comment.goto", "comment.next", "comment.previous"] {
+        assert!(commands.iter().any(|c| c.id == id && !c.mutates && c.enabled), "{id}");
+        assert!(!doc.agent_commands().iter().any(|c| c.id == id), "{id} is for the editor");
+    }
+    let before = doc.execute("comment.list", json!({}))?;
+    let first = &before["threads"][0];
+    let second = &before["threads"][1];
+    assert_ne!(first["id"], second["id"]);
+    let visit = doc.execute("comment.goto", json!({"id":first["id"]}))?;
+    assert_eq!(visit, json!({"id":first["id"],"anchor":first["anchor"]}));
+    assert_eq!(doc.execute("comment.previous", json!({"id":first["id"]}))?["anchor"], second["anchor"]);
+    assert_eq!(doc.execute("comment.next", json!({"id":second["id"]}))?["id"], first["id"]);
+    assert!(doc.execute("comment.goto", json!({"id":"missing"})).is_err());
+    assert_eq!(doc.execute("comment.list", json!({}))?, before);
+    Ok(())
+}

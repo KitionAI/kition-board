@@ -603,7 +603,7 @@ features:
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/engine/model/src/comments.rs, crates/engine/model/src/premises.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/clock.rs, bindings/wasm/tests/comments.rs, web/src/App.tsx, web/src/board/comments.ts, web/src/board/leases.ts, web/src/canvas/CommentPins.tsx, web/tests/comments.mjs, kit.json]
     gap: "A thread is on elements or a point of a page, not on a range of an element's text; pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
-    cases: [board.review.comments/threads, board.review.comments/editor]
+    cases: [board.review.comments/threads, regressions/issue-comment-navigation, board.review.comments/editor]
     since: "2026-12-03"
   - id: board.editor.view-state
     title: "The page shown and the camera kept per person and device by the host (never in the file), put back when the board opens: a page that is gone leaves the first page, the camera kept to the page's content"

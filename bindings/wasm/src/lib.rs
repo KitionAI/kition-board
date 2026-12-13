@@ -795,6 +795,10 @@ impl BoardDocument {
             "file.properties" if params.get("set").is_some_and(|set| !set.is_null()) => self.set_properties(&params, origin),
             "file.properties" => self.file_properties(&params),
             "file.render" => self.render_view(&params),
+            _ if kition_kit::comments::NAVIGATION.contains(&command) => {
+                let listed = self.comment_list(&json!({}))?;
+                kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string())
+            }
             "comment.list" => self.comment_list(&params),
             "comment.add" => self.comment_write(command, &params, origin),
             "comment.reply" => self.comment_write(command, &params, origin),

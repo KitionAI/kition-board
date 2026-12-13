@@ -103,6 +103,9 @@ pub const COMMANDS: &[Spec] = &[
     Spec { mutates: false, ..spec("file.render", "Preview a view", None) },
     spec("link.retarget", "Retarget links", None),
     Spec { mutates: false, ..spec("comment.list", "List comment threads", None) },
+    Spec { mutates: false, ..spec("comment.goto", "Go to Comment", None) },
+    Spec { mutates: false, ..spec("comment.next", "Next Comment", None) },
+    Spec { mutates: false, ..spec("comment.previous", "Previous Comment", None) },
     spec("comment.add", "Add a comment", None),
     spec("comment.reply", "Reply to a comment", None),
     spec("comment.edit", "Edit a comment", None),
@@ -865,7 +868,8 @@ pub fn output(id: &str) -> Option<Value> {
 
 /// The commands as the engine lists them; `can_undo`/`can_redo` enable Undo and Redo.
 pub fn list(can_undo: bool, can_redo: bool) -> Vec<KitCommand> {
-    let shared = kition_kit::comments::commands(&crate::comments::BoardAnchors);
+    let mut shared = kition_kit::comments::commands(&crate::comments::BoardAnchors);
+    shared.extend(kition_kit::comments::navigation_commands());
     COMMANDS
         .iter()
         .map(|spec| match shared.iter().find(|command| command.id == spec.id) {
