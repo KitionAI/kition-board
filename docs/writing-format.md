@@ -116,7 +116,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `url` string, An http, https or mailto address (instead of file)
   - `view` object, Where in the target: { heading: [...] }, { blockId }, { page }
 - `image.setAlt` (writes): Sets or removes a picture's alternative text, read by screen readers and exports.
-  - `alt` string, required, Alternative text; empty removes it
+  - `altText` string, required, Alternative text; empty removes it
   - `id` string, required, The picture
 - `diagram.add` (writes): Makes a whole flow chart from nodes and edges without coordinates: sizes each box to its text, lays it out in layers and draws each connector between facing sides, in one step; answers each node key's element id.
   - `at` number[], [x, y] for the diagram's centre; right of the page's content when absent
@@ -195,7 +195,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `url` string, An http, https or mailto address (instead of file)
   - `view` object, Where in the target: { heading: [...] }, { blockId }, { page }
 - `image.insert` (writes): Places a picture the host keeps (PNG, JPEG, GIF, WebP, SVG) by its asset reference (kition-asset:<sha256>); the board stores the reference, never the bytes.
-  - `alt` string, Alternative text
+  - `altText` string, Alternative text
   - `frame` object, The picture's box; its pixel size (at most 800 wide) right of the content when absent: { x, y, width, height, rotation? } in board units (px), the top-left corner of the unturned box, its size and its turn in degrees clockwise about its centre. A text leaves out width and height to size itself to its letters; frames and cards do not turn
   - `image` object, required, The picture's asset reference, as the host's asset store answered it (Kit UI protocol section 7k, asset.put); the board stores the reference, never the bytes
   - `page` string, required, The page (`page:…`), as board_inspect lists it

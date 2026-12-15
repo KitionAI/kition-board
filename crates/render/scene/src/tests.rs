@@ -136,7 +136,7 @@ fn text_frames_cards_and_pictures() {
     // draws the placeholder without them.
     let hash = kition_kit::session::sha256_hex(RED_PNG);
     let image = json!({ "asset": format!("kition-asset:{hash}"), "mime": "image/png", "size": RED_PNG.len() });
-    let picture = board.run("image.insert", json!({ "image": image, "frame": { "x": 0, "y": 0, "width": 40, "height": 40 }, "alt": "red" }));
+    let picture = board.run("image.insert", json!({ "image": image, "frame": { "x": 0, "y": 0, "width": 40, "height": 40 }, "altText": "red" }));
     let picture = picture["id"].as_str().unwrap().to_owned();
     let reference = board.svg(&picture);
     assert!(

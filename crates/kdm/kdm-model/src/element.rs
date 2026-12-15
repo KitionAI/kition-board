@@ -139,7 +139,7 @@ pub const PLAIN_REGISTERS: &[&str] = &[
     "mindMapBranchSide",
     "mindMapDirection",
     "mindMapCollapsed",
-    "alt",
+    "altText",
 ];
 
 /// One element of the view.

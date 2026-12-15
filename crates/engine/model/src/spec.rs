@@ -475,9 +475,9 @@ pub fn schema(id: &str) -> Option<Value> {
                 "pixelHeight": json!({ "type": "integer", "unit": "px", "minimum": 1, "description": "The picture's height in its own pixels (with pixelWidth)" }),
             } })),
             "frame": element_frame("The picture's box; its pixel size (at most 800 wide) right of the content when absent"),
-            "alt": text("Alternative text"),
+            "altText": text("Alternative text"),
         }),
-        "image.setAlt" => json!({ "id": required(text("The picture")), "alt": required(text("Alternative text; empty removes it")) }),
+        "image.setAlt" => json!({ "id": required(text("The picture")), "altText": required(text("Alternative text; empty removes it")) }),
         "arrange.align" => json!({
             "ids": required(ids("The elements (`shape:…`)")),
             "edge": required(choice(crate::layout::EDGES, "Line up their left edges, centres or right edges (across), or their top edges, middles or bottom edges (down)")),

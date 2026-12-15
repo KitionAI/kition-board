@@ -46,7 +46,7 @@ ordered list of `Element`s from back to front. An element's `kind` says which fi
 | `text` | `position`, `size` (absent: auto width), `rotation` | `text`, `textFormat` |
 | `stroke` | `points` | |
 | `connector` | `start`, `end`, `waypoints` | `text` (its label), `labelPosition` |
-| `image` | `position`, `size`, `rotation` | `image`, `alt` |
+| `image` | `position`, `size`, `rotation` | `image`, `altText` |
 | `card` | `position`, `size` | `card`, `text` (its caption) |
 | `frame` | `position`, `size` | `text` (its title) |
 | `group` | none: its box is its members' | |
@@ -179,7 +179,7 @@ tool id `shape:` + `$id`.
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `align` | enum | one of `left`, `center`, `right` | optional |
-| `alt` | string |  | optional |
+| `altText` | string |  | optional |
 | `card` | json | [`Card`](#card) | optional, What a card points at: a workspace file or a web address. |
 | `connectorKind` | string |  | optional |
 | `connectorRole` | string |  | optional |

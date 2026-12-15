@@ -178,7 +178,7 @@ fn kind_fields(kind: Kind) -> &'static [&'static str] {
             "strokeColor",
             "opacity",
         ],
-        Kind::Image => &["frame", "image", "alt", "opacity"],
+        Kind::Image => &["frame", "image", "altText", "opacity"],
         Kind::Card => &["frame", "card", "text", "fillColor", "strokeColor"],
         Kind::Frame => &["frame", "text", "fillColor", "strokeColor"],
         Kind::Group => &[],
@@ -279,7 +279,7 @@ pub fn check(kind: Kind, field: &str, value: &Value) -> Result<Value> {
         "mindMapBranchAxis" => one_of(value, field, BRANCH_AXES),
         "mindMapBranchSide" => one_of(value, field, BRANCH_SIDES),
         "mindMapDirection" => one_of(value, field, MIND_MAP_DIRECTIONS),
-        "alt" => value.as_str().map(|text| json!(text)).ok_or_else(|| invalid("`alt` must be text")),
+        "altText" => value.as_str().map(|text| json!(text)).ok_or_else(|| invalid("`altText` must be text")),
         "points" | "waypoints" => {
             let points = crate::params::points(value, field, 100_000)?;
             // No bends is the automatic route, which is stored as no `waypoints` (M28 d).

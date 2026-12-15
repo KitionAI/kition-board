@@ -250,7 +250,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
             let fields: &[&str] = match command {
                 "connector.setWaypoints" => &["kind", "locked", "waypoints"],
                 "card.setTarget" => &["kind", "locked", "card"],
-                "image.setAlt" => &["kind", "locked", "alt"],
+                "image.setAlt" => &["kind", "locked", "altText"],
                 "element.lock" => &["locked"],
                 "connector.setLabel" if params.get("labelPosition").is_some_and(|v| !v.is_null()) => &["kind", "locked", "text", "labelPosition"],
                 _ => &["kind", "locked", "text"],
@@ -762,7 +762,7 @@ fn element_fields(element: &Element) -> Vec<String> {
         "waypoints",
         "card",
         "image",
-        "alt",
+        "altText",
         "sourceRefIds",
     ]) {
         if !fields.iter().any(|held| held == field) {

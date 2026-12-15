@@ -156,15 +156,15 @@ fn a_pasted_end_on_a_sizeless_text_is_where_the_text_is() {
     assert_eq!(stored, derived);
 }
 
-/// image.insert refused for its `alt` inserts nothing; the same picture with a valid `alt` is one
+/// image.insert refused for its `altText` inserts nothing; the same picture with a valid `altText` is one
 /// picture naming its asset.
 #[test]
 fn a_refused_picture_inserts_nothing() {
     let mut doc = board();
-    let refused = doc.execute("image.insert", json!({"image":picture(),"frame":{"x":0,"y":0,"width":320,"height":240},"alt":7}));
+    let refused = doc.execute("image.insert", json!({"image":picture(),"frame":{"x":0,"y":0,"width":320,"height":240},"altText":7}));
     assert!(refused.as_ref().is_err_and(|error| error.starts_with("invalid-params")), "{refused:?}");
     assert_eq!(doc.model().element_count(), 0, "a refused insert left a picture");
     assert!(doc.assets().is_empty());
-    run(&mut doc, "image.insert", json!({"image":picture(),"frame":{"x":0,"y":0,"width":320,"height":240},"alt":"A dot"}));
+    run(&mut doc, "image.insert", json!({"image":picture(),"frame":{"x":0,"y":0,"width":320,"height":240},"altText":"A dot"}));
     assert_eq!(doc.assets(), vec![picture()["asset"].as_str().unwrap().to_owned()]);
 }

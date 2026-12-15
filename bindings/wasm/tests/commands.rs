@@ -622,15 +622,15 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
 
     // A picture names an asset the host keeps; the engine reads no picture file, lent or not.
     let chart = json!({ "asset": format!("kition-asset:{}", "c4".repeat(32)), "mime": "image/png", "size": 1234, "name": "chart.png", "pixelWidth": 1600, "pixelHeight": 400 });
-    let picture = run(&mut doc, "image.insert", json!({ "image": chart, "alt": "Sales" }));
+    let picture = run(&mut doc, "image.insert", json!({ "image": chart, "altText": "Sales" }));
     let picture_id = ids(&picture).remove(0);
     assert_eq!(element(&doc, &picture_id).image.unwrap().to_json()["asset"], chart["asset"]);
     let image = element(&doc, &picture_id);
     assert_eq!(image.size.unwrap().w, 800.0, "scaled down to 800 wide");
     assert_eq!(image.size.unwrap().h, 200.0);
     assert_eq!(image.image.as_ref().unwrap().to_json(), chart, "the reference and its properties, as given");
-    run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Sales by month" }));
-    assert_eq!(element(&doc, &picture_id).register("alt"), Some(&json!("Sales by month")));
+    run(&mut doc, "image.setAlt", json!({ "id": picture_id, "altText": "Sales by month" }));
+    assert_eq!(element(&doc, &picture_id).register("altText"), Some(&json!("Sales by month")));
     let gif = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "pixelWidth": 16, "pixelHeight": 32 });
     let pasted = run(&mut doc, "image.insert", json!({ "image": gif, "frame": { "x": 0, "y": 0, "width": 16, "height": 32 } }));
     assert_eq!(element(&doc, &ids(&pasted)[0]).size.unwrap().h, 32.0);

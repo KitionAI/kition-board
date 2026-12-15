@@ -398,7 +398,7 @@ fn root_marker(out: &mut String, h: f64, color: &str) {
 /// names no asset, or whose bytes the engine was not given: headless, nothing gives it them).
 fn image(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, options: &Options<'_>) {
     let surface = style::named(SURFACE, options.colors);
-    let alt = text_of(element, "alt").unwrap_or_default();
+    let alt = text_of(element, "altText").unwrap_or_default();
     let picture = |source: String| {
         format!(
             r#"<image {source} width="{}" height="{}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="{}"/>"#,

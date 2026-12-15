@@ -164,7 +164,7 @@ pub fn set_target(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &V
     Ok(json!({ "updated": [id.as_str()], "card": card }))
 }
 
-/// `image.insert { page, image, frame?, alt? }`: `image` is the picture's asset reference
+/// `image.insert { page, image, frame?, altText? }`: `image` is the picture's asset reference
 /// with its properties, `{ asset: "kition-asset:<sha256>", mime, size, name?, width?, height? }`, as
 /// the host's asset store answered it. The board stores the reference, never the bytes; without
 /// `frame` the picture takes its pixel size (at most 800 wide), else 320 × 240.
@@ -190,20 +190,20 @@ pub fn image_insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, para
             Frame { position: default_position(model, page), size: Some(size), rotation: 0.0 }
         }
     };
-    let alt = params::opt_string(params, "alt")?;
+    let alt = params::opt_string(params, "altText")?;
     let mut fields = Map::new();
     fields.insert("kind".into(), json!(Kind::Image.as_str()));
     fields.insert("frame".into(), frame.to_json());
     fields.insert("image".into(), image.to_json());
     if let Some(alt) = alt {
-        fields.insert("alt".into(), json!(alt));
+        fields.insert("altText".into(), json!(alt));
     }
     let id = kition_board_kdm::create(tx, ELEMENT, fields)?;
     edit::append(tx, &page.id, &id)?;
     Ok(json!({ "id": id.as_str() }))
 }
 
-/// `image.setAlt { id, alt }`.
+/// `image.setAlt { id, altText }`.
 pub fn image_set_alt(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let id = params::id(params, "id")?;
     let element = params::element(model, &id)?;
@@ -213,8 +213,8 @@ pub fn image_set_alt(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Res
     if element.locked {
         return Err(params::locked(&id));
     }
-    let alt = params::string(params, "alt")?;
-    tx.set(&id, "alt", if alt.is_empty() { Value::Null } else { json!(alt) })?;
+    let alt = params::string(params, "altText")?;
+    tx.set(&id, "altText", if alt.is_empty() { Value::Null } else { json!(alt) })?;
     Ok(json!({ "updated": [id.as_str()] }))
 }
 

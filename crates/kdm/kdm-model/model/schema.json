@@ -131,7 +131,7 @@
           },
           "description": "A picture: the asset reference of its bytes, which the host keeps, with the picture's pixel size beside it."
         },
-        "alt": { "kind": "string", "optional": true },
+        "altText": { "kind": "string", "optional": true },
         "card": { "kind": "json", "optional": true, "type": "Card", "description": "What a card points at: a workspace file or a web address." },
         "sourceRefIds": {
           "kind": "json",

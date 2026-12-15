@@ -219,7 +219,7 @@ const POSITIONS: [&str; 2] = ["position", "parent"];
 /// An element's stored fields but `kind` and the position fields: a premise listing all of them
 /// holds every field (`*`).
 const ELEMENT_FIELDS: &[&str] = &[
-    "alt",
+    "altText",
     "card",
     "connectorRole",
     "connectorKind",
@@ -591,7 +591,7 @@ fn nested_write_rows_match_the_second_independent_reading() {
 }
 
 /// A connector held whole: every field, and its bounds (which its ends' targets give).
-const WHOLE_CONNECTOR: &str = "align,alt,card,connectorKind,connectorRole,dashStyle,end,endArrowhead,fillColor,fillStyle,fontFamily,fontSize,image,key,labelPosition,locked,mindMapBranchAxis,mindMapBranchSide,mindMapCollapsed,mindMapDirection,opacity,points,rotation,roundness,shapeKind,shapeStyle,size,sourceRefIds,start,startArrowhead,strokeColor,strokeSize,text,textFormat,waypoints,~area";
+const WHOLE_CONNECTOR: &str = "align,altText,card,connectorKind,connectorRole,dashStyle,end,endArrowhead,fillColor,fillStyle,fontFamily,fontSize,image,key,labelPosition,locked,mindMapBranchAxis,mindMapBranchSide,mindMapCollapsed,mindMapDirection,opacity,points,rotation,roundness,shapeKind,shapeStyle,size,sourceRefIds,start,startArrowhead,strokeColor,strokeSize,text,textFormat,waypoints,~area";
 
 /// Every node of the fixture's mind map, as a map command reads it.
 const NODE: &str = "locked,mindMapBranchSide,mindMapCollapsed,mindMapDirection,rotation,shapeStyle,size,strokeColor";
@@ -766,9 +766,9 @@ const ROWS: &[Row] = &[
     r("connector.bind", r#"{"id":"$K","end":"end","to":{"point":[50,50]}}"#, "", &[("$K", "end,locked", "-")]),
     // card.setTarget: the card's kind and lock; `card` replaced whole.
     r("card.setTarget", r#"{"id":"$CARD","url":"https://example.org/2"}"#, "", &[("$CARD", "card,locked", "-")]),
-    // image.setAlt: the image's kind; `alt` written. The reading found no lock check (an engine
-    // defect, fixed); was: ("alt", "-").
-    r("image.setAlt", r#"{"id":"$I","alt":"A picture"}"#, "", &[("$I", "alt,locked", "-")]),
+    // image.setAlt: the image's kind; `altText` written. The reading found no lock check (an engine
+    // defect, fixed); was: ("altText", "-").
+    r("image.setAlt", r#"{"id":"$I","altText":"A picture"}"#, "", &[("$I", "altText,locked", "-")]),
     // link.retarget: every shown card's `card.target.path` on every page; the matching cards'
     // `card` rewritten.
     // pinned from the declaration after review: the cards a path names are a place (`from`), told
@@ -1144,7 +1144,7 @@ fn locked_elements_refuse_marks_and_alternative_text() {
     let (text, image) = (element(&doc, "$T"), element(&doc, "$I"));
     let marked = doc.execute("text.mark", json!({"id":id("$T"),"range":{ "start": 0, "end": 2 },"mark":"bold"}));
     assert!(marked.as_ref().is_err_and(|error| error.contains("locked")), "{marked:?}");
-    let alt = doc.execute("image.setAlt", json!({"id":id("$I"),"alt":"A picture"}));
+    let alt = doc.execute("image.setAlt", json!({"id":id("$I"),"altText":"A picture"}));
     assert!(alt.as_ref().is_err_and(|error| error.contains("locked")), "{alt:?}");
     assert_eq!((element(&doc, "$T"), element(&doc, "$I")), (text, image), "nothing changed");
 }

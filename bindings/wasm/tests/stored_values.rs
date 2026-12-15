@@ -52,7 +52,7 @@ fn every_kind() -> BoardDocument {
     let free = created(&run(&mut doc, "connector.add", json!({ "start": { "point": [0, 500] }, "end": { "point": [200, 500] } }))).remove(0);
     run(&mut doc, "element.lock", json!({ "ids": [free], "locked": true }));
     let image = json!({ "asset": format!("kition-asset:{}", "ab".repeat(32)), "mime": "image/png", "size": 70, "name": "chart.png", "pixelWidth": 4, "pixelHeight": 2 });
-    run(&mut doc, "image.insert", json!({ "image": image, "frame": { "x": 600, "y": 0, "width": 320, "height": 240 }, "alt": "A chart" }));
+    run(&mut doc, "image.insert", json!({ "image": image, "frame": { "x": 600, "y": 0, "width": 320, "height": 240 }, "altText": "A chart" }));
     run(
         &mut doc,
         "image.insert",

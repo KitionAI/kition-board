@@ -164,14 +164,14 @@ fn pictures_and_link_cards_survive_save_and_reopen() {
     let mut doc = board();
     let image = json!({ "asset": format!("kition-asset:{}", "9f".repeat(32)), "mime": "image/gif", "size": 14, "name": "logo.gif", "pixelWidth": 16, "pixelHeight": 32 });
     // Without a frame the picture takes its pixel size (a frame gives its whole box).
-    let picture = run(&mut doc, "image.insert", json!({ "image": image, "alt": "Logo" }));
+    let picture = run(&mut doc, "image.insert", json!({ "image": image, "altText": "Logo" }));
     let picture_id = ids(&picture).remove(0);
-    run(&mut doc, "image.setAlt", json!({ "id": picture_id, "alt": "Kition logo" }));
+    run(&mut doc, "image.setAlt", json!({ "id": picture_id, "altText": "Kition logo" }));
     let link = ids(&run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition" }))).remove(0);
     let back = round_trip(&mut doc);
     let kept = element(&back, &picture_id).image.unwrap();
     assert_eq!(kept.to_json(), image, "the picture's asset reference and its properties travel in the file");
     assert_eq!(element(&back, &picture_id).size.map(|size| (size.w, size.h)), Some((16.0, 32.0)), "placed at its pixel size");
-    assert_eq!(element(&back, &picture_id).register("alt"), Some(&json!("Kition logo")));
+    assert_eq!(element(&back, &picture_id).register("altText"), Some(&json!("Kition logo")));
     assert_eq!(element(&back, &link).card.unwrap()["url"], json!("https://kition.ai"));
 }

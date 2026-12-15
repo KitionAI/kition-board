@@ -123,7 +123,7 @@ fn kept_way(field: &str) -> &'static str {
         "waypoints" => "connector.setWaypoints {id, waypoints}",
         "card" => "card.setTarget {id, file | url}",
         "image" => "image.insert {page, image}",
-        "alt" => "image.setAlt {id, alt}",
+        "altText" => "image.setAlt {id, altText}",
         "locked" => "element.lock {ids, locked}",
         "mindMapCollapsed" => "mindmap.collapse {id, collapsed}",
         "mindMapDirection" => "mindmap.setDirection {id, direction}",

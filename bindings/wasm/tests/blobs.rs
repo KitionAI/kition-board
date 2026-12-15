@@ -21,8 +21,9 @@ fn reference(bytes: &[u8]) -> String {
 /// Inserts a picture of `bytes` as the editor does once the host kept them: by reference.
 fn add_picture(doc: &mut BoardDocument, bytes: &[u8]) -> String {
     let image = json!({ "asset": reference(bytes), "mime": "image/png", "size": bytes.len(), "name": "chart.png" });
-    let answer =
-        doc.execute("image.insert", json!({ "image": image, "frame": { "x": 10, "y": 10, "width": 100, "height": 80 }, "alt": "A chart" })).unwrap();
+    let answer = doc
+        .execute("image.insert", json!({ "image": image, "frame": { "x": 10, "y": 10, "width": 100, "height": 80 }, "altText": "A chart" }))
+        .unwrap();
     let id = answer["id"].as_str().unwrap().to_owned();
     // The picture holds the asset reference it was given (image.insert answers the new element's id).
     let held = doc.model().element(&kition_kit::kdm::ObjectId::from_string(&id)).unwrap().image.clone().unwrap();

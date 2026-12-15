@@ -80,7 +80,7 @@ Protocol rows.
       "mindMapDirection":  { "kind": "string", "optional": true },
       "mindMapCollapsed":  { "kind": "boolean", "optional": true },
       "image":       { "kind": "json", "optional": true },
-      "alt":         { "kind": "string", "optional": true },
+      "altText":     { "kind": "string", "optional": true },
       "card":        { "kind": "json", "optional": true },
       "sourceRefIds": { "kind": "json", "optional": true } } },
     "CommentThread": "kition_kdm::comment::COMMENT_THREAD_TYPE_JSON",
@@ -111,7 +111,7 @@ The two comment types are the kition-sdk constants `COMMENT_THREAD_TYPE_JSON` an
 | `strokeColor`, `fillColor` | json, `kdm.Color` | a named colour `{ "preset": … }` (`ink`, `gray`, `purple`, `green`, `orange`, `red`, `yellow`, `blue`, `white`) or `{ "rgb": "#RRGGBB" }`; no `alpha` (`opacity` stays separate) | named colours stay named so themes can restyle them |
 | `points` | json | `[[x, y], ...]` world coordinates | arrays instead of objects: a 50-point stroke is about half the bytes |
 | `image` | json | `{ asset, mime, name?, size, pixelWidth?, pixelHeight? }`: the asset reference every kit stores (KitModel M30, kition-kdm's `AssetRef`) with the pixel size beside it; `asset` is `kition-asset:<sha256>` (64 lower-case hex), `mime` one of PNG, JPEG, GIF, WebP, SVG, `size` the byte count, `name` the file's name, `pixelWidth` × `pixelHeight` the pixel size (`kition_board_kdm::asset::ImageRef`) | the reference and the properties stored with it; the host keeps the bytes, once per workspace |
-| `alt` | string | free text | its own register, editable without touching the picture |
+| `altText` | string | free text | its own register, editable without touching the picture |
 | `key` | string | an authoring id (`[A-Za-z_][A-Za-z0-9_]*`), unique per page among live elements | V8 |
 | `shapeStyle` | string | `default`, `sticky`, `mindNode`, `flowNode`, `imagePlaceholder` | |
 | `shapeKind` | string | one of the 44 shapes, in four groups of the shape library: basic (16), flowchart (14), arrows (7), marks (7) (`SHAPE_KINDS`, `SHAPE_GROUPS`) | `string`, not `enum`, so a new shape is not a schema change (M5) |
@@ -126,7 +126,7 @@ Which fields each kind uses (others stay absent; a command refuses them with `in
 | `text` | `frame` (width and height optional) | `text`, `textFormat` | font fields, `strokeColor` (text colour), opacity |
 | `stroke` | `points` | — | `strokeColor`, `strokeSize`, `opacity` (the highlighter is the pen with its own default style; no field marks it) |
 | `connector` | `start`, `end`, `waypoints` | `text` (label), `labelPosition` | `connectorKind`, arrowheads, `connectorRole`, `dashStyle`, `strokeSize`, `strokeColor` |
-| `image` | `frame` | `image`, `alt` | `opacity` |
+| `image` | `frame` | `image`, `altText` | `opacity` |
 | `card` | `frame` (no turn) | `card`, `text` (optional caption) | `fillColor`, `strokeColor` |
 | `frame` | `frame` (no turn) | `text` (title) | `fillColor`, `strokeColor` |
 | `group` | none (bounds derived from children) | — | — |
@@ -441,8 +441,8 @@ Conventions: every command has an id, title, menu path or none, shortcut or none
 | | `connector.getRoute` | `{ connectors: [{ id?, from?, to?, connectorKind?, startArrowhead?, endArrowhead?, labelPosition?, waypoints?, text?, style? }], move?: { ids, delta } }` → `{ connectors: [{ id?, points, path, start?, end?, heads, svg, box, text? }] }` | `mutates: false`; at most 500 connectors. Each entry is a new connector between `from` and `to` (resolved as `connector.add` resolves them) or a stored one (`id`) with what the entry gives replacing its fields (`from` or `to` alone is a `connector.bind` of that end); `move` takes elements (and what is inside them) as moved by `delta`, as `element.move` moves them. Answers each as the board would draw it after that command: the corners its route turns at, its path, its arrowheads (end, kind, tip, arrival direction, length, half width), its resolved ends, its SVG and box and its label's text frame, from the scene's own connector drawing (`fragment::connector_drawn`), so the editor's previews (4.3) are the line the command then leaves. Ends on elements must be on one page |
 | Cards | `card.add` | `{ page, file?: file(read), url?, title?, kind?, view?, position?, size?, text? }` | 3.4; refuses this board as target |
 | | `card.setTarget` | `{ id, file?: file(read), url?, title?, kind?, view? }` | fix hint of both card checks |
-| Images | `image.insert` | `{ page, image: { asset, mime, size, name?, pixelWidth?, pixelHeight? }, position?, size?, alt? }` → `{ created, asset }` | `image.asset` (and the answer's `asset`) is the `kition-asset:<sha256>` the host's asset store answered; the board stores the reference, never the bytes, and reads no file. Without `size` the picture takes its pixel size (at most 800 wide), else 320 × 240 |
-| | `image.setAlt` | `{ id, alt }` | |
+| Images | `image.insert` | `{ page, image: { asset, mime, size, name?, pixelWidth?, pixelHeight? }, position?, size?, altText? }` → `{ created, asset }` | `image.asset` (and the answer's `asset`) is the `kition-asset:<sha256>` the host's asset store answered; the board stores the reference, never the bytes, and reads no file. Without `size` the picture takes its pixel size (at most 800 wide), else 320 × 240 |
+| | `image.setAlt` | `{ id, altText }` | |
 | Layout | `layout.align` | `{ ids, horizontal?: left \| center \| right, vertical?: top \| center \| bottom }` | one or both |
 | | `layout.distribute` | `{ ids, axis: horizontal \| vertical }` | |
 | | `layout.stack` | `{ ids, axis, gap? }` | |
