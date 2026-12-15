@@ -100,6 +100,10 @@ await h.run([
         return post.call(this, message, ...rest)
       }
     })
+    // The setup's edits (`h.fresh`) are saved on their own a moment after the last change (the
+    // editor's autosave), and the host's status line then reads `revision N`. Let that save land
+    // first, so the status line read below is the refusal's and not the setup's save.
+    assert(await until(() => page.evaluate(() => window.devHost.changes.at(-1)?.dirty === false)), 'the setup is saved before the drag')
     const before = await version()
     const history = await h.inspect()
     await h.drag(at, { x: at.x + 60, y: at.y + 20 })
