@@ -22,6 +22,10 @@
  * text when the box commits (`text.mark`, design note 4.3); the engine's fragment shows them then. A
  * bar button is pressed when the selection lies inside a mark of its kind, stored or waiting.
  *
+ * For a person who may comment, the bar ends with New comment, and Cmd/Ctrl+Alt+M in the box does
+ * the same: the thread goes on the element and carries the words selected in the box as its quote
+ * (comments-by-hand-1216, H1; `onQuote` tells the canvas the selected words as they change).
+ *
  * The bar's controls are Tessera's (`IconButton`, with the colour under its icon for the colour,
  * `ColorGrid`, `TextInput`, `BarSeparator`); the `<textarea>` stays the page's own: it is part of
  * the canvas, laid over the element in the engine's geometry (no Tessera field draws text there).
@@ -30,7 +34,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { BarSeparator, ColorGrid, IconButton, TextInput, type KitPresenceRange, isMac } from '@kition/sdk/editor'
-import { AArrowDownIcon, AArrowUpIcon, BaselineIcon, BoldIcon, ItalicIcon, LinkIcon, type IconComponent } from '@kition/tessera/icons/react'
+import { AArrowDownIcon, AArrowUpIcon, BaselineIcon, BoldIcon, ItalicIcon, LinkIcon, MessageSquarePlusIcon, type IconComponent } from '@kition/tessera/icons/react'
 import { rotate, type Point, type Rect } from '../board/geometry'
 import { composingEnter } from '../board/ime'
 import { address, follow, markOver, type MarkName, type TextMark } from '../board/marks'
@@ -66,7 +70,7 @@ export type EditFrame = { box: Rect; rotation: number; text: TextFrame }
 /** The bar's text size and colour: the values now, the palette, and whether the colour is also the lines'. */
 export type TextStyleBar = { fontSize: number; color: string | null; palette: readonly Swatch[]; colorIsLine: boolean }
 
-export type TextEditorLabels = { bar: string; bold: string; italic: string; link: string; address: string; size: string; smaller: string; larger: string; color: string; lineColor: string; swatch: (token: string) => string }
+export type TextEditorLabels = { bar: string; bold: string; italic: string; link: string; address: string; size: string; smaller: string; larger: string; color: string; lineColor: string; comment: string; swatch: (token: string) => string }
 
 const ICONS: Record<MarkName, IconComponent> = { bold: BoldIcon, italic: ItalicIcon, link: LinkIcon }
 const KEYS: Record<MarkName, string> = { bold: 'B', italic: 'I', link: 'K' }
@@ -90,6 +94,12 @@ export function strokeCss(value: string, palette: readonly Swatch[]): string {
 }
 
 /** Whether `event` is the editor's own shortcut key with `letter` (Cmd on a Mac, else Ctrl). */
+/** Cmd/Ctrl+Alt+M: New comment (the editor frame's key, which the box's own keys would otherwise keep). */
+function commentKey(event: ReactKeyboardEvent) {
+  const primary = isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+  return primary && event.altKey && !event.shiftKey && event.code === 'KeyM'
+}
+
 function shortcut(event: ReactKeyboardEvent, letter: string) {
   const primary = isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
   return primary && !event.altKey && !event.shiftKey && (event.key.toLowerCase() === letter || event.code === `Key${letter.toUpperCase()}`)
@@ -114,6 +124,8 @@ export function TextEditor({
   onStyle,
   onCommit,
   onRange,
+  onQuote,
+  onComment,
   live,
   commitRef,
 }: {
@@ -132,6 +144,10 @@ export function TextEditor({
   /** Set to a function that commits the box and closes it (a press on the canvas). */
   live?: { text: string; write: (before: string, after: string) => Promise<unknown> }
   onRange: (range: KitPresenceRange | null) => void
+  /** The words selected in the box as they change ('' with a caret only). */
+  onQuote?: (text: string) => void
+  /** New comment on the element (absent: the person may not comment, or the box is a new text). */
+  onComment?: () => void
   commitRef?: { current: (() => void) | null }
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
@@ -270,6 +286,7 @@ export function TextEditor({
     const box = field.current
     if (!box) return
     setSelection({ start: box.selectionStart, end: box.selectionEnd })
+    onQuote?.(box.value.slice(box.selectionStart, box.selectionEnd))
     if (editing.id) {
       const position = (offset: number) => ({ object: editing.id!, field: 'text', offset: [...box.value.slice(0, offset)].length })
       const backwards = box.selectionDirection === 'backward'
@@ -393,6 +410,12 @@ export function TextEditor({
           {markButton('bold', () => toggle('bold'))}
           {markButton('italic', () => toggle('italic'))}
           {markButton('link', openLink)}
+          {onComment ? (
+            <>
+              <BarSeparator />
+              <IconButton icon={MessageSquarePlusIcon} label={labels.comment} onMouseDown={keep} onClick={onComment} data-testid="board-text-comment" />
+            </>
+          ) : null}
           {styleBar ? (
             <>
               <BarSeparator />
@@ -538,6 +561,11 @@ export function TextEditor({
               if (composing.current || event.nativeEvent.isComposing) return
               event.preventDefault()
               finish()
+              return
+            }
+            if (onComment && commentKey(event) && !composing.current && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              onComment()
               return
             }
             if (rich && !composing.current && !event.nativeEvent.isComposing) {

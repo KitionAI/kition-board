@@ -12,7 +12,9 @@
  * through the text box's sizes); a connector's route (straight, elbow, curved) and its two
  * arrowheads; with several elements, align, distribute and tidy up; and last a "more" menu with Duplicate,
  * Lock or Unlock, the stacking order and Delete. Each control is one engine command, one undo step.
- * A locked selection shows only the menu. After a choice, and after a menu closed without one (Escape), the keys go back to the canvas.
+ * Last, for a person who may comment, New comment on the selection (comments-by-hand-1216, H3); a
+ * person who may only comment gets that button alone. A locked selection shows only the menu (and
+ * New comment). After a choice, and after a menu closed without one (Escape), the keys go back to the canvas.
  *
  * The bar sits above the selection. The controls are Tessera's (through kit-editor): `IconButton` (with its colour mark,
  * `swatch`, for the two colour menus), `MenuButton`, `MenuItem`, `Segmented`, `ColorGrid` and
@@ -45,6 +47,7 @@ import {
   EllipsisIcon,
   LockIcon,
   LockOpenIcon,
+  MessageSquarePlusIcon,
   MoveUpRightIcon,
   PaintBucketIcon,
   PenLineIcon,
@@ -86,6 +89,8 @@ export type BarActions = {
   remove: () => void
   /** A menu closed without a choice: the keys go back to the canvas. */
   keys: () => void
+  /** New comment on the selection; absent where the person may not comment. */
+  comment?: () => void
 }
 
 export const ALIGN_EDGES = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const
@@ -203,8 +208,10 @@ const fillCss = (value: StyleValue | null | undefined, palette: readonly Swatch[
   return `var(--kb-fill-${value}, ${swatch?.fill ?? 'transparent'})`
 }
 
-export function SelectionBar({ selection, style, anchor, clear, viewport: store, others, actions, t }: {
+export function SelectionBar({ selection, style, anchor, clear, viewport: store, others, actions, commentOnly = false, t }: {
   selection: BarSelection
+  /** A person who may only comment: the bar holds New comment alone. */
+  commentOnly?: boolean
   /** `element.getStyle` of the selection (null until it answers). */
   style: StyleAnswer | null
   /** The selection's bounds on the board. */
@@ -245,89 +252,101 @@ export function SelectionBar({ selection, style, anchor, clear, viewport: store,
   const fontSize = typeof value('fontSize') === 'number' ? (value('fontSize') as number) : null
 
   const groups: ReactNode[] = []
-  if (styled && fields.has('fillColor')) {
-    groups.push(
-      <BarMenu onClosed={actions.keys} key="fill" icon={PaintBucketIcon} label={t('styleFill')} testId="board-bar-fill" color={fillCss(value('fillColor'), palette)}>
-        <Swatches role="fill" value={value('fillColor')} palette={palette} onPick={(token) => actions.style({ fillColor: token })} prefix="board-bar-fill" label={t('styleFill')} t={t} />
-      </BarMenu>,
-    )
-  }
-  if (styled && fields.has('strokeColor')) {
-    const stroke = value('strokeColor')
-    groups.push(
-      <BarMenu onClosed={actions.keys} key="stroke" icon={strokeIcon} label={strokeLabel} testId="board-bar-stroke" color={typeof stroke === 'string' ? strokeCss(stroke, palette) : null}>
-        <Swatches role="stroke" value={stroke} palette={palette} onPick={(token) => actions.style({ strokeColor: token })} prefix="board-bar-stroke" label={strokeLabel} t={t} />
-        {fields.has('dashStyle') ? (
-          <div className="board-bar-row">
-            <Segmented label={t('styleDash')} value={typeof value('dashStyle') === 'string' ? (value('dashStyle') as (typeof DASH_STYLES)[number]) : null} segments={DASH_STYLES.map((dash) => ({ value: dash, icon: DASH_ICONS[dash], label: t(`dashStyle.${dash}`) }))} onChange={(dash) => actions.style({ dashStyle: dash })} testId="board-bar-dash" />
-          </div>
-        ) : null}
-      </BarMenu>,
-    )
-  }
-  if (styled && fields.has('fontSize')) {
-    const shown = fontSize ?? 16
-    groups.push(
-      <span key="size" className="board-bar-group" role="group" aria-label={t('textSize')}>
-        <BarButton icon={AArrowDownIcon} label={t('textSmaller')} onClick={() => actions.style({ fontSize: stepSize(shown, -1) })} testId="board-bar-size-down" />
-        <span className="board-text-size" title={t('textSize')} data-testid="board-bar-size">
-          {fontSize == null ? '–' : Math.round(fontSize)}
-        </span>
-        <BarButton icon={AArrowUpIcon} label={t('textLarger')} onClick={() => actions.style({ fontSize: stepSize(shown, 1) })} testId="board-bar-size-up" />
-      </span>,
-    )
-  }
-  if (styled && fields.has('connectorKind')) {
-    groups.push(
-      // The press keeps the canvas's focus.
-      <Segmented key="route" label={t('styleRoute')} value={typeof value('connectorKind') === 'string' ? (value('connectorKind') as (typeof CONNECTOR_KINDS)[number]) : null} segments={CONNECTOR_KINDS.map((route) => ({ value: route, icon: ROUTE_ICONS[route], label: t(`route.${route}`) }))} onChange={(route) => actions.style({ connectorKind: route })} onMouseDown={keep} testId="board-bar-route" />,
-    )
-  }
-  if (styled && fields.has('startArrowhead')) {
-    for (const [end, field, icon] of [
-      ['start', 'startArrowhead', ArrowLeftIcon],
-      ['end', 'endArrowhead', ArrowRightIcon],
-    ] as const) {
-      const label = t(end === 'start' ? 'barStartArrowhead' : 'barEndArrowhead')
+  const comment = actions.comment ? (
+    <span key="comment" className="board-bar-group">
+      <BarButton icon={MessageSquarePlusIcon} label={t('commentNew')} onClick={actions.comment} testId="board-selection-bar-comment" />
+    </span>
+  ) : null
+  if (!commentOnly) addStyleGroups()
+  else if (comment) groups.push(comment)
+
+  /** The style controls, New comment and the "more" menu. */
+  function addStyleGroups() {
+    if (styled && fields.has('fillColor')) {
       groups.push(
-        <BarMenu onClosed={actions.keys} key={end} icon={icon} label={label} testId={`board-bar-${end}`}>
-          {ARROWHEADS.map((head) => (
-            <MenuItem key={head} label={t(`arrowhead.${head}`)} checked={value(field) === head} onSelect={() => actions.style({ [field]: head })} testId={`board-bar-${end}-${head}`} />
-          ))}
+        <BarMenu onClosed={actions.keys} key="fill" icon={PaintBucketIcon} label={t('styleFill')} testId="board-bar-fill" color={fillCss(value('fillColor'), palette)}>
+          <Swatches role="fill" value={value('fillColor')} palette={palette} onPick={(token) => actions.style({ fillColor: token })} prefix="board-bar-fill" label={t('styleFill')} t={t} />
         </BarMenu>,
       )
     }
-  }
-  if (several && !selection.locked) {
+    if (styled && fields.has('strokeColor')) {
+      const stroke = value('strokeColor')
+      groups.push(
+        <BarMenu onClosed={actions.keys} key="stroke" icon={strokeIcon} label={strokeLabel} testId="board-bar-stroke" color={typeof stroke === 'string' ? strokeCss(stroke, palette) : null}>
+          <Swatches role="stroke" value={stroke} palette={palette} onPick={(token) => actions.style({ strokeColor: token })} prefix="board-bar-stroke" label={strokeLabel} t={t} />
+          {fields.has('dashStyle') ? (
+            <div className="board-bar-row">
+              <Segmented label={t('styleDash')} value={typeof value('dashStyle') === 'string' ? (value('dashStyle') as (typeof DASH_STYLES)[number]) : null} segments={DASH_STYLES.map((dash) => ({ value: dash, icon: DASH_ICONS[dash], label: t(`dashStyle.${dash}`) }))} onChange={(dash) => actions.style({ dashStyle: dash })} testId="board-bar-dash" />
+            </div>
+          ) : null}
+        </BarMenu>,
+      )
+    }
+    if (styled && fields.has('fontSize')) {
+      const shown = fontSize ?? 16
+      groups.push(
+        <span key="size" className="board-bar-group" role="group" aria-label={t('textSize')}>
+          <BarButton icon={AArrowDownIcon} label={t('textSmaller')} onClick={() => actions.style({ fontSize: stepSize(shown, -1) })} testId="board-bar-size-down" />
+          <span className="board-text-size" title={t('textSize')} data-testid="board-bar-size">
+            {fontSize == null ? '–' : Math.round(fontSize)}
+          </span>
+          <BarButton icon={AArrowUpIcon} label={t('textLarger')} onClick={() => actions.style({ fontSize: stepSize(shown, 1) })} testId="board-bar-size-up" />
+        </span>,
+      )
+    }
+    if (styled && fields.has('connectorKind')) {
+      groups.push(
+        // The press keeps the canvas's focus.
+        <Segmented key="route" label={t('styleRoute')} value={typeof value('connectorKind') === 'string' ? (value('connectorKind') as (typeof CONNECTOR_KINDS)[number]) : null} segments={CONNECTOR_KINDS.map((route) => ({ value: route, icon: ROUTE_ICONS[route], label: t(`route.${route}`) }))} onChange={(route) => actions.style({ connectorKind: route })} onMouseDown={keep} testId="board-bar-route" />,
+      )
+    }
+    if (styled && fields.has('startArrowhead')) {
+      for (const [end, field, icon] of [
+        ['start', 'startArrowhead', ArrowLeftIcon],
+        ['end', 'endArrowhead', ArrowRightIcon],
+      ] as const) {
+        const label = t(end === 'start' ? 'barStartArrowhead' : 'barEndArrowhead')
+        groups.push(
+          <BarMenu onClosed={actions.keys} key={end} icon={icon} label={label} testId={`board-bar-${end}`}>
+            {ARROWHEADS.map((head) => (
+              <MenuItem key={head} label={t(`arrowhead.${head}`)} checked={value(field) === head} onSelect={() => actions.style({ [field]: head })} testId={`board-bar-${end}-${head}`} />
+            ))}
+          </BarMenu>,
+        )
+      }
+    }
+    if (several && !selection.locked) {
+      groups.push(
+        <BarMenu onClosed={actions.keys} key="align" icon={AlignStartVerticalIcon} label={t('barAlign')} testId="board-bar-align">
+          {ALIGN_EDGES.map((edge) => (
+            <MenuItem key={edge} icon={ALIGN_ICONS[edge]} label={t(`barAlign.${edge}`)} onSelect={() => actions.align(edge)} testId={`board-bar-align-${edge}`} />
+          ))}
+          <MenuSeparator />
+          <MenuItem icon={AlignHorizontalJustifyCenterIcon} label={t('barDistribute.horizontal')} disabled={selection.ids.length < 3} onSelect={() => actions.distribute('horizontal')} testId="board-bar-distribute-horizontal" />
+          <MenuItem icon={AlignVerticalJustifyCenterIcon} label={t('barDistribute.vertical')} disabled={selection.ids.length < 3} onSelect={() => actions.distribute('vertical')} testId="board-bar-distribute-vertical" />
+          <MenuSeparator />
+          <MenuItem icon={WorkflowIcon} label={t('barTidy')} onSelect={actions.tidy} testId="board-bar-tidy" />
+        </BarMenu>,
+      )
+    }
+    if (comment) groups.push(comment)
     groups.push(
-      <BarMenu onClosed={actions.keys} key="align" icon={AlignStartVerticalIcon} label={t('barAlign')} testId="board-bar-align">
-        {ALIGN_EDGES.map((edge) => (
-          <MenuItem key={edge} icon={ALIGN_ICONS[edge]} label={t(`barAlign.${edge}`)} onSelect={() => actions.align(edge)} testId={`board-bar-align-${edge}`} />
+      <BarMenu onClosed={actions.keys} key="more" icon={EllipsisIcon} label={t('barMore')} testId="board-bar-more">
+        <MenuItem icon={CopyPlusIcon} label={t('menuDuplicate')} onSelect={actions.duplicate} testId="board-bar-duplicate" />
+        {selection.allLocked ? (
+          <MenuItem icon={LockOpenIcon} label={t('menuUnlock')} onSelect={() => actions.lock(false)} testId="board-bar-unlock" />
+        ) : (
+          <MenuItem icon={LockIcon} label={t('menuLock')} onSelect={() => actions.lock(true)} testId="board-bar-lock" />
+        )}
+        <MenuSeparator />
+        {ORDER.map(([placement, icon, label]) => (
+          <MenuItem key={placement} icon={icon} label={t(label)} onSelect={() => actions.order(placement)} testId={`board-bar-order-${placement}`} />
         ))}
         <MenuSeparator />
-        <MenuItem icon={AlignHorizontalJustifyCenterIcon} label={t('barDistribute.horizontal')} disabled={selection.ids.length < 3} onSelect={() => actions.distribute('horizontal')} testId="board-bar-distribute-horizontal" />
-        <MenuItem icon={AlignVerticalJustifyCenterIcon} label={t('barDistribute.vertical')} disabled={selection.ids.length < 3} onSelect={() => actions.distribute('vertical')} testId="board-bar-distribute-vertical" />
-        <MenuSeparator />
-        <MenuItem icon={WorkflowIcon} label={t('barTidy')} onSelect={actions.tidy} testId="board-bar-tidy" />
+        <MenuItem icon={TrashIcon} label={t('commonDelete')} disabled={selection.locked} onSelect={actions.remove} testId="board-bar-delete" />
       </BarMenu>,
     )
   }
-  groups.push(
-    <BarMenu onClosed={actions.keys} key="more" icon={EllipsisIcon} label={t('barMore')} testId="board-bar-more">
-      <MenuItem icon={CopyPlusIcon} label={t('menuDuplicate')} onSelect={actions.duplicate} testId="board-bar-duplicate" />
-      {selection.allLocked ? (
-        <MenuItem icon={LockOpenIcon} label={t('menuUnlock')} onSelect={() => actions.lock(false)} testId="board-bar-unlock" />
-      ) : (
-        <MenuItem icon={LockIcon} label={t('menuLock')} onSelect={() => actions.lock(true)} testId="board-bar-lock" />
-      )}
-      <MenuSeparator />
-      {ORDER.map(([placement, icon, label]) => (
-        <MenuItem key={placement} icon={icon} label={t(label)} onSelect={() => actions.order(placement)} testId={`board-bar-order-${placement}`} />
-      ))}
-      <MenuSeparator />
-      <MenuItem icon={TrashIcon} label={t('commonDelete')} disabled={selection.locked} onSelect={actions.remove} testId="board-bar-delete" />
-    </BarMenu>,
-  )
 
   return (
     <div

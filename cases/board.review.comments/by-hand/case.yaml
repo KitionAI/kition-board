@@ -1,0 +1,33 @@
+format: 1
+id: board.review.comments/by-hand
+feature: board.review.comments
+intent: >-
+  A person comments on exactly what they point at, with the real mouse and keyboard
+  (web/tests/comments-by-hand.mjs, comments-by-hand-1216): words selected in a sticky note's text
+  box and the bar's comment button make a thread on the note that quotes them, the note outlined
+  while the comment is written; the pin at the note's corner shows the thread beside it, not over
+  the note; the thread selected in the panel brings its page back with the pin drawn stronger; the
+  pin follows a drag and a resize, a deleted note leaves the thread marked as having lost its place
+  and Undo brings it back; New comment comes from the panel, Mod+Alt+M, the canvas menu on one or
+  several elements and the selection bar's button; with nothing selected it asks for a place on the
+  board (Escape cancels), and a resolved thread has no pin until it is selected; a person who may
+  only comment has the menu row, the place and the empty-canvas row; a viewer opens a thread from
+  its pin and has no New comment.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments-by-hand.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/comments-by-hand.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/comments-by-hand.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+tags: [browser]
+since: "2026-12-16"
+timeout_s: 300
+requires: [chromium, webkit]

@@ -18,6 +18,7 @@ import {
   useKitSession,
   withObjectLease,
   useUi,
+  type CommentAnchor,
   type CommentsOptions,
   type ExportOptions,
   type FrameTab,
@@ -31,6 +32,8 @@ import {
   type RailTool,
 } from '@kition/sdk/editor'
 import { BoardCanvas, type BoardCanvasApi } from './canvas/BoardCanvas'
+import type { PlaceRequest } from './canvas/CommentPins'
+import type { Point } from './board/geometry'
 import type { DocumentArea } from './canvas/Minimap'
 import { useColorScheme } from './colorScheme'
 import { BoardSync, type BoardEngine } from './board/sync'
@@ -242,9 +245,12 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   const view = useBoardViewState({ host, doc, pages: state?.pages ?? null, page: state?.page ?? null, activate: activatePage, camera: cameraNow })
   keptView.current = view.current
 
-  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
-  // thread goes on the selected elements, else at the middle of the view on the shown page; the
-  // pins are the canvas's (CommentPins). Double-clicking a thread in the panel goes to its place.
+  // Comments (KitCommon CM-C; comments-by-hand-1216): the frame's button and panel over the
+  // engine's `comment.*`; the pins are the canvas's (CommentPins), and a press on one shows its
+  // thread beside it. A new thread goes, in this order, at the point of the board a menu was opened
+  // at; on the element whose text box is open, carrying the words selected there as its quote; on
+  // the selected elements; else at a place the person presses on the board (Escape cancels).
+  // Selecting a thread in the panel goes to its place (its page, the view, its elements selected).
   const goToThread = useCallback(
     (anchor: PinAnchor) => {
       const view = sync?.view
@@ -266,24 +272,62 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     },
     [activatePage, onSelection, sync],
   )
+  const canComment = (host.init.document.comments ? host.init.document.comments.canComment === true : !readOnly) && editor.byId.has('comment.add')
+  const [placeRequest, setPlaceRequest] = useState<PlaceRequest | null>(null)
+  // The point of the board a menu's New comment was chosen at, for the next anchor.
+  const commentAt = useRef<Point | null>(null)
+  const pointAnchor = useCallback(
+    (page: string, point: Point): CommentAnchor => {
+      const name = latest.current.state?.pages.find((item) => item.id === page)?.name ?? ''
+      return { page, point: { x: Math.round(point.x), y: Math.round(point.y) }, label: t('commentPoint', { page: name }) }
+    },
+    [t],
+  )
+  /** Asks the person for a place: the anchor at the point they press on the shown page, or null. */
+  const askPlace = useCallback(
+    (page: string) =>
+      new Promise<CommentAnchor | null>((resolve) => {
+        const request: PlaceRequest = {
+          hint: t('commentPlace'),
+          answer: (point) => {
+            setPlaceRequest((now) => (now === request ? null : now))
+            resolve(point ? pointAnchor(page, point) : null)
+          },
+        }
+        setPlaceRequest(request)
+      }),
+    [pointAnchor, t],
+  )
+  const runComment = editor.run
+  /** New comment from the canvas (its menu, the selection's bar, the text box): at `at`, or on what is selected. */
+  const newComment = useCallback(
+    (at: Point | null) => {
+      commentAt.current = at
+      void runComment('comment.add')
+    },
+    [runComment],
+  )
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       markerVariant: () => 'pin',
+      markers: 'kit',
       selectionAnchor: () => {
         const view = sync?.view
         const page = latest.current.state?.page
+        const at = commentAt.current
+        commentAt.current = null
         if (!view || !page) return null
+        if (at) return pointAnchor(page, at)
+        const label = (id: string) => elementLabel(view.elements.get(id)?.text, t('commentElement'))
+        const quote = canvasApi.current?.textQuote()
+        if (quote && view.pageOf(quote.id)?.id === page) return { ids: [quote.id], page, quote: quote.text, label: label(quote.id) }
         const ids = selectionRef.current.filter((id) => view.pageOf(id)?.id === page).slice(0, 100)
-        if (ids.length) return { ids, page, label: elementLabel(view.elements.get(ids[0])?.text, t('commentElement')) }
-        const shown = canvas.current?.view()
-        if (!shown) return null
-        const point = { x: Math.round(shown.x + shown.width / shown.zoom / 2), y: Math.round(shown.y + shown.height / shown.zoom / 2) }
-        const name = latest.current.state?.pages.find((item) => item.id === page)?.name ?? ''
-        return { page, point, label: t('commentPoint', { page: name }) }
+        if (ids.length) return { ids, page, label: label(ids[0]) }
+        return askPlace(page)
       },
       onActivate: (thread) => goToThread(thread.anchor),
     }),
-    [goToThread, selectionRef, sync, t],
+    [askPlace, goToThread, pointAnchor, selectionRef, sync, t],
   )
 
   const { byId } = editor
@@ -937,6 +981,9 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
             minimap={minimapShown}
             initialView={view.camera}
             onView={view.moved}
+            canComment={canComment}
+            onComment={newComment}
+            place={placeRequest}
             t={t}
             handle={canvas}
             api={canvasApi}

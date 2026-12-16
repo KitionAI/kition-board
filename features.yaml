@@ -1,6 +1,6 @@
 format: 1
 kit: board
-updated: "2026-12-13"
+updated: "2026-12-16"
 gate_budget_s: 600
 protected: ["conformance/expected/**"]
 features:
@@ -596,14 +596,14 @@ features:
     cases: [regressions/issue-undo-cancelled-group, board.history/editor]
     since: "2026-11-17"
   - id: board.review.comments
-    title: "Comment threads on elements and points of a page: the frame's comments button and panel, a pin on the canvas that follows its element, replies, edits by the author, resolve, move and delete; a person who may only comment comments"
+    title: "Comment threads on elements and points of a page: the frame's comments button and panel, a pin on the canvas that follows its element and shows its thread beside it, replies, edits by the author, resolve, move and delete; by hand, a thread on the selected elements (quoting the words selected in a text box), at a point pressed on the board, from the panel, Mod+Alt+M, the canvas menu, the selection bar and the text box's bar; a person who may only comment comments"
     dimension: [function, collab]
     priority: P1
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
-    paths: [crates/engine/model/src/comments.rs, crates/engine/model/src/premises.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/clock.rs, bindings/wasm/tests/comments.rs, web/src/App.tsx, web/src/board/comments.ts, web/src/board/leases.ts, web/src/canvas/CommentPins.tsx, web/tests/comments.mjs, kit.json]
-    gap: "A thread is on elements or a point of a page, not on a range of an element's text; pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
-    cases: [board.review.comments/threads, regressions/issue-comment-navigation, board.review.comments/editor]
+    paths: [crates/engine/model/src/comments.rs, crates/engine/model/src/premises.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/clock.rs, bindings/wasm/tests/comments.rs, web/src/App.tsx, web/src/board/comments.ts, web/src/board/leases.ts, web/src/canvas/CommentPins.tsx, web/src/canvas/CanvasMenu.tsx, web/src/canvas/SelectionBar.tsx, web/src/canvas/TextEditor.tsx, web/tests/comments.mjs, web/tests/comments-by-hand.mjs, kit.json]
+    gap: "A thread is on elements or a point of a page, not on a range of an element's text (words selected in a text box are its quote); pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it); the editor's canvas menu on the empty board has no New comment (web/tests/editing.mjs fixes it as Paste and Select all)."
+    cases: [board.review.comments/threads, regressions/issue-comment-navigation, board.review.comments/editor, board.review.comments/by-hand, board.review.comments/quote]
     since: "2026-12-03"
   - id: board.editor.view-state
     title: "The page shown and the camera kept per person and device by the host (never in the file), put back when the board opens: a page that is gone leaves the first page, the camera kept to the page's content"

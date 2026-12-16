@@ -490,6 +490,28 @@ try {
     check(mine && JSON.stringify(mine.anchor.ids) === JSON.stringify([note]), `the thread is not on the note: ${JSON.stringify(mine?.anchor)}`)
     check(await until(async () => visible(marker(mine.id)), 30), "the commenter's thread has no pin")
     await snap('posted', true)
+    // With nothing selected, New comment asks a commenter for a place too, and Escape cancels it.
+    await pressEmpty()
+    await panelNew()
+    check(await until(async () => visible(placeMode), 20), 'New comment with nothing selected does not ask a commenter for a place')
+    await page.keyboard.press('Escape')
+    check(await until(async () => !(await visible(placeMode)) && !(await visible(composer)), 20), 'Escape does not cancel a commenter\'s place')
+    await showPanel(false)
+    // The menu on the empty board: a thread at the point pressed.
+    const blank = await screen(1000, 520)
+    const blankRow = await contextRow(blank.x, blank.y)
+    if (blankRow) {
+      await blankRow.click()
+      check(await until(async () => visible(composer), 20), 'the empty board\'s New comment does not open the comment field')
+      const mark = await boxOf(pending)
+      check(mark && near(mark.x + mark.width / 2, blank.x, 14) && near(mark.y + mark.height / 2, blank.y, 14), `the point pressed is not marked: ${JSON.stringify({ mark, blank })}`)
+      await snap('point')
+      await cancelField()
+      await showPanel(false)
+    } else {
+      await closeMenu()
+      missing ??= 'the menu on the empty board has no New Comment row for a person who may only comment'
+    }
     if (missing) throw new Check(missing, 'missing')
   })
 
@@ -567,7 +589,12 @@ try {
         if (!mark || !near(mark.x + mark.width / 2, blank.x, 14) || !near(mark.y + mark.height / 2, blank.y, 14)) blankNote = `the point pressed is not marked: ${JSON.stringify({ mark, blank })}`
       }
     }
-    entries.push(['the menu on the empty board', blankNote])
+    if (!row) {
+      // Held back: web/tests/editing.mjs (case board.editing/clipboard) fixes the editor's menu on
+      // the empty canvas as exactly Paste and Select all; a person who may only comment has the row
+      // (step 7).
+      skip('the menu on the empty board', "held back: web/tests/editing.mjs (case board.editing/clipboard) fixes the editor's empty-canvas menu as Paste and Select all")
+    } else entries.push(['the menu on the empty board', blankNote])
     await closeMenu()
     await cancelField()
     // The selection's button.

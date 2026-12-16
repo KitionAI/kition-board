@@ -1,0 +1,22 @@
+format: 1
+id: board.review.comments/quote
+feature: board.review.comments
+intent: >-
+  A thread made on words selected in an element's text is on the element and carries those words
+  as the anchor's `quote` (the shared `kdm.CommentAnchor` member): `comment.list` gives it back, it
+  stays as the element moves and in the saved board, and a move to other elements takes the quote
+  it is given. A quote needs `ids` (not a point of a page), is a string of at most 2,000
+  characters, and a blank one is left out (comments-by-hand-1216, H1).
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: comments, filter: a_thread_on_words_of_an_element_carries_them_as_its_quote }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-16"

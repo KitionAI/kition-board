@@ -25,7 +25,7 @@ import { flushSync } from 'react-dom'
 import { Button, ICON_STROKE, toast, useFrameShortcuts, useKitEditor, withObjectLease, type KitPresenceRange, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
 import { LockIcon } from '@kition/tessera/icons/react'
 import { Collaboration } from './Collaboration'
-import { CommentPins } from './CommentPins'
+import { CommentPins, type PlaceRequest } from './CommentPins'
 import { clampCamera, type Camera } from '../board/viewState'
 import { boardScope } from '../board/leases'
 import * as clipboard from '../board/clipboard'
@@ -77,6 +77,8 @@ export type BoardCanvasApi = {
   edit: (id: string) => void
   /** Gives the keys back to the canvas (after a dialog or a panel placed something). */
   focus: () => void
+  /** The open text box's element and the words selected in it, or null (no box, or a caret only). */
+  textQuote: () => { id: string; text: string } | null
   /** The element that holds the keys when nothing else does (the frame's `keyboardHome`). */
   element: () => HTMLElement | null
   /** A library cell dragged over the page: previewed over the canvas, made where it is let go there. */
@@ -127,6 +129,12 @@ type Props = {
   initialView?: Camera | null
   /** Hears every change of the view (pan, zoom, resize). */
   onView?: () => void
+  /** The person may comment (a read-only board too, for a person who may only comment). */
+  canComment: boolean
+  /** New comment from the canvas: on the selection (or the words selected in the text box), or at a point of the board. */
+  onComment: (at: Point | null) => void
+  /** New comment asks for a place: a press on the board answers it (Escape cancels). */
+  place: PlaceRequest | null
   t: Strings
   handle: Ref<KitCanvasHandle>
   api: Ref<BoardCanvasApi>
@@ -338,6 +346,9 @@ export function BoardCanvas(props: Props) {
   /** Commits and closes the open text box (`TextEditor`'s `commitRef`). */
   const commitEditor = useRef<(() => void) | null>(null)
   editingNow.current = editing
+  // The words selected in the open text box, for a new comment's quote.
+  const quote = useRef<{ id: string; text: string } | null>(null)
+  if (!editing?.id) quote.current = null
   /** Where the pointer is over the canvas (client coordinates), for a paste; null outside it. */
   const pointer = useRef<Point | null>(null)
   /** A Cmd/Ctrl+V waiting for the browser's paste event; `handled` once one of the two pasted. */
@@ -347,7 +358,7 @@ export function BoardCanvas(props: Props) {
   /** The paste and drop of this render, for the page's listeners and the test hooks. */
   const clip = useRef<{ paste: (from: clipboard.Carried, at: Point | null) => void; drop: (files: File[], clientX: number, clientY: number) => void }>({ paste: () => undefined, drop: () => undefined })
   /** The Edit menu's Cut, Copy, Paste and Select all of this render (`BoardCanvasApi`). */
-  const editRows = useRef<Omit<BoardCanvasApi, 'keyDown' | 'grow' | 'edit' | 'focus' | 'element' | 'libraryDrag' | 'freeSpot' | 'reveal'> | null>(null)
+  const editRows = useRef<Omit<BoardCanvasApi, 'keyDown' | 'grow' | 'edit' | 'focus' | 'element' | 'libraryDrag' | 'freeSpot' | 'reveal' | 'textQuote'> | null>(null)
 
   const store = useMemo<ViewportStore>(
     () => ({
@@ -1326,6 +1337,9 @@ export function BoardCanvas(props: Props) {
       case 'select-all':
         selectAll()
         break
+      case 'comment':
+        props.onComment(open.ids ? null : open.world)
+        break
     }
   }
 
@@ -1341,7 +1355,7 @@ export function BoardCanvas(props: Props) {
       const ids = selection.includes(id) ? [...selection] : [id]
       if (!selection.includes(id)) onSelection(ids)
       setMenu({ at, world, ids })
-    } else if (!readOnly) setMenu({ at, world, ids: null })
+    } else if (!readOnly || props.canComment) setMenu({ at, world, ids: null })
   }
 
   // The gestures' view of the canvas (gestures/types.ts): reads go through refs, so one object serves every render.
@@ -1832,6 +1846,7 @@ export function BoardCanvas(props: Props) {
       grow: (node: string, sibling: boolean) => growMap(node, sibling),
       edit: (id: string) => openText(id),
       focus: () => container.current?.focus({ preventScroll: true }),
+      textQuote: () => (editingNow.current?.id && quote.current?.id === editingNow.current.id && quote.current.text.trim() ? quote.current : null),
       element: () => container.current,
       libraryDrag: (drag: ShapeDrag) => libraryDrag(drag),
       freeSpot: (size) => freeSpot(size),
@@ -2153,7 +2168,8 @@ export function BoardCanvas(props: Props) {
   }
   // The selection bar: with the select tool, next to the selection, clear of its
   // handles; hidden while a gesture drags, while a text box or the canvas menu is open.
-  const barShown = !readOnly && tool === 'select' && selected.length > 0 && selBox != null && !editing && !dragging && !dragActive && menu == null
+  // A person who may only comment gets the bar with New comment alone.
+  const barShown = (!readOnly || props.canComment) && tool === 'select' && selected.length > 0 && selBox != null && !editing && !dragging && !dragActive && menu == null
   const barClear = connectable ? 30 : rotateAt ? 22 : connector ? 6 : 0
   /** What the bar should not cover: the other elements' boxes (not the selection, what it holds or what holds it) and the mind-map controls. */
   const barOthers = (area: Rect): Rect[] => {
@@ -2211,6 +2227,7 @@ export function BoardCanvas(props: Props) {
       backToCanvas()
     },
     keys: backToCanvas,
+    ...(props.canComment ? { comment: () => props.onComment(null) } : {}),
   }
   // The hint on an empty page: gone as soon as the page holds an element.
   const shownPage = view.page(layerRef.current?.pageId ?? view.pages[0]?.id)
@@ -2245,15 +2262,16 @@ export function BoardCanvas(props: Props) {
       at: menu.at,
       on: menu.ids ? 'elements' : 'canvas',
       readOnly,
+      canComment: props.canComment,
       canPaste: clipboard.holding() || typeof navigator.clipboard?.readText === 'function',
       locked,
       allLocked: elements.length > 0 && elements.every((element) => element.locked),
       several: elements.length > 1,
       groups: elements.some((element) => element.kind === 'group'),
     }
-  }, [menu, readOnly, view, tick])
+  }, [menu, readOnly, props.canComment, view, tick])
   const markLabels = useMemo(
-    () => ({ bar: t('marks'), bold: t('markBold'), italic: t('markItalic'), link: t('markLink'), address: t('markLinkAddress'), size: t('textSize'), smaller: t('textSmaller'), larger: t('textLarger'), color: t('textColor'), lineColor: t('textLineColor'), swatch: (token: string) => t(`color.${token}`) }),
+    () => ({ bar: t('marks'), bold: t('markBold'), italic: t('markItalic'), link: t('markLink'), address: t('markLinkAddress'), size: t('textSize'), smaller: t('textSmaller'), larger: t('textLarger'), color: t('textColor'), lineColor: t('textLineColor'), comment: t('commentNew'), swatch: (token: string) => t(`color.${token}`) }),
     [t],
   )
   // Where the text box goes: the element's box and the engine's text frame (a new text: the
@@ -2527,13 +2545,17 @@ export function BoardCanvas(props: Props) {
             write: (baseText, text) => commit('element.setText', { id: editing.id, baseText, text }),
           } : undefined}
           onRange={setTextRange}
+          onQuote={(text) => {
+            quote.current = editing.id ? { id: editing.id, text } : null
+          }}
+          onComment={editing.id && props.canComment ? () => props.onComment(null) : undefined}
           onCommit={commitText}
         />
       ) : null}
-      <CommentPins layer={layerRef} store={store} sync={sync} page={page} revision={tick} />
+      <CommentPins layer={layerRef} store={store} sync={sync} page={page} revision={tick} place={props.place} />
       <Collaboration surface={container} layer={layerRef} store={store} sync={sync} page={page} selection={selection}
         range={editing && editing.id === textRange?.focus.object ? textRange : null} />
-      {barShown && selBox ? <SelectionBar selection={barSelection} style={barStyle?.key === selectionKey ? barStyle.value : null} anchor={barAnchor ?? selBox} clear={barClear} viewport={store} others={barOthers} actions={barActions} t={t} /> : null}
+      {barShown && selBox ? <SelectionBar selection={barSelection} style={barStyle?.key === selectionKey ? barStyle.value : null} anchor={barAnchor ?? selBox} clear={barClear} viewport={store} others={barOthers} actions={barActions} commentOnly={readOnly} t={t} /> : null}
       {emptyHint ? (
         <div className="board-empty-hint" data-testid="board-empty-hint">
           <p>{t('emptyHintTools')}</p>

@@ -28,6 +28,9 @@ const enUS: Catalog = {
   // A comment thread's place, shown with it (an element without text, a point on a page).
   commentElement: 'Element',
   commentPoint: 'A point on {page}',
+  // New comment (the canvas menu, the selection's bar, the text box's bar), and the hint while it asks for a place.
+  commentNew: 'New comment',
+  commentPlace: 'Click a place on the board to comment on it · Esc cancels',
   toolSelect: 'Select',
   toolHand: 'Hand',
   toolNote: 'Sticky note',
@@ -343,6 +346,8 @@ const zhCN: Catalog = {
   minimap: '概览',
   commentElement: '元素',
   commentPoint: '“{page}”上的一点',
+  commentNew: '新建批注',
+  commentPlace: '点击白板上的位置来批注 · Esc 取消',
   toolSelect: '选择',
   toolHand: '抓手',
   toolNote: '便签',
