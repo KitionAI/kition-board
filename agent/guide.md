@@ -124,7 +124,8 @@ your draft of the board; only the person merges or discards a draft.
 
 A mind map is shapes with `shapeStyle: "mindNode"` joined by branches: make its root with
 `element.add`, then grow it with `mindmap.*`, which keep it laid out. A comment's `anchor` is
-`{ids: ["shape:…"], point?: {x, y}}` on elements (the pin follows the first one) or
+`{ids: ["shape:…"], point?: {x, y}, quote?}` on elements (the pin follows the first one; `quote`
+is words of the first element's text the comment is about, as they read now) or
 `{page: "page:…", point: {x, y}}` on a page. `comment.list` gives each thread's `anchor.page` as
 the page it shows on now, and `orphaned: true` when its elements or page are gone.
 

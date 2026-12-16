@@ -161,7 +161,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `author` string, Only threads with a comment by this principal
   - `resolved` boolean, Only resolved threads (true) or only open ones (false)
 - `comment.add` (writes): Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: "thread:…"}`.
-  - `anchor` object, required, Where the thread is: { ids, point?, label? } on elements of one page (the pin follows the first one when it moves), or { page, point, label? } at a point of a page
+  - `anchor` object, required, Where the thread is: { ids, point?, quote?, label? } on elements of one page (the pin follows the first one when it moves), or { page, point, label? } at a point of a page
   - `body` string, required, The comment's text
   - `name` string, The author's display name
 - `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`.

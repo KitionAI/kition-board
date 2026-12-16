@@ -188,6 +188,39 @@ fn anchors_and_comments_are_checked() {
 }
 
 #[test]
+fn a_thread_on_words_of_an_element_carries_them_as_its_quote() {
+    // comments-by-hand-1216, H1: the person selected words in a sticky note's text; the thread is on
+    // the note and carries those words, and keeps them as the note moves and is saved.
+    let mut doc = board();
+    let a = shape(&mut doc, 100.0, 100.0);
+    let page = page(&doc);
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "quote": "Idea", "label": "Idea" }, "body": "Which idea?" }))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let listed = threads(&mut doc);
+    assert_eq!(anchor_of(&listed[0]), json!({ "ids": [a], "page": page, "quote": "Idea", "label": "Idea" }));
+    run(&mut doc, "element.move", json!({ "ids": [a], "delta": [40, 0] }));
+    assert_eq!(threads(&mut doc)[0]["anchor"]["quote"], json!("Idea"));
+    let mut reopened = BoardDocument::open("Plan.kboard", &doc.save(None).unwrap()).unwrap();
+    assert_eq!(threads(&mut reopened)[0]["anchor"]["quote"], json!("Idea"));
+    // Moved to other elements, a thread takes the quote it is given (none: none).
+    run(&mut doc, "comment.move", json!({ "id": thread, "anchor": { "ids": [a] } }));
+    assert_eq!(threads(&mut doc)[0]["anchor"].get("quote"), None);
+    // A quote is words of an element's text: not on a point of a page, not empty, not too long.
+    fails(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "page": page, "point": { "x": 0, "y": 0 }, "quote": "Idea" }, "body": "Here" }),
+        "invalid-params",
+    );
+    fails(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "quote": 7 }, "body": "Here" }), "invalid-params");
+    fails(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "quote": "x".repeat(2001) }, "body": "Here" }), "invalid-params");
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [a], "quote": "  " }, "body": "Blank" }));
+    assert_eq!(threads(&mut doc)[1]["anchor"].get("quote"), None);
+}
+
+#[test]
 fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
     let mut doc = board();
     let a = shape(&mut doc, 0.0, 0.0);
