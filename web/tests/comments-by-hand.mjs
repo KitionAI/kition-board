@@ -498,10 +498,10 @@ try {
     check(await until(async () => visible(marker(lead.id)), 30), "the commenter's thread has no pin")
     check(await until(async () => pinOnCorner(lead.id, note), 30), "the commenter's pin is not at the note's top-right corner")
     if (together.length > 1) {
-      const count = (await marker(lead.id).locator('.kui-comment-flag-count').first().textContent().catch(() => null))?.trim()
+      const count = (await marker(lead.id).locator('.kui-comment-pin-face').first().textContent().catch(() => null))?.trim()
       check(count === String(together.length), `the note's pin does not count the commenter's thread (${JSON.stringify(count)}, ${together.length} threads there)`)
     }
-    await marker(lead.id).locator('.kui-comment-flag').first().click()
+    await marker(lead.id).click()
     check(await until(async () => (await popover(lead.id).textContent().catch(() => '')).includes('A commenter asks who picks the teams.'), 20), "pressing the note's pin does not show the commenter's thread")
     await snap('posted', true)
     await page.keyboard.press('Escape')
