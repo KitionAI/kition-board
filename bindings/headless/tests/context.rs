@@ -218,6 +218,6 @@ fn the_agents_commands_say_what_they_read_and_the_view_the_render_takes() {
     assert!(params("file.render").get("x-khp-reads").is_none());
     let mut view = params("file.render")["properties"]["target"]["properties"].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
     view.sort();
-    assert_eq!(view, ["area", "frame", "id", "objectId", "page"]);
+    assert_eq!(view, ["area", "frame", "id", "objectId", "page", "part"]);
     let _ = std::fs::remove_dir_all(root);
 }

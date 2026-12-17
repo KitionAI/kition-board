@@ -147,6 +147,9 @@ impl BoardDocument {
         let model = self.session.model();
         let described: Vec<(Kind, Option<String>, Option<&kition_board_kdm::Element>)> = match (params.get("ids"), params.get("kind")) {
             (Some(ids), None) => {
+                if params.get("shapeStyle").is_some_and(|style| !style.is_null()) {
+                    return Err("invalid-params: `shapeStyle` goes with `kind` (a new element's role): with `ids` the elements' own is read".into());
+                }
                 let ids = ids.as_array().filter(|ids| !ids.is_empty()).ok_or("invalid-params: `ids` must be a non-empty list")?;
                 let mut out = Vec::with_capacity(ids.len());
                 for id in ids {
@@ -160,7 +163,16 @@ impl BoardDocument {
             (None, Some(kind)) => {
                 let name = kind.as_str().ok_or("invalid-params: `kind` must be a kind")?;
                 let kind = Kind::parse(name).ok_or_else(|| format!("invalid-params: unknown kind `{name}`"))?;
-                let shape_style = params.get("shapeStyle").and_then(Value::as_str).map(str::to_owned);
+                let shape_style = match params.get("shapeStyle") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(style)) if kition_board_model::fields::SHAPE_STYLES.contains(&style.as_str()) => Some(style.clone()),
+                    Some(other) => {
+                        return Err(format!(
+                            "invalid-params: `shapeStyle` is {other}: one of {}",
+                            kition_board_model::fields::SHAPE_STYLES.join(", ")
+                        ));
+                    }
+                };
                 vec![(kind, shape_style, None)]
             }
             _ => return Err("invalid-params: give exactly one of `ids` and `kind`".into()),
@@ -335,8 +347,9 @@ impl BoardDocument {
             _ if format != Format::Pdf => return Err(format!("invalid-params: {name} writes one page, and `pages` names {}", pages.len())),
             _ => None,
         };
-        let frame = match params.get("frame").and_then(Value::as_str) {
-            Some(id) => {
+        let frame = match params.get("frame") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(id)) => {
                 let element = model.element(&ObjectId::from_string(id)).ok_or_else(|| format!("not-found: no element {id}"))?;
                 if element.kind != Kind::Frame {
                     return Err(format!("invalid-params: {id} is a {}, not a frame", element.kind.as_str()));
@@ -346,7 +359,7 @@ impl BoardDocument {
                 }
                 Some(element)
             }
-            None => None,
+            Some(other) => return Err(format!("invalid-params: `frame` is {other}: a frame's id")),
         };
         let scale = match params.get("scale") {
             None | Some(Value::Null) => 2.0,

@@ -7,7 +7,7 @@
 //! (`getBoardConnectorAnchor`, `getBoardConnectorAnchorAt`) and the `connector.add` and
 //! `connector.update-terminal` commands of `boardCommands.ts`.
 
-use kition_board_kdm::geometry::{anchor_side, clamp_anchor, nearest_edge_anchor};
+use kition_board_kdm::geometry::{anchor_side, nearest_edge_anchor};
 use kition_board_kdm::outline::outline_point;
 use kition_board_kdm::{Binding, BoardModel, ELEMENT, Element, End, Kind, PageView, Point, Rect};
 use kition_kit::kdm::{ObjectId, Tx};
@@ -28,17 +28,20 @@ enum EndSpec {
 
 fn end_spec(value: Option<&Value>, what: &str) -> Result<EndSpec> {
     let value = value.and_then(Value::as_object).ok_or_else(|| invalid(format!("`{what}` must be {{ element, anchor? }} or {{ point }}")))?;
+    if let Some(other) = params::unknown_member(value, &["element", "anchor", "point"]) {
+        return Err(invalid(format!("`{what}.{other}` is not a member of a connector end: it is {{ element, anchor? }} or {{ point }}")));
+    }
     match (value.get("element"), value.get("point")) {
         (Some(element), None) => {
             let id = element.as_str().ok_or_else(|| invalid(format!("`{what}.element` must be an element id")))?;
             let anchor = match value.get("anchor") {
                 None | Some(Value::Null) => None,
-                Some(anchor) => {
-                    let point = params::point(anchor, &format!("{what}.anchor"))?;
-                    Some(clamp_anchor([point.x, point.y]))
-                }
+                Some(anchor) => Some(params::anchor(anchor, &format!("{what}.anchor"))?),
             };
             Ok(EndSpec::Element { id: ObjectId::from_string(id), anchor })
+        }
+        (None, Some(_)) if value.get("anchor").is_some_and(|anchor| !anchor.is_null()) => {
+            Err(invalid(format!("`{what}.anchor` is on an element's box: a free end is {{ point }}, an end on an element {{ element, anchor? }}")))
         }
         (None, Some(point)) => Ok(EndSpec::Point(params::point(point, &format!("{what}.point"))?)),
         _ => Err(invalid(format!("`{what}` must have exactly one of `element` and `point`"))),

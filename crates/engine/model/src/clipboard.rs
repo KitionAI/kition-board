@@ -14,8 +14,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kition_board_kdm::asset::ImageRef;
-use kition_board_kdm::geometry::clamp_anchor;
-use kition_board_kdm::{BoardModel, ELEMENT, Element, End, Frame, Kind, PageView, Point};
+use kition_board_kdm::{Binding, BoardModel, ELEMENT, Element, End, Frame, Kind, PageView, Point};
 use kition_kit::kdm::{ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
@@ -109,18 +108,22 @@ pub fn instantiate(
     let mut map: HashMap<String, ObjectId> = HashMap::new();
     let mut made: Vec<(ObjectId, &Map<String, Value>, Kind)> = Vec::with_capacity(items.len());
     let mut list = edit::Appender::new(tx, &page.id)?;
-    for item in items {
+    for (index, item) in items.iter().enumerate() {
         let item = item.as_object().ok_or_else(|| invalid("payload elements must be objects"))?;
         let kind = item.get("kind").and_then(Value::as_str).and_then(Kind::parse).ok_or_else(|| invalid("a payload element has no valid `kind`"))?;
         let reference = item.get("ref").and_then(Value::as_str).ok_or_else(|| invalid("a payload element has no `ref`"))?;
         if map.contains_key(reference) {
             return Err(invalid(format!("the payload lists `{reference}` twice")));
         }
+        check_item(item, kind, &format!("payload.elements[{index}]"))?;
         let mut fields = Map::new();
         fields.insert("kind".into(), json!(kind.as_str()));
         for (field, value) in item {
             match field.as_str() {
-                "ref" | "kind" | "text" | "runs" | "parent" | "start" | "end" | "locked" => {}
+                "ref" | "kind" | "locked" => {}
+                "text" | "parent" if fields::uses(kind, field) => {}
+                "runs" if fields::uses(kind, "text") => {}
+                "start" | "end" if kind == Kind::Connector => {}
                 "key" if keys == Keys::Drop => {}
                 "frame" => {
                     let frame = params::frame(value, "frame", kind)?;
@@ -191,12 +194,13 @@ pub fn instantiate(
         .collect();
     // Bound ends: to a copy, or to an element of the destination page, that can take a binding
     // (rule V6), its anchor in [0, 1] (rule V7); otherwise the end is free.
-    for (id, item, kind) in &made {
+    for (index, (id, item, kind)) in made.iter().enumerate() {
         if *kind != Kind::Connector {
             continue;
         }
         for terminal in ["start", "end"] {
-            let Some(mut end) = item.get(terminal).and_then(End::parse) else { continue };
+            let Some(value) = item.get(terminal).filter(|value| !value.is_null()) else { continue };
+            let mut end = payload_end(value, &format!("payload.elements[{index}].{terminal}"))?;
             end.point = end.point.offset(dx, dy);
             if let Some(binding) = end.binding.as_mut() {
                 let bindable = match map.get(binding.target.as_str()) {
@@ -209,7 +213,6 @@ pub fn instantiate(
                             && model.element(&binding.target).is_some_and(|target| target.kind.bindable())
                     }
                 };
-                binding.anchor = clamp_anchor(binding.anchor);
                 if !bindable {
                     end.binding = None;
                 }
@@ -221,6 +224,93 @@ pub fn instantiate(
     Ok((made.into_iter().map(|(id, _, _)| id).collect(), map))
 }
 
+/// The marks a payload's runs carry, as `text.mark` makes them.
+const RUN_MARKS: [&str; 3] = ["bold", "italic", "link"];
+
+/// Checks what a payload element holds besides its fields: `text` (a string), `runs` (`[{ insert,
+/// attributes? }]`, the attributes bold, italic and link) and `parent` (a ref). A form paste does
+/// not read is refused naming its path (`at`), never dropped.
+fn check_item(item: &Map<String, Value>, kind: Kind, at: &str) -> Result<()> {
+    if let Some(text) = item.get("text").filter(|text| !text.is_null() && fields::uses(kind, "text"))
+        && !text.is_string()
+    {
+        return Err(invalid(format!("`{at}.text` is {text}: the element's text, a string")));
+    }
+    if let Some(parent) = item.get("parent").filter(|parent| !parent.is_null() && fields::uses(kind, "parent"))
+        && !parent.is_string()
+    {
+        return Err(invalid(format!("`{at}.parent` is {parent}: the `ref` of a payload element (a string)")));
+    }
+    let Some(runs) = item.get("runs").filter(|runs| !runs.is_null() && fields::uses(kind, "text")) else { return Ok(()) };
+    let form = "[{ insert, attributes?: { bold?, italic?, link? } }], as edit.copy writes it";
+    let runs = runs.as_array().ok_or_else(|| invalid(format!("`{at}.runs` is {runs}: the text's runs, {form}")))?;
+    for (index, run) in runs.iter().enumerate() {
+        let at = format!("{at}.runs[{index}]");
+        let run = run.as_object().ok_or_else(|| invalid(format!("`{at}` is {run}: a run is {{ insert, attributes? }}")))?;
+        if let Some(other) = params::unknown_member(run, &["insert", "attributes"]) {
+            return Err(invalid(format!("`{at}.{other}` is not a member of a run: a run is {{ insert, attributes? }}")));
+        }
+        match run.get("insert") {
+            Some(Value::String(_)) => {}
+            other => return Err(invalid(format!("`{at}.insert` is {}: the run's text, a string", other.unwrap_or(&Value::Null)))),
+        }
+        match run.get("attributes") {
+            None | Some(Value::Null) => {}
+            Some(Value::Object(attributes)) => {
+                if let Some(other) = params::unknown_member(attributes, &RUN_MARKS) {
+                    return Err(invalid(format!(
+                        "`{at}.attributes.{other}` is not a mark of a board's text: its marks are {}",
+                        RUN_MARKS.join(", ")
+                    )));
+                }
+            }
+            Some(other) => return Err(invalid(format!("`{at}.attributes` is {other}: the run's marks, {{ bold?, italic?, link? }}"))),
+        }
+    }
+    Ok(())
+}
+
+/// A payload connector end, checked: `{ point, binding?: { target, anchor? } }` (a bound end may
+/// leave out `point`, which follows its target), as `edit.copy` writes it. A member it does not
+/// know, a point or anchor in another form, or an anchor off the box ([`params::anchor`]) is
+/// refused naming its path (`at`): never read as a free end or a clamped anchor.
+fn payload_end(value: &Value, at: &str) -> Result<End> {
+    let form = "{ point: [x, y], binding?: { target, anchor?: [ax, ay] } }";
+    let object = value.as_object().ok_or_else(|| invalid(format!("`{at}` is {value}: a connector end is {form}")))?;
+    if let Some(other) = params::unknown_member(object, &["point", "binding"]) {
+        return Err(invalid(format!("`{at}.{other}` is not a member of a connector end: it is {form}")));
+    }
+    let binding = match object.get("binding") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(binding)) => {
+            if let Some(other) = params::unknown_member(binding, &["target", "anchor"]) {
+                return Err(invalid(format!("`{at}.binding.{other}` is not a member of a binding: it is {{ target, anchor? }}")));
+            }
+            let target = match binding.get("target") {
+                Some(Value::String(target)) => target,
+                other => {
+                    return Err(invalid(format!(
+                        "`{at}.binding.target` is {}: the element it is bound to, a payload element's `ref` or an element's id",
+                        other.unwrap_or(&Value::Null)
+                    )));
+                }
+            };
+            let anchor = match binding.get("anchor") {
+                None | Some(Value::Null) => [0.5, 0.5],
+                Some(anchor) => params::anchor(anchor, &format!("{at}.binding.anchor"))?,
+            };
+            Some(Binding { target: ObjectId::from_string(target), anchor })
+        }
+        Some(other) => return Err(invalid(format!("`{at}.binding` is {other}: a binding is {{ target, anchor? }}"))),
+    };
+    let point = match object.get("point") {
+        Some(point) if !point.is_null() => params::point(point, &format!("{at}.point"))?,
+        _ if binding.is_some() => Point::default(),
+        _ => return Err(invalid(format!("`{at}` has no `point`: a free end is {{ point: [x, y] }}"))),
+    };
+    Ok(End { point, binding })
+}
+
 /// Applies a payload's marked runs to the text just written.
 fn write_runs(tx: &mut Tx<'_>, id: &ObjectId, runs: Option<&Value>) -> Result<()> {
     let Some(runs) = runs.and_then(Value::as_array) else { return Ok(()) };
@@ -229,7 +319,7 @@ fn write_runs(tx: &mut Tx<'_>, id: &ObjectId, runs: Option<&Value>) -> Result<()
         let length = run.get("insert").and_then(Value::as_str).map_or(0, |text| text.chars().count());
         if let Some(attributes) = run.get("attributes").and_then(Value::as_object) {
             for (mark, value) in attributes {
-                if ["bold", "italic", "link"].contains(&mark.as_str()) && length > 0 {
+                if RUN_MARKS.contains(&mark.as_str()) && length > 0 {
                     tx.text_mark(id, "text", at, at + length, mark, value.clone())?;
                 }
             }
@@ -250,6 +340,11 @@ pub fn copy(model: &BoardModel, params: &Value) -> Result<Value> {
 pub fn paste(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
     let payload = params.get("payload").and_then(Value::as_object).ok_or_else(|| invalid("`payload` must be a board clipboard payload"))?;
+    if let Some(other) = params::unknown_member(payload, &["type", "version", "elements"]) {
+        return Err(invalid(format!(
+            "`payload.{other}` is not a member of a board clipboard payload: it is {{ type, version, elements }}, as edit.copy writes it"
+        )));
+    }
     if payload.get("type").and_then(Value::as_str) != Some(PAYLOAD_TYPE) || payload.get("version").and_then(Value::as_u64) != Some(PAYLOAD_VERSION) {
         return Err(invalid(format!("`payload` must be an {PAYLOAD_TYPE} payload, version {PAYLOAD_VERSION}")));
     }

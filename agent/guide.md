@@ -183,7 +183,9 @@ board_check {"path": "Steps.kboard"}
 
 `board_check` lists what is wrong with the board. Each diagnostic has a stable `code`, a
 `severity`, a `message`, a `target` and, for some, a `fix`: a command step to run as it is. Act on
-the code, not on the message, and run a `fix` only when it is what the person asked for.
+the code, not on the message, and run a `fix` only when it is what the person asked for. A diagnostic's
+`target` (`{objectId, part}`) is also a view: `board_inspect {"preview": true, "target": …}` with
+the target as it is draws that element on its page.
 
 - `board.outside-frame`: an element reaches outside the frame that holds it. `frame.fit {id}` on
   the frame, or move the element.

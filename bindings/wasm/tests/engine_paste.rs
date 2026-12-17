@@ -82,19 +82,19 @@ fn a_pasted_binding_to_what_takes_none_is_freed() {
     healthy(&mut doc, "bindings");
 }
 
-/// A pasted anchor is clamped to [0, 1] (rule V7) as connector.add clamps one.
+/// A pasted anchor off the box (outside [0, 1], rule V7) is refused, as connector.add refuses one,
+/// and nothing is pasted.
 #[test]
-fn a_pasted_anchor_is_clamped() {
+fn a_pasted_anchor_off_the_box_is_refused() {
     let mut doc = board();
-    let made = paste(
-        &mut doc,
-        json!([
-            {"ref":"a","kind":"shape","frame":{"x":0,"y":0,"width":100,"height":100}},
-            {"ref":"k","kind":"connector","start":{"point":[0,0],"binding":{"target":"a","anchor":[5,-3]}},"end":{"point":[400,400]}}
-        ]),
-        None,
-    );
-    assert_eq!(stored_end(&doc, &made[1], "start").binding.unwrap().anchor, [1.0, 0.0]);
+    let before = doc.revision();
+    let params = json!({"payload": payload(json!([
+        {"ref":"a","kind":"shape","frame":{"x":0,"y":0,"width":100,"height":100}},
+        {"ref":"k","kind":"connector","start":{"point":[0,0],"binding":{"target":"a","anchor":[5,-3]}},"end":{"point":[400,400]}}
+    ]))});
+    let error = doc.execute("edit.paste", params).unwrap_err();
+    assert!(error.starts_with("invalid-params") && error.contains("`payload.elements[1].start.binding.anchor` is [5,-3]"), "{error}");
+    assert_eq!(doc.revision(), before, "a refused paste pastes nothing");
     healthy(&mut doc, "anchor");
 }
 

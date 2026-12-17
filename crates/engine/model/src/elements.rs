@@ -594,7 +594,12 @@ pub fn mark(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value
         ("bold" | "italic", Some(Value::Bool(true))) => json!(true),
         ("bold" | "italic" | "link", Some(Value::Null)) => Value::Null,
         ("link", Some(link)) => {
-            let href = link.get("href").and_then(Value::as_str).ok_or_else(|| invalid("a link `value` is { href }"))?;
+            let wrong = || invalid(format!("`value` is {link}: a link is {{ href }}, as `{{\"href\": \"https://kition.ai\"}}`"));
+            let object = link.as_object().ok_or_else(wrong)?;
+            if let Some(other) = params::unknown_member(object, &["href"]) {
+                return Err(invalid(format!("`value.{other}` is not a member of a link: a link is {{ href }}")));
+            }
+            let href = object.get("href").and_then(Value::as_str).ok_or_else(wrong)?;
             if !["http://", "https://", "mailto:"].iter().any(|scheme| href.starts_with(scheme)) {
                 return Err(invalid("a link must be http, https or mailto"));
             }

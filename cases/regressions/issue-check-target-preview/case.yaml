@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-check-target-preview
+feature: board.agent.preview
+intent: >-
+  A diagnostic's target, given to file.render as board_check answers it ({objectId, part}), draws
+  the element on its page, the same picture as the element's objectId alone, in the editor and for
+  an agent; a part that names no page, or another page than the element's, or a page named twice
+  (part with id or page), is refused naming the member.
+layer: gate
+dimension: ai
+source:
+  kind: issue
+  from: board_inspect with preview true refused a board_check target (the SDK refused `part`)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: render, filter: a_checks_target_draws_what_it_names }
+  - cargo-test: { package: kition-board-kit, test: render, filter: a_part_that_names_no_page_of_the_target_is_refused }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

@@ -254,8 +254,12 @@ fn end(description: &str) -> Value {
 
 /// A pasted connector end: `binding.target` names an element (of the payload or of the board).
 fn end_binding() -> Value {
-    json!({ "type": "object", "additionalProperties": true, "properties": {
-        "binding": { "type": "object", "additionalProperties": true, "properties": { "target": text("The element the end is bound to") } },
+    json!({ "type": "object", "additionalProperties": false, "description": "{ point: [x, y], binding?: { target, anchor? } } (a bound end may leave out point)", "properties": {
+        "point": pair("Where the end is drawn, [x, y]"),
+        "binding": { "type": "object", "additionalProperties": false, "properties": {
+            "target": required(text("The element the end is bound to: a payload element's `ref`, or an element of the page")),
+            "anchor": json!({ "type": "array", "items": number(0.0, 1.0, "One component"), "description": "[x, y] on the element's box, each 0 to 1; the middle when absent" }),
+        } },
     } })
 }
 
@@ -367,7 +371,11 @@ pub fn schema(id: &str) -> Option<Value> {
                 "end": required(json!({ "type": "integer", "minimum": 0 })),
             } })),
             "mark": required(choice(&["bold", "italic", "link"], "The mark")),
-            "value": json!({ "type": "json", "description": "true (bold, italic), { href } (link), or null to remove" }),
+            "value": json!({ "oneOf": [
+                { "type": "boolean" },
+                { "type": "object", "additionalProperties": false, "properties": { "href": required(text("An http, https or mailto address")) } },
+                { "type": "null" },
+            ], "description": "true (bold, italic), { href } (link), or null to remove" }),
             "units": choice(&["scalar", "utf16"], "How range counts: characters (default) or UTF-16 code units"),
         }),
         "edit.duplicate" => json!({
@@ -377,8 +385,10 @@ pub fn schema(id: &str) -> Option<Value> {
         }),
         "edit.paste" => json!({
             "page": page(),
-            "payload": required(json!({ "type": "object", "additionalProperties": true, "description": "A edit.copy payload (application/x-kition-board+json)", "properties": {
-                "elements": { "type": "array", "description": "The copied elements", "items": { "type": "object", "additionalProperties": true, "properties": {
+            "payload": required(json!({ "type": "object", "additionalProperties": false, "description": "A edit.copy payload (application/x-kition-board+json)", "properties": {
+                "type": required(text("application/x-kition-board+json")),
+                "version": required(json!({ "type": "integer", "minimum": 1, "maximum": 1, "description": "1" })),
+                "elements": { "type": "array", "required": true, "description": "The copied elements", "items": { "type": "object", "additionalProperties": true, "properties": {
                     "ref": text("The copied element's id"),
                     "start": end_binding(),
                     "end": end_binding(),
@@ -564,9 +574,10 @@ pub fn schema(id: &str) -> Option<Value> {
             "target": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "The view to draw; without it the first page's document area. At most one of frame, objectId and area",
+                "description": "The view to draw; without it the first page's document area. The page once (id, part or page); at most one of frame, objectId and area",
                 "properties": {
                     "id": text("The page to draw by its id (`page:…`, as board_inspect lists it); the first page when neither id nor page is given"),
+                    "part": text("The page by its id (`page:…`), as a board_check diagnostic's `target.part` gives it: the check's target `{objectId, part}` draws as it is. Instead of id or page"),
                     "page": { "oneOf": [{ "type": "string" }, { "type": "integer", "minimum": 1 }], "description": "The page by its number counted from 1, as diagnostics give it (the editor also names it by its id)" },
                     "frame": text("A frame's id: its box"),
                     "objectId": text("An element's id: its bounds with a margin of 16 units"),

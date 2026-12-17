@@ -3,7 +3,9 @@
 //!
 //! - `target.page`: a page's id as `board_inspect` lists it (`pages[].id`, as a diagnostic's
 //!   `target.part` gives it), or its number counted from 1; without it the page of `frame` or `objectId`, else the
-//!   **first page** in the board's order, never the page the editor shows.
+//!   **first page** in the board's order, never the page the editor shows. `target.part` is the
+//!   same page as `id` names it (`page:…`), as a `board_check` diagnostic's target gives it, so the
+//!   check's target `{objectId, part}` draws as it is.
 //! - at most one of `target.frame` (a frame's id: its box), `target.objectId` (an element's id: its
 //!   bounds with a margin of [`OBJECT_MARGIN`] units) and `target.area` (`[x0, y0, x1, y1]` in board
 //!   units); without them the page's **document area**, the `area` `board_inspect` lists for the
@@ -30,7 +32,7 @@ pub const OBJECT_MARGIN: f64 = 16.0;
 /// `maxSize`'s bounds.
 const MAX_SIZE: std::ops::RangeInclusive<u64> = 16..=8192;
 /// The members `target` takes.
-pub const VIEW: [&str; 5] = ["id", "page", "frame", "objectId", "area"];
+pub const VIEW: [&str; 6] = ["id", "part", "page", "frame", "objectId", "area"];
 
 const LISTED: &str = "the pages' ids are in board_inspect's `pages`, the elements' in board_query's `follow: \"pages.0.elements\"`";
 
@@ -78,12 +80,12 @@ impl BoardDocument {
         if let Some(page) = page
             && page.id != on.id
         {
-            return Err(invalid(format!("`{id}` is on page `{}`, and `target.page` names page `{}`", on.name, page.name)));
+            return Err(invalid(format!("`target.{member}` `{id}` is on page `{}`, and the target names page `{}`", on.name, page.name)));
         }
         Ok((element, on))
     }
 
-    /// `file.render {target?: {page?, frame?, objectId?, area?}, scale?, maxSize?}` →
+    /// `file.render {target?: {id? | part? | page?, frame?, objectId?, area?}, scale?, maxSize?}` →
     /// `{png, mimeType, width, height, scale, page, pageName, area, frame?, objectId?}` (module
     /// docs).
     pub(crate) fn render_view(&self, params: &Value) -> Result<Value, String> {
@@ -91,11 +93,11 @@ impl BoardDocument {
         let target: Map<String, Value> = match params.get("target") {
             None | Some(Value::Null) => Map::new(),
             Some(Value::Object(target)) => target.clone(),
-            Some(other) => return Err(invalid(format!("`target` is {other}: an object `{{page?, frame?, objectId?, area?}}`"))),
+            Some(other) => return Err(invalid(format!("`target` is {other}: an object `{{id?, part?, page?, frame?, objectId?, area?}}`"))),
         };
         if let Some(other) = target.keys().find(|key| !VIEW.contains(&key.as_str())) {
             return Err(invalid(format!(
-                "`target.{other}` is not a view it draws: `target` takes `id` (a page's `page:…`), `page` (a page's number from 1), `frame` (a frame's id), `objectId` (an element's id) and `area` ([x0, y0, x1, y1] in board units)"
+                "`target.{other}` is not a view it draws: `target` takes `id` (a page's `page:…`), `part` (the same, as a board_check diagnostic's target gives it), `page` (a page's number from 1), `frame` (a frame's id), `objectId` (an element's id) and `area` ([x0, y0, x1, y1] in board units)"
             )));
         }
         let views = ["frame", "objectId", "area"].iter().filter(|key| target.get(**key).is_some_and(|value| !value.is_null())).count();
@@ -104,15 +106,18 @@ impl BoardDocument {
         }
         // The inspect tool's preview of a page by its id (`target: {id: "page:…"}`, as board_inspect
         // lists the pages); `page` takes its number (or the replica id the editor names it by).
-        let named = match target.get("id").filter(|value| !value.is_null()) {
-            Some(_) if target.get("page").is_some_and(|value| !value.is_null()) => {
-                return Err(invalid("give the page as `id` (`page:…`) or `page` (its number), not both"));
-            }
-            Some(Value::String(id)) => {
+        // A check's target names the page as `part` (`page:…`), as `id` names it.
+        let given = |key: &str| target.get(key).is_some_and(|value| !value.is_null());
+        if [given("id"), given("part"), given("page")].into_iter().filter(|named| *named).count() > 1 {
+            return Err(invalid("give the page once: as `id` or `part` (`page:…`) or `page` (its number), not two of them"));
+        }
+        let by_id = ["id", "part"].into_iter().find_map(|key| target.get(key).filter(|value| !value.is_null()).map(|value| (key, value)));
+        let named = match by_id {
+            Some((_, Value::String(id))) => {
                 let identity = id.strip_prefix(kition_board_model::ids::PAGE).unwrap_or(id);
                 Some(self.model().page(&ObjectId::from_string(identity)).ok_or_else(|| not_found(format!("no page `{id}`: {LISTED}")))?)
             }
-            Some(other) => return Err(invalid(format!("`target.id` is {other}: a page's id, `page:…` as board_inspect lists it"))),
+            Some((key, other)) => return Err(invalid(format!("`target.{key}` is {other}: a page's id, `page:…` as board_inspect lists it"))),
             None => self.named_page(target.get("page"))?,
         };
         let mut shows = Map::new();

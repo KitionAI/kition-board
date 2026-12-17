@@ -159,3 +159,63 @@ fn what_it_cannot_draw_is_refused_saying_what_it_takes() {
     }
     assert_eq!((doc.revision(), doc.editor_state()), before, "a refused render changed nothing");
 }
+
+/// Every target `board_check` reports on the conformance fixtures draws as it is: `{objectId,
+/// part}` is the element on its page, the same picture as the element's `objectId` alone, in the
+/// editor (bare ids) and for an agent (the ids it reads, `shape:…` and `page:…`).
+#[test]
+fn a_checks_target_draws_what_it_names() {
+    use kition_kit::kdm::Origin;
+    use kition_kit::session::KitSessionDocument;
+    let repo = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut drawn = Vec::new();
+    for entry in std::fs::read_dir(repo.join("conformance")).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        if !name.starts_with("check-") || !name.ends_with(".kboard") {
+            continue;
+        }
+        let mut doc = BoardDocument::open(&name, &std::fs::read(&path).unwrap()).unwrap();
+        for diagnostic in doc.check() {
+            let target = serde_json::to_value(&diagnostic.target).unwrap();
+            let members: Vec<&String> = target.as_object().unwrap().keys().collect();
+            assert_eq!(members, ["objectId", "part"], "{name}: {target}");
+            let given = render(&mut doc, json!({ "target": target }));
+            let element = render(&mut doc, json!({ "target": { "objectId": target["objectId"] } }));
+            assert_eq!((given["png"].clone(), given["area"].clone()), (element["png"].clone(), element["area"].clone()), "{name}: {target}");
+            assert_eq!(format!("page:{}", given["page"].as_str().unwrap()), target["part"], "{name}: {target}");
+            // An agent reads the element as `shape:…` and the page as `page:…`.
+            let typed = json!({ "objectId": format!("shape:{}", target["objectId"].as_str().unwrap()), "part": target["part"] });
+            let agent = doc
+                .execute_as("file.render", json!({ "target": typed }), &Origin::agent("agent:test"))
+                .unwrap_or_else(|error| panic!("{name}: the agent's {typed}: {error}"));
+            assert_eq!(agent["png"], given["png"], "{name}: {typed}");
+            drawn.push(diagnostic.code);
+        }
+    }
+    drawn.sort();
+    drawn.dedup();
+    assert!(drawn.len() >= 10, "the fixtures' checks drew {drawn:?}");
+}
+
+/// A check's `part` names a page; one that names nothing, or another page than the element's, or
+/// a page named twice, is refused naming the member.
+#[test]
+fn a_part_that_names_no_page_of_the_target_is_refused() {
+    let Fixture { mut doc, plan, ideas, shape, .. } = fixture();
+    let before = (doc.revision(), doc.editor_state());
+    for (params, code, says) in [
+        (json!({ "target": { "part": "page:nowhere" } }), "not-found", "no page `page:nowhere`"),
+        (json!({ "target": { "part": 2 } }), "invalid-params", "`target.part` is 2"),
+        (json!({ "target": { "objectId": shape, "part": format!("page:{ideas}") } }), "invalid-params", "`target.objectId`"),
+        (json!({ "target": { "part": format!("page:{plan}"), "id": format!("page:{plan}") } }), "invalid-params", "give the page once"),
+        (json!({ "target": { "part": format!("page:{plan}"), "page": 1 } }), "invalid-params", "give the page once"),
+    ] {
+        let error = doc.execute("file.render", params.clone()).unwrap_err();
+        assert!(error.starts_with(code) && error.contains(says), "{params}: {error}");
+    }
+    assert_eq!((doc.revision(), doc.editor_state()), before, "a refused render changed nothing");
+    // A part alone is its page, as its id draws it.
+    let part = render(&mut doc, json!({ "target": { "part": format!("page:{plan}") } }));
+    assert_eq!(part["png"], render(&mut doc, json!({ "target": { "id": format!("page:{plan}") } }))["png"]);
+}

@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-refused-forms
+feature: board.agent.recover
+intent: >-
+  A command never answers OK for something it did not do: a link value with another member than
+  href, a pasted connector end or binding in another form (an anchor {x, y} or off the box, an
+  unknown member), pasted runs with a mark the board does not have, a connector end with an
+  unknown member or an anchor off the box, file.export's frame or element.getStyle's shapeStyle
+  in another form are refused before anything changes, naming the parameter's path, what was
+  received and the form to send. Before, they were dropped, read as no binding, or clamped.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: audit of parameters taken silently (2026-12-16)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: refused_forms }
+  - cargo-test: { package: kition-board-kit, test: engine_paste, filter: a_pasted_anchor_off_the_box_is_refused }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

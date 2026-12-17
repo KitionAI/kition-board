@@ -103,6 +103,24 @@ pub fn point(value: &Value, what: &str) -> Result<Point> {
     Ok(Point::new(coordinate(parsed.x, what)?, coordinate(parsed.y, what)?))
 }
 
+/// An anchor on an element's box: `[x, y]`, each from 0 (left, top) to 1 (right, bottom). Another
+/// form, or a number off the box, is refused (never clamped).
+pub fn anchor(value: &Value, what: &str) -> Result<[f64; 2]> {
+    Point::parse_pair(value).map(|point| [point.x, point.y]).filter(|pair| pair.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v))).ok_or_else(
+        || {
+            invalid(format!(
+                "`{what}` is {value}: an anchor is [x, y] on the element's box, each 0 to 1, as `[1, 0.5]` (the middle of its right side)"
+            ))
+        },
+    )
+}
+
+/// The first member of `object` that is not one of `known`, in key order (so a refusal does not
+/// depend on how the map keeps its keys).
+pub fn unknown_member<'a>(object: &'a serde_json::Map<String, Value>, known: &[&str]) -> Option<&'a String> {
+    object.keys().filter(|key| !known.contains(&key.as_str())).min()
+}
+
 /// An optional point parameter.
 pub fn opt_point(params: &Value, key: &str) -> Result<Option<Point>> {
     match params.get(key) {
