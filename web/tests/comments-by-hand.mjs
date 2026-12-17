@@ -162,6 +162,8 @@ const panel = kit.getByTestId('board-comments-panel')
 const composer = kit.getByTestId('board-comments-panel-composer-input')
 const newThread = kit.getByTestId('board-comments-panel-new-thread')
 const marker = (thread) => kit.getByTestId(`board-comment-marker-${thread}`)
+/** Where an anchor's place starts (its elements, field, range start, point and page), as a key. */
+const placeOf = (anchor) => JSON.stringify([anchor?.ids ?? [], anchor?.field ?? null, anchor?.range?.start ?? null, anchor?.point ?? null, anchor?.page ?? null])
 const popover = (thread) => kit.getByTestId(`board-comment-marker-${thread}-popover`)
 const panelRow = (thread) => kit.locator(`[data-testid="board-comments-panel-thread"][data-thread="${thread}"]`)
 const pending = kit.getByTestId('board-comment-pending')
@@ -488,8 +490,22 @@ try {
     const mine = (await threads()).find((t) => t.comments[0]?.body === 'A commenter asks who picks the teams.')
     await showPanel(false)
     check(mine && JSON.stringify(mine.anchor.ids) === JSON.stringify([note]), `the thread is not on the note: ${JSON.stringify(mine?.anchor)}`)
-    check(await until(async () => visible(marker(mine.id)), 30), "the commenter's thread has no pin")
+    // Open threads that start at one place have one pin, the first one's, with their count, and a
+    // press on it shows them all (the shared comments, `markerProps`): the commenter's thread is on
+    // the note, where the thread of step 3 may already be.
+    const together = (await threads()).filter((t) => !t.resolved && placeOf(t.anchor) === placeOf(mine.anchor))
+    const lead = together[0]
+    check(await until(async () => visible(marker(lead.id)), 30), "the commenter's thread has no pin")
+    check(await until(async () => pinOnCorner(lead.id, note), 30), "the commenter's pin is not at the note's top-right corner")
+    if (together.length > 1) {
+      const count = (await marker(lead.id).locator('.kui-comment-flag-count').first().textContent().catch(() => null))?.trim()
+      check(count === String(together.length), `the note's pin does not count the commenter's thread (${JSON.stringify(count)}, ${together.length} threads there)`)
+    }
+    await marker(lead.id).locator('.kui-comment-flag').first().click()
+    check(await until(async () => (await popover(lead.id).textContent().catch(() => '')).includes('A commenter asks who picks the teams.'), 20), "pressing the note's pin does not show the commenter's thread")
     await snap('posted', true)
+    await page.keyboard.press('Escape')
+    await until(async () => !(await visible(popover(lead.id))), 20)
     // With nothing selected, New comment asks a commenter for a place too, and Escape cancels it.
     await pressEmpty()
     await panelNew()
