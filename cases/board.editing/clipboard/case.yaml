@@ -8,8 +8,8 @@ intent: >-
   selection and paste brings it back; a connector copied with the two shapes it joins is pasted bound
   to the copies; Alt pressed during a drag leaves the original and makes one copy at the drop (one
   element.duplicate, one undo step); the canvas menu selects the element it opens on and its Send to
-  back and Bring to front change the page's order; on the empty canvas it offers Paste and Select
-  all; a locked element's menu offers Unlock with Delete and Cut off; a read-only board neither cuts
+  back and Bring to front change the page's order; on the empty canvas it offers Paste, Select all
+  and New comment; a locked element's menu offers Unlock with Delete and Cut off; a read-only board neither cuts
   nor pastes, and its menu offers Copy only.
 layer: gate
 dimension: function

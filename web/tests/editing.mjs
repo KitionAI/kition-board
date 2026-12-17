@@ -295,7 +295,7 @@ try {
     `opened ${opened}, selected by the right-click ${selectedByMenu}, back ${atBack}, front ${atFront}: ${JSON.stringify(await order())}`,
   )
 
-  // 7. The canvas menu on the empty canvas: Paste and Select all.
+  // 7. The canvas menu on the empty canvas: Paste and Select all, then New comment (plan section 5.2 D1).
   await click(700, 400, { button: 'right' })
   await menuOpen()
   const emptyRows = await menuRows()
@@ -303,8 +303,8 @@ try {
   await menuRow('select-all').click()
   const everything = await until(async () => (await selected()).length === (await shown()).length && (await shown()).length > 0)
   step(
-    'the canvas menu on empty canvas offers Paste and Select all',
-    JSON.stringify(emptyRows) === JSON.stringify(['paste', 'select-all']) && pasteOn && everything,
+    'the canvas menu on empty canvas offers Paste, Select all and New comment',
+    JSON.stringify(emptyRows) === JSON.stringify(['paste', 'select-all', 'comment']) && pasteOn && everything,
     `${JSON.stringify(emptyRows)}, paste enabled ${pasteOn}; ${(await selected()).length} of ${(await shown()).length} selected`,
   )
 

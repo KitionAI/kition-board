@@ -589,12 +589,7 @@ try {
         if (!mark || !near(mark.x + mark.width / 2, blank.x, 14) || !near(mark.y + mark.height / 2, blank.y, 14)) blankNote = `the point pressed is not marked: ${JSON.stringify({ mark, blank })}`
       }
     }
-    if (!row) {
-      // Held back: web/tests/editing.mjs (case board.editing/clipboard) fixes the editor's menu on
-      // the empty canvas as exactly Paste and Select all; a person who may only comment has the row
-      // (step 7).
-      skip('the menu on the empty board', "held back: web/tests/editing.mjs (case board.editing/clipboard) fixes the editor's empty-canvas menu as Paste and Select all")
-    } else entries.push(['the menu on the empty board', blankNote])
+    entries.push(['the menu on the empty board', blankNote])
     await closeMenu()
     await cancelField()
     // The selection's button.

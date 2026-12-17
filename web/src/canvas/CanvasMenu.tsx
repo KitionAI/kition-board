@@ -2,11 +2,10 @@
  * The canvas's right-click menu (design note 4.3): on elements Cut, Copy, Paste, Delete (KitCommon
  * CM-S4: first, in this order, with the shared labels) | Duplicate | Bring to front, Bring forward,
  * Send backward, Send to back | Group, Ungroup | Lock or Unlock | New comment; on the empty canvas
- * Paste and Select all; in a read-only board Copy only, and for a person who may comment New
- * comment, on elements and on the empty canvas. New comment starts a thread on the elements the
- * menu opened on, or at the point of the board it opened at (comments-by-hand-1216, H3). The
- * editor's empty-canvas menu stays Paste and Select all, as `web/tests/editing.mjs` (case
- * `board.editing/clipboard`) fixes it. Each other row is one engine command on the elements the
+ * Paste and Select all | New comment; in a read-only board Copy only, and for a person who may
+ * comment New comment, on elements and on the empty canvas. New comment starts a thread on the
+ * elements the menu opened on, or at the point of the board it opened at (comments-by-hand-1216,
+ * H3; the empty canvas's row for the editor too, plan section 5.2 D1). Each other row is one engine command on the elements the
  * menu opened on (or a copy, which changes nothing), and a row that cannot apply is disabled.
  * kit-editor's `ContextMenu`, as the page tabs' menu. The clipboard rows are the board's own, not
  * `clipboardItems()`: a board copies through its canvas (the system clipboard and the board's
@@ -44,7 +43,7 @@ export function CanvasMenu({ menu, t, onAction, onClose }: { menu: CanvasMenuSta
     if (!menu) return null
     const comment = menu.canComment ? [row('comment', 'commentNew')] : []
     if (menu.readOnly) return menu.on === 'elements' ? [row('copy', 'commonCopy'), ...comment] : comment
-    if (menu.on === 'canvas') return [row('paste', 'commonPaste', !menu.canPaste), row('select-all', 'menuSelectAll')]
+    if (menu.on === 'canvas') return [row('paste', 'commonPaste', !menu.canPaste), row('select-all', 'menuSelectAll'), ...(comment.length ? [<MenuSeparator key="before-comment" />, ...comment] : [])]
     return [
       row('cut', 'commonCut', menu.locked),
       row('copy', 'commonCopy'),
