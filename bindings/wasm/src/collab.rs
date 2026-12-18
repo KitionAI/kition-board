@@ -38,8 +38,19 @@ impl BoardDocument {
     /// outside) the file's state written over the replica's as one `system` transaction labelled
     /// `import`, keyed by object id. Either way the board goes on on the stored replica's line of
     /// changes, with its object ids. A file of another document, or a replica that does not open,
-    /// leaves the file as [`KitDocument::open`] opens it.
+    /// leaves the file as [`KitDocument::open`] opens it. The file wins in the comments too:
+    /// [`Self::open_with_replica_keeping`] keeps the stored ones when the file is unchanged since.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    }
+
+    /// [`Self::open_with_replica`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
+    /// argument of `openWithReplica`): the file is as it was when the replica was stored, so the
+    /// replica's comment threads and comments are the document's and stay
+    /// (`kition_kit::session::take_file_keeping_comments`). A commenter's live there alone, since
+    /// a read-only document's file is never written (Kit UI protocol UI-R7). A file changed since
+    /// wins whole, its comments with it.
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         check_name(name)?;
         check_no_blobs(blobs)?;
         let stored = Replica::load(schema(), snapshot, ActorId::random());
@@ -55,7 +66,12 @@ impl BoardDocument {
         let opened = file::open_file(bytes, ActorId::random())?;
         match stored {
             Ok(mut replica) if replica.doc_id() == opened.replica.doc_id() => {
-                kition_kit::session::take_file(&mut replica, &opened.replica).map_err(|error| format!("damaged: {error}"))?;
+                if file_unchanged {
+                    kition_kit::session::take_file_keeping_comments(&mut replica, &opened.replica)
+                } else {
+                    kition_kit::session::take_file(&mut replica, &opened.replica)
+                }
+                .map_err(|error| format!("damaged: {error}"))?;
                 let detached = file::dangling_ends(&replica)?;
                 file::repair_once(&mut replica)?;
                 replica.take_changed();
@@ -125,9 +141,17 @@ mod web {
 
     #[wasm_bindgen(js_class = "BoardDocument", wasm_bindgen = kition_kit::wasm_bindgen)]
     impl WebDocument {
+        /// `fileUnchanged`: the file is as it was when the replica was stored, so the replica's
+        /// comments (a commenter's among them) stay.
         #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
-            BoardDocument::open_with_replica(name, bytes, snapshot, blobs).map(WebDocument).map_err(error)
+        pub fn open_with_replica(
+            name: &str,
+            bytes: &[u8],
+            snapshot: &[u8],
+            blobs: &[u8],
+            file_unchanged: Option<bool>,
+        ) -> Result<WebDocument, JsError> {
+            BoardDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(WebDocument).map_err(error)
         }
 
         #[wasm_bindgen(getter, js_name = hasReplica)]
