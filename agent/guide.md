@@ -110,7 +110,7 @@ your draft of the board; only the person merges or discards a draft.
 | A connector's label, ends, bends | `connector.setLabel {id, text, labelPosition?}`, `connector.bind {id, end, to}`, `connector.setWaypoints {id, waypoints}` |
 | What an element is | `element.set {id, set}`: `key`, a stroke's `points`, `shapeKind`, `shapeStyle`, `textFormat`, `sourceRefIds` |
 | Group | `arrange.group {ids}` → `{id}`; `arrange.ungroup {ids}` → `{ids}` |
-| Align, distribute, stack | `arrange.align {ids, edge}` (left, center, right, top, middle, bottom), `arrange.distribute {ids, axis}`, `layout.stack {ids, axis, gap?}` |
+| Align, distribute, stack | `arrange.align {ids, horizontal?, vertical?}` (horizontal: left, center, right; vertical: top, center, bottom; one or both), `arrange.distribute {ids, axis}`, `layout.stack {ids, axis, gap?}` |
 | Delete, copy | `edit.delete {ids}`; `edit.duplicate {ids, page?, offset?}` → `{ids}` (onto another page with `page`) |
 | Lock | `element.lock {ids, locked}` |
 | A frame around its content | `frame.fit {id, padding?}` |

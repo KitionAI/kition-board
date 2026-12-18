@@ -32,13 +32,14 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `axis` | `horizontal`, `vertical` | `arrange.distribute`, `layout.stack` |
 | `direction` | `down`, `right`, `up`, `left` | `layout.apply`, `diagram.add` |
 | `direction` | `both`, `right`, `left`, `down` | `mindmap.setDirection` |
-| `edge` | `left`, `center`, `right`, `top`, `middle`, `bottom` | `arrange.align` |
 | `end` | `start`, `end` | `connector.bind` |
 | `format` | `outline`, `mermaid` | `diagram.import`, `diagram.getPreview` |
+| `horizontal` | `left`, `center`, `right` | `arrange.align` |
 | `kind` | `note`, `table`, `board`, `file`, `link` | `card.add`, `card.setTarget` |
 | `mark` | `bold`, `italic`, `link` | `text.mark` |
 | `side` | `left`, `right` | `mindmap.addChild`, `mindmap.move` |
 | `template` | `mindmap`, `flowchart`, `roadmap`, `kanban`, `retrospective`, `storyboard` | `template.insert` |
+| `vertical` | `top`, `center`, `bottom` | `arrange.align` |
 
 ## Defaults
 
@@ -89,7 +90,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `id` string, required, The element
   - `mark` string, required, one of `bold` | `italic` | `link`, The mark
   - `range` object, required, { start, end }: characters counted from 0, the end not included
-  - `value` json, true (bold, italic), { href } (link), or null to remove
+  - `value` boolean or object or null, true (bold, italic), { href } (link), or null to remove
 - `template.insert` (writes): Inserts a ready structure (mind map, flowchart, roadmap, kanban, retrospective, storyboard) centred at `at` or right of the content.
   - `at` number[], [x, y] for the template's centre; right of the content when absent
   - `page` string, required, The page (`page:…`), as board_inspect lists it
@@ -227,9 +228,10 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ### Arrange > Align
 
-- `arrange.align` (writes): Lines up the elements' left edges, centres or right edges (across), or their top edges, middles or bottom edges (down): `edge`.
-  - `edge` string, required, one of `left` | `center` | `right` | `top` | `middle` | `bottom`, Line up their left edges, centres or right edges (across), or their top edges, middles or bottom edges (down)
+- `arrange.align` (writes): Lines up the elements' left edges, centres or right edges (across, `horizontal`) and/or their top edges, centres or bottom edges (down, `vertical`): one or both.
+  - `horizontal` string, one of `left` | `center` | `right`, Line up their left edges, centres or right edges (across); with `vertical`, `horizontal` or both
   - `ids` string[], required, The elements (`shape:…`)
+  - `vertical` string, one of `top` | `center` | `bottom`, Line up their top edges, centres or bottom edges (down); with `horizontal`, `vertical` or both
 - `arrange.distribute` (writes): Spaces three or more elements evenly between the outermost ones, horizontally or vertically.
   - `axis` string, required, one of `horizontal` | `vertical`, Direction
   - `ids` string[], required, Three or more elements (`shape:…`)

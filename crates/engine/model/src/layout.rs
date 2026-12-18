@@ -38,18 +38,27 @@ fn apply(model: &BoardModel, tx: &mut Tx<'_>, page: &kition_board_kdm::PageView,
     Ok(json!({ "moved": id_list(&moved) }))
 }
 
-/// The edges `arrange.align` lines elements up by (the commands standard's words).
-pub const EDGES: &[&str] = &["left", "center", "right", "top", "middle", "bottom"];
+/// What `arrange.align` lines elements up by across (the vocabulary's `horizontal`).
+pub const HORIZONTAL: &[&str] = &["left", "center", "right"];
+/// What `arrange.align` lines elements up by down (the vocabulary's `vertical`).
+pub const VERTICAL: &[&str] = &["top", "center", "bottom"];
 
-/// `arrange.align { ids, edge: left | center | right | top | middle | bottom }`: to the edge or
-/// centre line of the box the elements cover together.
+/// One of `arrange.align`'s two directions, checked against its words.
+fn align_value<'a>(params: &'a Value, key: &str, words: &[&str]) -> Result<Option<&'a str>> {
+    match params::opt_string(params, key)? {
+        Some(word) if !words.contains(&word) => Err(invalid(format!("`{key}` is {word:?}: one of {}", words.join(", ")))),
+        found => Ok(found),
+    }
+}
+
+/// `arrange.align { ids, horizontal?: left | center | right, vertical?: top | center | bottom }`
+/// (one or both): to the edge or centre line of the box the elements cover together.
 pub fn align(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
-    let edge = params::opt_string(params, "edge")?.ok_or_else(|| invalid(format!("`edge` is required: one of {}", EDGES.join(", "))))?;
-    let (horizontal, vertical) = match edge {
-        "left" | "center" | "right" => (Some(edge), None),
-        "top" | "middle" | "bottom" => (None, Some(edge)),
-        other => return Err(invalid(format!("`edge` is {other:?}: one of {}", EDGES.join(", ")))),
-    };
+    let horizontal = align_value(params, "horizontal", HORIZONTAL)?;
+    let vertical = align_value(params, "vertical", VERTICAL)?;
+    if horizontal.is_none() && vertical.is_none() {
+        return Err(invalid(format!("`horizontal` ({}) or `vertical` ({}) is required, or both", HORIZONTAL.join(", "), VERTICAL.join(", "))));
+    }
     let (items, page) = boxed_roots(model, params)?;
     let Some(all) = items.iter().map(|(_, bounds)| *bounds).reduce(Rect::union) else { return Ok(json!({ "moved": [] })) };
     let moves = items
@@ -63,7 +72,7 @@ pub fn align(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Valu
             };
             let dy = match vertical {
                 Some("top") => all.y0 - b.y0,
-                Some("middle") => all.center().y - b.center().y,
+                Some("center") => all.center().y - b.center().y,
                 Some(_) => all.y1 - b.y1,
                 None => 0.0,
             };

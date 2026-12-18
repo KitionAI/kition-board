@@ -116,7 +116,7 @@ fn big_payload() -> Value {
             }
         }
     }
-    json!({ "type": "application/x-kition-board+json", "version": 1, "elements": elements })
+    json!({ "mime": "application/x-kition-board+json", "version": 1, "elements": elements })
 }
 
 /// The pan budget board's fragments and a thumbnail, timed. Prints what they cost; fails only when

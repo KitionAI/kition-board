@@ -696,21 +696,21 @@ const ROWS: &[Row] = &[
     // point from that element's box.
     r(
         "edit.paste",
-        r#"{"page":"$P","payload":{"type":"application/x-kition-board+json","version":1,"elements":[{"ref":"x","kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100}}]},"at":[10,10]}"#,
+        r#"{"page":"$P","payload":{"mime":"application/x-kition-board+json","version":1,"elements":[{"ref":"x","kind":"shape","frame":{"x":0,"y":0,"width":160,"height":100}}]},"at":[10,10]}"#,
         "part",
         &[("$P", "-", "-")],
     ),
     // was: $A not held (the payload's refs were read as source identities only).
     r(
         "edit.paste",
-        r#"{"page":"$P","payload":{"type":"application/x-kition-board+json","version":1,"elements":[{"ref":"$A","kind":"shape","frame":{"x":0,"y":0,"width":10,"height":10}}]}}"#,
+        r#"{"page":"$P","payload":{"mime":"application/x-kition-board+json","version":1,"elements":[{"ref":"$A","kind":"shape","frame":{"x":0,"y":0,"width":10,"height":10}}]}}"#,
         "part",
         &[("$P", "-", "-"), ("$A", "-", "-")],
     ),
     // was: $B not held.
     r(
         "edit.paste",
-        r#"{"page":"$P","payload":{"type":"application/x-kition-board+json","version":1,"elements":[{"ref":"x","kind":"connector","start":{"point":[0,0]},"end":{"point":[5,5],"binding":{"target":"$B","anchor":[0,0.5]}}}]},"at":[10,10]}"#,
+        r#"{"page":"$P","payload":{"mime":"application/x-kition-board+json","version":1,"elements":[{"ref":"x","kind":"connector","start":{"point":[0,0]},"end":{"point":[5,5],"binding":{"target":"$B","anchor":[0,0.5]}}}]},"at":[10,10]}"#,
         "part",
         &[("$P", "-", "-"), ("$B", "rotation,~area", "position")],
     ),
@@ -876,7 +876,7 @@ const ROWS: &[Row] = &[
     // kind and lock, its position shifted; which are roots (their parents).
     // pinned from the declaration after review: the roots' parents (the reading missed `roots`).
     // was: ("locked,rotation,size,~area", "parent,position"): rotation and size beside the bounds.
-    r("arrange.align", r#"{"ids":["$A","$B"],"edge":"left"}"#, "", &[("$A", "locked,~area", "position"), ("$B", "locked,~area", "position")]),
+    r("arrange.align", r#"{"ids":["$A","$B"],"horizontal":"left"}"#, "", &[("$A", "locked,~area", "position"), ("$B", "locked,~area", "position")]),
     r(
         "arrange.distribute",
         r#"{"ids":["$A","$B","$T"],"axis":"horizontal"}"#,
@@ -906,7 +906,7 @@ const ROWS: &[Row] = &[
     // was: $F and $A ("locked,rotation,size,~area", "parent,position"), $C ("locked,rotation,size", "parent,position").
     r(
         "arrange.align",
-        r#"{"ids":["$F","$A"],"edge":"left"}"#,
+        r#"{"ids":["$F","$A"],"horizontal":"left"}"#,
         "",
         &[
             ("$F", "locked,~area", "parent,position"),

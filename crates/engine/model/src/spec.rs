@@ -386,7 +386,7 @@ pub fn schema(id: &str) -> Option<Value> {
         "edit.paste" => json!({
             "page": page(),
             "payload": required(json!({ "type": "object", "additionalProperties": false, "description": "A edit.copy payload (application/x-kition-board+json)", "properties": {
-                "type": required(text("application/x-kition-board+json")),
+                "mime": required(text("application/x-kition-board+json")),
                 "version": required(json!({ "type": "integer", "minimum": 1, "maximum": 1, "description": "1" })),
                 "elements": { "type": "array", "required": true, "description": "The copied elements", "items": { "type": "object", "additionalProperties": true, "properties": {
                     "ref": text("The copied element's id"),
@@ -490,7 +490,8 @@ pub fn schema(id: &str) -> Option<Value> {
         "image.setAlt" => json!({ "id": required(text("The picture")), "altText": required(text("Alternative text; empty removes it")) }),
         "arrange.align" => json!({
             "ids": required(ids("The elements (`shape:…`)")),
-            "edge": required(choice(crate::layout::EDGES, "Line up their left edges, centres or right edges (across), or their top edges, middles or bottom edges (down)")),
+            "horizontal": choice(crate::layout::HORIZONTAL, "Line up their left edges, centres or right edges (across); with `vertical`, `horizontal` or both"),
+            "vertical": choice(crate::layout::VERTICAL, "Line up their top edges, centres or bottom edges (down); with `horizontal`, `vertical` or both"),
         }),
         "arrange.distribute" => {
             json!({ "ids": required(ids("Three or more elements (`shape:…`)")), "axis": required(choice(&["horizontal", "vertical"], "Direction")) })
@@ -712,7 +713,7 @@ pub fn description(id: &str) -> &'static str {
         "arrange.sendToBack" => "Moves the elements behind every other element of their page.",
         "element.lock" => "Locks or unlocks the elements; locked elements cannot be selected, moved or edited by the person until unlocked.",
         "arrange.align" => {
-            "Lines up the elements' left edges, centres or right edges (across), or their top edges, middles or bottom edges (down): `edge`."
+            "Lines up the elements' left edges, centres or right edges (across, `horizontal`) and/or their top edges, centres or bottom edges (down, `vertical`): one or both."
         }
         "arrange.distribute" => "Spaces three or more elements evenly between the outermost ones, horizontally or vertically.",
         "layout.stack" => "Places the elements one after another in a row or column with a fixed gap (24 by default).",
@@ -768,7 +769,7 @@ pub fn description(id: &str) -> &'static str {
 pub fn output(id: &str) -> Option<Value> {
     let schema = match id {
         "edit.copy" => json!({ "type": "object", "additionalProperties": false, "properties": {
-            "type": { "type": "string", "required": true, "description": "application/x-kition-board+json" },
+            "mime": { "type": "string", "required": true, "description": "application/x-kition-board+json" },
             "version": { "type": "integer", "required": true },
             "elements": { "type": "array", "required": true, "items": { "type": "json" }, "description": "The copied elements, for edit.paste" },
         } }),

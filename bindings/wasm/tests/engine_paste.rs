@@ -25,7 +25,7 @@ fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
 }
 
 fn payload(elements: Value) -> Value {
-    json!({"type":"application/x-kition-board+json","version":1,"elements":elements})
+    json!({"mime":"application/x-kition-board+json","version":1,"elements":elements})
 }
 
 fn paste(doc: &mut BoardDocument, elements: Value, at: Option<[f64; 2]>) -> Vec<String> {

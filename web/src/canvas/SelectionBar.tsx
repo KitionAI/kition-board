@@ -94,6 +94,11 @@ export type BarActions = {
 }
 
 export const ALIGN_EDGES = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const
+/** `arrange.align`'s parameters for one of the bar's six edges: across (`horizontal`) or down (`vertical`). */
+export function alignParams(edge: (typeof ALIGN_EDGES)[number]): { horizontal: 'left' | 'center' | 'right' } | { vertical: 'top' | 'center' | 'bottom' } {
+  if (edge === 'left' || edge === 'center' || edge === 'right') return { horizontal: edge }
+  return { vertical: edge === 'middle' ? 'center' : edge }
+}
 const ALIGN_ICONS: Record<(typeof ALIGN_EDGES)[number], IconComponent> = {
   left: AlignStartVerticalIcon,
   center: AlignCenterVerticalIcon,

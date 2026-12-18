@@ -171,7 +171,7 @@ fn params(b: &Board, row: &Row) -> Value {
             p
         }
         "point-frame" => json!({"ids":[i["a"]],"delta":[50,400],"reparent":true}),
-        "align" => json!({"ids":[i["a"],i["c"],i["b"]],"edge": "left"}),
+        "align" => json!({"ids":[i["a"],i["c"],i["b"]],"horizontal": "left"}),
         "distribute" => json!({"ids":[i["a"],i["c"],i["b"]],"axis":"horizontal"}),
         "stack" => json!({"ids":[i["a"],i["c"],i["b"]],"axis":"horizontal","gap":20}),
         "fit" => json!({"id":i["f"],"padding":20}),

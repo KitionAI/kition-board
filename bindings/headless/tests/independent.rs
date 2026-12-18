@@ -98,8 +98,8 @@ async fn turning_in_place_and_aligning_do_not_rest_on_what_they_do_not_read() {
     for (command, params, change, wrote) in [
         ("element.transform", json!({"rotateBy":90}), ("element.move", json!({"delta":[5,0]})), true),
         ("element.transform", json!({"rotateBy":90}), ("element.rotate", json!({"angle":10})), false),
-        ("arrange.align", json!({"edge": "left"}), ("element.rotate", json!({"angle":90})), true),
-        ("arrange.align", json!({"edge": "left"}), ("element.move", json!({"delta":[5,0]})), false),
+        ("arrange.align", json!({"horizontal": "left"}), ("element.rotate", json!({"angle":90})), true),
+        ("arrange.align", json!({"horizontal": "left"}), ("element.move", json!({"delta":[5,0]})), false),
     ] {
         let f = Fixture::new();
         f.outside(&[("element.rotate", json!({"ids":[f.a],"angle":45}))]);

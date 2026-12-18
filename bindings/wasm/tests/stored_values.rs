@@ -471,7 +471,7 @@ fn an_automatic_route_stores_no_waypoints() {
     let mut doc = BoardDocument::create("Route.kboard", 1920, 1080).unwrap();
     let connector =
         created(&run(&mut doc, "connector.add", json!({ "start": { "point": [0, 0] }, "end": { "point": [200, 0] }, "waypoints": [] }))).remove(0);
-    let payload = json!({ "type": "application/x-kition-board+json", "version": 1, "elements": [
+    let payload = json!({ "mime": "application/x-kition-board+json", "version": 1, "elements": [
         { "ref": "a", "kind": "connector", "start": { "point": [0, 100] }, "end": { "point": [200, 100] }, "waypoints": [] },
     ] });
     let pasted = created(&run(&mut doc, "edit.paste", json!({ "payload": payload }))).remove(0);

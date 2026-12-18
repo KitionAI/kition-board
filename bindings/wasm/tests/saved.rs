@@ -77,7 +77,7 @@ fn every_fixture_and_representative_command_reopens_as_the_exact_in_memory_state
             ("element.setText", json!({"id":b,"text":"Changed text"})),
             ("text.mark", json!({"id":b,"range":{ "start": 0, "end": 7 },"mark":"bold","value":true})),
             ("frame.fit", json!({"id":frame,"padding":12.3456789})),
-            ("arrange.align", json!({"ids":[a,b],"edge": "top"})),
+            ("arrange.align", json!({"ids":[a,b],"vertical": "top"})),
             ("layout.stack", json!({"ids":[a,b],"axis":"horizontal","gap":1.0/3.0})),
         ] {
             run(&mut doc, command, params, &mut commands);

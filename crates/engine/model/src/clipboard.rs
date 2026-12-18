@@ -24,7 +24,7 @@ use crate::fields;
 use crate::params::{self, MAX_OBJECTS, Result, invalid};
 
 /// The payload's MIME type, as the editor puts it on the system clipboard.
-pub const PAYLOAD_TYPE: &str = "application/x-kition-board+json";
+pub const PAYLOAD_MIME: &str = "application/x-kition-board+json";
 /// The payload version.
 pub const PAYLOAD_VERSION: u64 = 1;
 
@@ -79,7 +79,7 @@ pub fn payload(model: &BoardModel, ids: &[ObjectId]) -> Result<Value> {
     let (_, page) = params::elements_on_one_page(model, ids)?;
     let wanted: BTreeSet<ObjectId> = subtree(model, &roots(model, ids)).into_iter().collect();
     let elements: Vec<Value> = model.elements_of(page).filter(|element| wanted.contains(&element.id)).map(element_json).collect();
-    Ok(json!({ "type": PAYLOAD_TYPE, "version": PAYLOAD_VERSION, "elements": elements }))
+    Ok(json!({ "mime": PAYLOAD_MIME, "version": PAYLOAD_VERSION, "elements": elements }))
 }
 
 /// How instantiated copies treat authoring keys.
@@ -340,13 +340,13 @@ pub fn copy(model: &BoardModel, params: &Value) -> Result<Value> {
 pub fn paste(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
     let page = params::page(model, params, ctx.active_page)?;
     let payload = params.get("payload").and_then(Value::as_object).ok_or_else(|| invalid("`payload` must be a board clipboard payload"))?;
-    if let Some(other) = params::unknown_member(payload, &["type", "version", "elements"]) {
+    if let Some(other) = params::unknown_member(payload, &["mime", "version", "elements"]) {
         return Err(invalid(format!(
-            "`payload.{other}` is not a member of a board clipboard payload: it is {{ type, version, elements }}, as edit.copy writes it"
+            "`payload.{other}` is not a member of a board clipboard payload: it is {{ mime, version, elements }}, as edit.copy writes it"
         )));
     }
-    if payload.get("type").and_then(Value::as_str) != Some(PAYLOAD_TYPE) || payload.get("version").and_then(Value::as_u64) != Some(PAYLOAD_VERSION) {
-        return Err(invalid(format!("`payload` must be an {PAYLOAD_TYPE} payload, version {PAYLOAD_VERSION}")));
+    if payload.get("mime").and_then(Value::as_str) != Some(PAYLOAD_MIME) || payload.get("version").and_then(Value::as_u64) != Some(PAYLOAD_VERSION) {
+        return Err(invalid(format!("`payload` must be an {PAYLOAD_MIME} payload, version {PAYLOAD_VERSION}")));
     }
     let items =
         payload.get("elements").and_then(Value::as_array).filter(|items| !items.is_empty()).ok_or_else(|| invalid("the payload has no elements"))?;

@@ -86,7 +86,7 @@ function bigPayload() {
       last = `e${i}`
     }
   }
-  return { type: 'application/x-kition-board+json', version: 1, elements }
+  return { mime: 'application/x-kition-board+json', version: 1, elements }
 }
 
 try {

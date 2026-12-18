@@ -13,7 +13,7 @@
 import type { Point } from './geometry'
 import type { PictureValue } from './pictures'
 
-export const PAYLOAD_TYPE = 'application/x-kition-board+json'
+export const PAYLOAD_MIME = 'application/x-kition-board+json'
 /** What a board payload on the system clipboard starts with. */
 const PREFIX = 'kition-board:'
 /** How far each repeated paste at the same place goes from the one before. */
@@ -29,7 +29,7 @@ const WAIT_MS = 500
 export const PICTURE_MIME: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' }
 const PICTURE_TYPES = new Set(Object.values(PICTURE_MIME))
 
-export type Payload = { type: string; version: number; elements: unknown[] }
+export type Payload = { mime: string; version: number; elements: unknown[] }
 
 /** The last copy made here. */
 let held: Payload | null = null
@@ -42,7 +42,7 @@ let repeat: { at: Point; count: number } | null = null
 
 function isPayload(value: unknown): value is Payload {
   const payload = value as Payload | null
-  return payload != null && typeof payload === 'object' && payload.type === PAYLOAD_TYPE && Array.isArray(payload.elements) && payload.elements.length > 0
+  return payload != null && typeof payload === 'object' && payload.mime === PAYLOAD_MIME && Array.isArray(payload.elements) && payload.elements.length > 0
 }
 
 function parse(text: string | null): Payload | null {

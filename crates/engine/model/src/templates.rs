@@ -14,7 +14,7 @@ use kition_kit::kdm::Tx;
 use serde_json::{Map, Value, json};
 
 use crate::Ctx;
-use crate::clipboard::{self, PAYLOAD_TYPE, PAYLOAD_VERSION};
+use crate::clipboard::{self, PAYLOAD_MIME, PAYLOAD_VERSION};
 use crate::params::{self, Result, invalid};
 
 /// The templates and their sizes.
@@ -336,7 +336,7 @@ pub fn payload(template: &str) -> Option<Value> {
             item
         })
         .collect();
-    Some(json!({ "type": PAYLOAD_TYPE, "version": PAYLOAD_VERSION, "elements": items }))
+    Some(json!({ "mime": PAYLOAD_MIME, "version": PAYLOAD_VERSION, "elements": items }))
 }
 
 /// `template.insert { page?, template, at? }`: the template centred on `at` (the page's content's

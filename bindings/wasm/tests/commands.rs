@@ -671,16 +671,21 @@ fn layout_aligns_distributes_and_stacks() {
     let a = shape(&mut doc, 0.0, 0.0, 100.0, 50.0);
     let b = shape(&mut doc, 150.0, 40.0, 100.0, 50.0);
     let c = shape(&mut doc, 500.0, 80.0, 100.0, 50.0);
-    run(&mut doc, "arrange.align", json!({ "ids": [a, b, c], "edge": "top" }));
+    run(&mut doc, "arrange.align", json!({ "ids": [a, b, c], "vertical": "top" }));
     assert!([&a, &b, &c].iter().all(|id| element(&doc, id).position.unwrap().y == 0.0));
     run(&mut doc, "arrange.distribute", json!({ "ids": [a, b, c], "axis": "horizontal" }));
     assert_eq!(element(&doc, &b).position.unwrap().x, 250.0, "equal gaps between a and c");
     run(&mut doc, "layout.stack", json!({ "ids": [a, b, c], "axis": "vertical", "gap": 10 }));
     assert_eq!(element(&doc, &b).position.unwrap().y, 60.0);
     assert_eq!(element(&doc, &c).position.unwrap().y, 120.0);
-    run(&mut doc, "arrange.align", json!({ "ids": [a, b, c], "edge": "center" }));
+    run(&mut doc, "arrange.align", json!({ "ids": [a, b, c], "horizontal": "center" }));
     assert_eq!(element(&doc, &a).position.unwrap().x, 250.0);
-    fails(&mut doc, "arrange.align", json!({ "ids": [a], "edge": "diagonal" }), "invalid-params");
+    fails(&mut doc, "arrange.align", json!({ "ids": [a], "horizontal": "diagonal" }), "invalid-params");
+    // One or both directions; `center` is the word for both centre lines, and one of them is required.
+    run(&mut doc, "arrange.align", json!({ "ids": [a, b], "horizontal": "left", "vertical": "center" }));
+    assert_eq!(element(&doc, &a).position.unwrap().x, element(&doc, &b).position.unwrap().x);
+    fails(&mut doc, "arrange.align", json!({ "ids": [a, b], "vertical": "middle" }), "invalid-params");
+    fails(&mut doc, "arrange.align", json!({ "ids": [a, b] }), "invalid-params");
     fails(&mut doc, "layout.stack", json!({ "ids": [a], "axis": "z" }), "invalid-params");
 }
 
@@ -732,7 +737,7 @@ fn copy_and_paste_within_and_across_pages() {
     let b = shape(&mut doc, 300.0, 0.0, 100.0, 50.0);
     let connector = ids(&run(&mut doc, "connector.add", json!({ "start": { "element": a }, "end": { "element": b } }))).remove(0);
     let payload = run(&mut doc, "edit.copy", json!({ "ids": [a, connector] }));
-    assert_eq!(payload["type"], "application/x-kition-board+json");
+    assert_eq!(payload["mime"], "application/x-kition-board+json");
     assert_eq!(payload["version"], 1, "the clipboard format is version 1");
     assert_eq!(payload["elements"].as_array().unwrap().len(), 2);
     let pasted = ids(&run(&mut doc, "edit.paste", json!({ "payload": payload })));
@@ -752,7 +757,7 @@ fn copy_and_paste_within_and_across_pages() {
     fails(
         &mut doc,
         "edit.paste",
-        json!({ "payload": { "type": "application/x-kition-board+json", "version": 1, "elements": [{ "ref": "x", "kind": "shape", "position": "nowhere" }] } }),
+        json!({ "payload": { "mime": "application/x-kition-board+json", "version": 1, "elements": [{ "ref": "x", "kind": "shape", "position": "nowhere" }] } }),
         "invalid-params",
     );
 }

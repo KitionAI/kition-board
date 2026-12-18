@@ -108,7 +108,7 @@ fn layout_moves_survive_save_and_reopen() {
     let a = shape(&mut doc, 0.0, 10.0, "A");
     let b = shape(&mut doc, 300.0, 80.0, "B");
     let c = shape(&mut doc, 700.0, 40.0, "C");
-    run(&mut doc, "arrange.align", json!({ "ids": [a, b, c], "edge": "top" }));
+    run(&mut doc, "arrange.align", json!({ "ids": [a, b, c], "vertical": "top" }));
     run(&mut doc, "arrange.distribute", json!({ "ids": [a, b, c], "axis": "horizontal" }));
     run(&mut doc, "layout.stack", json!({ "ids": [a, b, c], "axis": "vertical", "gap": 10 }));
     let positions = |doc: &BoardDocument| [&a, &b, &c].map(|id| element(doc, id).position);

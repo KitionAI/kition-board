@@ -33,7 +33,7 @@ fn board() -> Board {
 }
 
 fn payload(elements: Value) -> Value {
-    json!({ "type": "application/x-kition-board+json", "version": 1, "elements": elements })
+    json!({ "mime": "application/x-kition-board+json", "version": 1, "elements": elements })
 }
 
 /// Each call is refused with `invalid-params`, its message holding every one of `says`, and the
@@ -163,7 +163,7 @@ fn a_pasted_element_in_another_form_is_refused() {
             ),
             (
                 "edit.paste",
-                json!({ "payload": { "type": "application/x-kition-board+json", "version": 1, "elements": [{ "ref": "s1", "kind": "shape", "frame": { "x": 0, "y": 0, "width": 10, "height": 10 } }], "source": "x" } }),
+                json!({ "payload": { "mime": "application/x-kition-board+json", "version": 1, "elements": [{ "ref": "s1", "kind": "shape", "frame": { "x": 0, "y": 0, "width": 10, "height": 10 } }], "source": "x" } }),
                 vec!["`payload.source`"],
             ),
         ],

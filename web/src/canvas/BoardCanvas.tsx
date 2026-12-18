@@ -47,7 +47,7 @@ import { CanvasMenu, type CanvasAction, type CanvasMenuState } from './CanvasMen
 import { Minimap, type DocumentArea, type ViewportStore } from './Minimap'
 import { marksOf, sendMarks, type TextMark } from '../board/marks'
 import { strokeCss, TextEditor, type EditFrame, type TextEditing, type TextStyleBar } from './TextEditor'
-import { SelectionBar, type BarActions, type BarSelection } from './SelectionBar'
+import { SelectionBar, alignParams, type BarActions, type BarSelection } from './SelectionBar'
 import { downBend, type BendHandle } from './gestures/bend'
 import { downBrush } from './gestures/brush'
 import { downConnect } from './gestures/connect'
@@ -2199,7 +2199,7 @@ export function BoardCanvas(props: Props) {
     },
     align: (edge) => {
       // The bar's six edges: three line up across (horizontal), three up and down (vertical).
-      void commit('arrange.align', { ids: [...selection], edge })
+      void commit('arrange.align', { ids: [...selection], ...alignParams(edge) })
       backToCanvas()
     },
     distribute: (axis) => {

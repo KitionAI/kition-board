@@ -289,7 +289,7 @@ async fn each_listed_member_is_taken_and_each_other_spelling_is_refused_naming_t
         ("element.style", json!({ "ids": [a], "style": { "fill": "red" } }), "fill"),
         ("element.transform", json!({ "ids": [a], "dx": 1, "rotateBy": 2 }), "one change per call"),
         ("text.mark", json!({ "id": a, "range": [0, 1], "mark": "bold" }), "{ start, end }"),
-        ("arrange.align", json!({ "ids": [a], "horizontal": "left" }), "horizontal"),
+        ("arrange.align", json!({ "ids": [a], "edge": "left" }), "edge"),
     ] {
         let refusal = ws.refused_step("Plan.kboard", command, params.clone()).await;
         assert!(refusal.contains(says), "{command} {params} is refused naming {says:?}: {refusal}");
