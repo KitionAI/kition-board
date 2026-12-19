@@ -126,25 +126,6 @@ fn check_name(name: &str) -> Result<(), String> {
 }
 
 /// A new board's title: the file name without its folder and extension.
-/// `bytes` with no comment thread in its embedded KDM state (the content, no history): a thread is
-/// beside the board's content, so nothing else changes.
-fn without_comments(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let Some(embedded) = file::embedded_kdm_state(bytes).map_err(|error| error.to_string())? else { return Ok(bytes.to_vec()) };
-    let mut kdm_state =
-        kition_kit::kdm::KdmState::load(kition_board_kdm::schema(), &embedded, ActorId::random()).map_err(|error| error.to_string())?;
-    let threads = kition_kit::kdm::comment::threads(&kdm_state).map_err(|error| error.to_string())?;
-    if threads.is_empty() {
-        return Ok(bytes.to_vec());
-    }
-    kdm_state
-        .transact(&Origin::system("template.instantiate"), |tx| {
-            threads.iter().try_for_each(|thread| kition_kit::kdm::comment::delete_thread(tx, &thread.id))
-        })
-        .map_err(|error| error.to_string())?;
-    let content = kdm_state.content_snapshot().map_err(|error| error.to_string())?;
-    file::replace_kdm_state(bytes, &content).map_err(|error| error.to_string())
-}
-
 fn title_of(name: &str) -> String {
     let stem = std::path::Path::new(name).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     if stem.trim().is_empty() { "Board".to_owned() } else { stem }
@@ -518,11 +499,14 @@ impl KitDocument for BoardDocument {
         format: &str,
         params: &kition_kit::template::InstantiateFormatParams,
     ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
-        let mut instantiated = kition_kit::template::InstantiatedFormat::unchanged(bytes, format);
-        if params.comments.is_drop() {
-            instantiated.bytes = without_comments(bytes)?;
-        }
-        Ok(instantiated)
+        kition_kit::session::instantiate_embedded(
+            bytes,
+            format,
+            params,
+            kition_board_kdm::schema(),
+            file::embedded_kdm_state,
+            file::replace_kdm_state,
+        )
     }
 
     fn width(&self) -> u32 {

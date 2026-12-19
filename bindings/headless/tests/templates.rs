@@ -3,7 +3,9 @@
 //! A `.kboard` embeds its KDM state, so a new board made from one is a fork under a new internal id
 //! with no history (TI1, `BoardDocument::fork_file`); the comments a template holds are left out
 //! by default and kept on request (TI4); a file of another format and a package of another kit's
-//! document are refused, and an existing target is never replaced (TI6).
+//! document are refused, and an existing target is never replaced (TI6). The page's steps
+//! (`BoardDocument::fork_file` and `instantiate_format`) are checked on the same samples
+//! (`check_with_page`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -11,7 +13,7 @@ use std::sync::Arc;
 
 use kition_board::BoardFiles;
 use kition_board_kit::BoardDocument;
-use kition_headless::template_ready::{self, Template, TemplateProbe};
+use kition_headless::template_ready::{self, Page, Template, TemplateProbe};
 use kition_headless::{FileIdentity, Headless, KitInfo};
 use kition_kit::KitDocument;
 use serde_json::json;
@@ -61,7 +63,7 @@ fn boards_instantiate_as_templates_by_the_rules() {
         let info = KitInfo::from_manifest(MANIFEST, kition_board_kit::SANDBOXED, kition_board_kit::EDITOR_STATE).unwrap();
         Headless::<BoardDocument>::with_kdm_state_port(info).with_file_identity(FileIdentity::Embedded(Arc::new(BoardFiles))).with_document_data()
     };
-    if let Err(failures) = template_ready::check(MANIFEST, &templates, &Probe, kit) {
+    if let Err(failures) = template_ready::check_with_page(MANIFEST, &templates, &Probe, Page::of::<BoardDocument>(), kit) {
         panic!("template.instantiate breaks the rules:\n{}", failures.join("\n"));
     }
 }
