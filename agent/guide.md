@@ -114,7 +114,7 @@ your draft of the board; only the person merges or discards a draft.
 | Delete, copy | `edit.delete {ids}`; `edit.duplicate {ids, page?, offset?}` → `{ids}` (onto another page with `page`) |
 | Lock | `element.lock {ids, locked}` |
 | A frame around its content | `frame.fit {id, padding?}` |
-| Whole diagrams | `diagram.add {page, nodes, edges}`, `diagram.import {page, format, text}`, `template.insert {page, template}`, `layout.apply {ids}` |
+| Whole diagrams | `diagram.add {page, nodes, edges}`, `diagram.import {page, format, text}`, `diagram.addPreset {page, preset}`, `layout.apply {ids}` |
 | Mind maps | `mindmap.addChild {id, text?, side?}`, `mindmap.addSibling {id, text?}` → `{id}`; `mindmap.collapse {id, collapsed}`; `mindmap.setDirection {id, direction}`; `mindmap.move {id, parent, before?}`; `layout.mindmap {id}` |
 | Pages | `page.add {name?, before?}` → `{id}`; `page.rename {page, name}`; `page.duplicate {page}` → `{id}`; `page.move {page, before?}`; `page.delete {page}` |
 | Pictures, cards | `image.insert {page, image, frame?}`, `card.add {page, file \| url, frame?}` |

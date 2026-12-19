@@ -677,9 +677,9 @@ const ROWS: &[Row] = &[
         "part",
         &[("$P", "~geometry", "-")],
     ),
-    // template.insert: `at` is the centre; without it right of the content.
-    r("template.insert", r#"{"page":"$P","template":"kanban","at":[0,0]}"#, "part", &[("$P", "-", "-")]),
-    r("template.insert", r#"{"page":"$P","template":"kanban"}"#, "part", &[("$P", "~geometry", "-")]),
+    // diagram.addPreset: `at` is the centre; without it right of the content.
+    r("diagram.addPreset", r#"{"page":"$P","preset":"kanban","at":[0,0]}"#, "part", &[("$P", "-", "-")]),
+    r("diagram.addPreset", r#"{"page":"$P","preset":"kanban"}"#, "part", &[("$P", "~geometry", "-")]),
     // diagram.add: the nodes and edges are the diagram's
     // own data (keys, texts, shapes; an edge's ends name keys of the list, not elements); `at` is the
     // centre, without it right of the content; without `page` the shown page.

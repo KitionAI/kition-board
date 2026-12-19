@@ -2,7 +2,7 @@ format: 1
 id: board.platform.display-modes/menus
 feature: board.platform.display-modes
 intent: >-
-  The menus and the top bar: the top bar's right end is the frame's own (no Templates or Keyboard
+  The menus and the top bar: the top bar's right end is the frame's own (no Presets or Keyboard
   shortcuts button of the board's); Edit's Cut, Copy, Paste, Duplicate, Delete and Select all run on
   the selection; Arrange › Order is a submenu of Bring to front, Bring forward, Send backward and
   Send to back, each one element.reorder, and Group, Ungroup and Lock run without a dialog; the Page

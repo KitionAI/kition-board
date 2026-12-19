@@ -37,8 +37,8 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `horizontal` | `left`, `center`, `right` | `arrange.align` |
 | `kind` | `note`, `table`, `board`, `file`, `link` | `card.add`, `card.setTarget` |
 | `mark` | `bold`, `italic`, `link` | `text.mark` |
+| `preset` | `mindmap`, `flowchart`, `roadmap`, `kanban`, `retrospective`, `storyboard` | `diagram.addPreset` |
 | `side` | `left`, `right` | `mindmap.addChild`, `mindmap.move` |
-| `template` | `mindmap`, `flowchart`, `roadmap`, `kanban`, `retrospective`, `storyboard` | `template.insert` |
 | `vertical` | `top`, `center`, `bottom` | `arrange.align` |
 
 ## Defaults
@@ -91,10 +91,10 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `mark` string, required, one of `bold` | `italic` | `link`, The mark
   - `range` object, required, { start, end }: characters counted from 0, the end not included
   - `value` boolean or object or null, true (bold, italic), { href } (link), or null to remove
-- `template.insert` (writes): Inserts a ready structure (mind map, flowchart, roadmap, kanban, retrospective, storyboard) centred at `at` or right of the content.
-  - `at` number[], [x, y] for the template's centre; right of the content when absent
+- `diagram.addPreset` (writes): Inserts a ready structure (mind map, flowchart, roadmap, kanban, retrospective, storyboard) centred at `at` or right of the content.
+  - `at` number[], [x, y] for the preset's centre; right of the content when absent
   - `page` string, required, The page (`page:…`), as board_inspect lists it
-  - `template` string, required, one of `mindmap` | `flowchart` | `roadmap` | `kanban` | `retrospective` | `storyboard`, The starting structure
+  - `preset` string, required, one of `mindmap` | `flowchart` | `roadmap` | `kanban` | `retrospective` | `storyboard`, The starting structure
 - `connector.bind` (writes): Moves one end of an existing connector onto an element (at an anchor on its box) or to a free point.
   - `end` string, required, one of `start` | `end`, Which end
   - `id` string, required, The connector

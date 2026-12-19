@@ -60,7 +60,7 @@ pub const COMMANDS: &[Spec] = &[
     spec("frame.add", "Frame", INSERT),
     spec("stroke.add", "Draw a stroke", None),
     spec("connector.add", "Connector", INSERT),
-    spec("template.insert", "Template", None),
+    spec("diagram.addPreset", "Preset", None),
     Spec { reads_files: true, ..spec("card.add", "Card", INSERT) },
     spec("image.insert", "Picture", INSERT),
     spec("connector.bind", "Attach connector end", None),
@@ -531,10 +531,10 @@ pub fn schema(id: &str) -> Option<Value> {
             "page": text("The page whose connected boxes to lay out, when ids is absent; the shown page by default"),
             "direction": choice(crate::layered::DIRECTIONS, "Where the diagram grows (the way most of its connectors go now, when absent)"),
         }),
-        "template.insert" => json!({
+        "diagram.addPreset" => json!({
             "page": page(),
-            "template": required(choice(&["mindmap", "flowchart", "roadmap", "kanban", "retrospective", "storyboard"], "The starting structure")),
-            "at": pair("[x, y] for the template's centre; right of the content when absent"),
+            "preset": required(choice(&["mindmap", "flowchart", "roadmap", "kanban", "retrospective", "storyboard"], "The starting structure")),
+            "at": pair("[x, y] for the preset's centre; right of the content when absent"),
         }),
         "edit.copy" => json!({
             "ids": required(ids("The elements to copy; the answer is a board clipboard payload for edit.paste")),
@@ -687,7 +687,7 @@ pub fn description(id: &str) -> &'static str {
         "connector.add" => {
             "Draws a connector between `start` and `end`, each attached to an element or at a free point, with its label, bends and look (`style`: route kind, arrowheads, line); answers its `{id}`."
         }
-        "template.insert" => {
+        "diagram.addPreset" => {
             "Inserts a ready structure (mind map, flowchart, roadmap, kanban, retrospective, storyboard) centred at `at` or right of the content."
         }
         "card.add" => {

@@ -59,7 +59,7 @@ fn references(command: &str) -> Vec<(&'static str, &'static str)> {
         "element.add" => out.extend([("page", "Page"), ("elements[].parent", "Element")]),
         "edit.duplicate" => out.push(("page", "Page")),
         "element.resize" => out.push(("ids", "Element")),
-        "edit.paste" | "stroke.add" | "template.insert" | "card.add" | "image.insert" | "diagram.add" | "diagram.import" | "layout.apply" => {
+        "edit.paste" | "stroke.add" | "diagram.addPreset" | "card.add" | "image.insert" | "diagram.add" | "diagram.import" | "layout.apply" => {
             out.push(("page", "Page"))
         }
         "frame.add" => out.extend([("page", "Page"), ("children", "Element")]),

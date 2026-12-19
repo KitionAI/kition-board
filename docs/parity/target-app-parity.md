@@ -66,7 +66,7 @@ The difference column is the feature's recorded gap.
 | `board.platform.common` The board conforms to KitCommon 1.0: the common commands (file.inspect, file.render, file.export with pages, file.print, file.properties), the SDK's export dialog, File menu, properties and zoom, and a context menu that starts with Cut, Copy, Paste and Delete | P1 | has | — | — |
 | `board.platform.display-modes` The editor in every display mode: Menus by default, Classic opens on Edit | P1 | has | — | A menu command that needs more than the selection or the page shown (Rotate's angle, Align's edge, Order's placement, Move page's place) opens kit-editor's parameter dialog, which names the parameters as the engine does (ids, about, placement) and shows the selected elements' ids. |
 | `board.platform.document-identity` A host reads the document id a .kboard carries and forks a copied board into a new document with no history (file.identity, file.fork; Kit Process Protocol 5.6) | P1 | has | — | — |
-| `board.templates` Insert a template | P2 | has | — | — |
+| `board.presets` Insert a preset | P2 | has | — | — |
 
 | Priority | has | partial | missing |
 | --- | ---: | ---: | ---: |

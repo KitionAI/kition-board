@@ -642,13 +642,13 @@
   min-width: 320px;
 }
 
-.board-templates-hint {
+.board-presets-hint {
   margin: 0 0 12px;
   font-size: var(--kui-font-size-sm);
 }
 
-/* Templates (panels/TemplateGallery.tsx): Tessera's Gallery of cards, the icon in the card's preview. */
-.board-templates .kui-gallery-preview {
+/* Presets (panels/PresetGallery.tsx): Tessera's Gallery of cards, the icon in the card's preview. */
+.board-presets .kui-gallery-preview {
   justify-content: flex-start;
   padding: 12px 12px 0;
   border: 0;
@@ -656,24 +656,24 @@
   color: var(--kit-primary);
 }
 
-.board-templates .kui-gallery-item[data-card] {
+.board-presets .kui-gallery-item[data-card] {
   padding-bottom: 8px;
   border: 1px solid var(--kit-border);
   border-radius: var(--kit-radius-card);
   background: var(--kit-surface);
 }
 
-.board-templates .kui-gallery-item[data-card]:hover {
+.board-presets .kui-gallery-item[data-card]:hover {
   border-color: var(--kit-primary);
   box-shadow: var(--kit-shadow-card);
 }
 
-.board-templates .kui-gallery-body {
+.board-presets .kui-gallery-body {
   padding: 0 12px;
   color: var(--kit-text);
 }
 
-.board-template-name {
+.board-preset-name {
   font-size: var(--kui-font-size-md);
   font-weight: 600;
 }
@@ -683,7 +683,7 @@
  * has an old ribbon gallery on Tessera's class names (`.kui-gallery` a 60 px flex row with its
  * overflow hidden, `.kui-gallery-item` 68–92 px wide with a border, a primary border on hover and a
  * ring when pressed) that no SDK component draws. These rules put Tessera's own values back for
- * the board's galleries (the shape library, the templates); they go when kit-editor drops its rules.
+ * the board's galleries (the shape library, the presets); they go when kit-editor drops its rules.
  */
 .kui-gallery {
   display: grid;

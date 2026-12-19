@@ -1,11 +1,11 @@
-//! Templates (design note 5.1 `template.insert`): six starting structures (a mind map, a flow
+//! Presets (design note 5.1 `diagram.addPreset`): six starting structures (a mind map, a flow
 //! chart, a roadmap, a kanban board, a retrospective and a storyboard) placed around a point of a
-//! page as one transaction, through the clipboard's paste (references inside the template kept).
+//! page as one transaction, through the clipboard's paste (references inside the preset kept).
 //!
-//! Ported from Kition's `packages/board-editor/src/lib/whiteboardTemplates.ts` (the six templates,
-//! `createTemplateBuilder`) and their English texts (`board.templates.content` of Kition's `en-US`
-//! workspace strings): a board's content is never localised. Frames and groups are kinds now, so
-//! the template's outer frame is a `frame` element.
+//! Ported from the six structures and their builder of Kition's earlier board editor
+//! (`packages/board-editor`) and their English texts (Kition's `en-US` workspace strings): a
+//! board's content is never localised. Frames and groups are kinds now, so the preset's outer
+//! frame is a `frame` element.
 
 use std::collections::HashMap;
 
@@ -17,8 +17,8 @@ use crate::Ctx;
 use crate::clipboard::{self, PAYLOAD_MIME, PAYLOAD_VERSION};
 use crate::params::{self, Result, invalid};
 
-/// The templates and their sizes.
-pub const TEMPLATES: &[(&str, f64, f64)] = &[
+/// The presets and their sizes.
+pub const PRESETS: &[(&str, f64, f64)] = &[
     ("mindmap", 820.0, 360.0),
     ("flowchart", 920.0, 520.0),
     ("roadmap", 960.0, 560.0),
@@ -27,7 +27,7 @@ pub const TEMPLATES: &[(&str, f64, f64)] = &[
     ("storyboard", 1000.0, 650.0),
 ];
 
-/// Builds a template's elements in its own frame of reference (its top-left at the origin).
+/// Builds a preset's elements in its own frame of reference (its top-left at the origin).
 struct Builder {
     items: Vec<Value>,
     nodes: HashMap<&'static str, (String, [f64; 4])>,
@@ -36,7 +36,7 @@ struct Builder {
 }
 
 impl Builder {
-    /// A template inside an outer frame of `w` × `h` (or, `framed: false`, loose on the page).
+    /// A preset inside an outer frame of `w` × `h` (or, `framed: false`, loose on the page).
     fn new(w: f64, h: f64, framed: bool) -> Builder {
         let mut builder = Builder { items: Vec::new(), nodes: HashMap::new(), root: None, next: 0 };
         if framed {
@@ -49,7 +49,7 @@ impl Builder {
 
     fn reference(&mut self) -> String {
         self.next += 1;
-        format!("template-{}", self.next)
+        format!("preset-{}", self.next)
     }
 
     fn push(&mut self, mut item: Map<String, Value>, parent: Option<&str>) -> String {
@@ -311,9 +311,9 @@ fn storyboard() -> Vec<Value> {
     b.finish()
 }
 
-/// A template's elements as a clipboard payload, its top-left at the origin.
-pub fn payload(template: &str) -> Option<Value> {
-    let items = match template {
+/// A preset's elements as a clipboard payload, its top-left at the origin.
+pub fn payload(preset: &str) -> Option<Value> {
+    let items = match preset {
         "mindmap" => mind_map(),
         "flowchart" => flowchart(),
         "roadmap" => roadmap(),
@@ -322,7 +322,7 @@ pub fn payload(template: &str) -> Option<Value> {
         "storyboard" => storyboard(),
         _ => return None,
     };
-    // The templates name colours by the scene's names (a token); the board stores them as `kdm.Color`.
+    // The presets name colours by the scene's names (a token); the board stores them as `kdm.Color`.
     let items: Vec<Value> = items
         .into_iter()
         .map(|mut item| {
@@ -339,15 +339,15 @@ pub fn payload(template: &str) -> Option<Value> {
     Some(json!({ "mime": PAYLOAD_MIME, "version": PAYLOAD_VERSION, "elements": items }))
 }
 
-/// `template.insert { page?, template, at? }`: the template centred on `at` (the page's content's
+/// `diagram.addPreset { page?, preset, at? }`: the preset centred on `at` (the page's content's
 /// right when absent), one undo step.
 pub fn insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value) -> Result<Value> {
-    let name = params::string(params, "template")?;
-    let (_, w, h) = TEMPLATES
+    let name = params::string(params, "preset")?;
+    let (_, w, h) = PRESETS
         .iter()
         .find(|(id, _, _)| *id == name)
         .copied()
-        .ok_or_else(|| invalid(format!("`template` must be one of {}", TEMPLATES.iter().map(|(id, _, _)| *id).collect::<Vec<_>>().join(", "))))?;
+        .ok_or_else(|| invalid(format!("`preset` must be one of {}", PRESETS.iter().map(|(id, _, _)| *id).collect::<Vec<_>>().join(", "))))?;
     let page = params::page(model, params, ctx.active_page)?;
     let center = match params::opt_point(params, "at")? {
         Some(at) => at,
@@ -355,8 +355,8 @@ pub fn insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
             kition_board_kdm::Point::new(bounds.x1 + 80.0 + w / 2.0, bounds.y0 + h / 2.0)
         }),
     };
-    let payload = payload(name).ok_or_else(|| invalid("unknown template"))?;
-    // The paste puts the template's top-left element at `at`: a template without an outer frame
+    let payload = payload(name).ok_or_else(|| invalid("unknown preset"))?;
+    // The paste puts the preset's top-left element at `at`: a preset without an outer frame
     // starts inside its own box.
     let corner = payload
         .get("elements")
@@ -372,7 +372,7 @@ pub fn insert(model: &BoardModel, tx: &mut Tx<'_>, ctx: &Ctx<'_>, params: &Value
     paste.insert("at".into(), json!([center.x - w / 2.0 + corner.0, center.y - h / 2.0 + corner.1]));
     let mut answer = clipboard::paste(model, tx, ctx, &Value::Object(paste))?;
     if let Some(object) = answer.as_object_mut() {
-        object.insert("template".into(), json!(name));
+        object.insert("preset".into(), json!(name));
     }
     Ok(answer)
 }

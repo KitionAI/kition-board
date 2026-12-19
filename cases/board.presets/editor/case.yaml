@@ -1,0 +1,25 @@
+format: 1
+id: board.presets/editor
+feature: board.presets
+intent: >-
+  Presets end to end in the editor, through the development host (web/tests/proof.mjs, its
+  presets step): each of the six presets (mind map, flow chart, roadmap, kanban, retrospective,
+  storyboard) is placed from the preset gallery (Insert › From preset…) as one diagram.addPreset; one undo takes the whole
+  preset away and one redo puts it back; the board saved after all six reopens with every element.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/proof.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/proof.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/proof.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-11-21"
+timeout_s: 600
+requires: [chromium, webkit]

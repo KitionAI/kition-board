@@ -62,7 +62,7 @@ registerCommandIcons({
   'image.insert': ImageIcon,
   'card.add': FileSymlinkIcon,
   'diagram.fromText': FileCodeIcon,
-  'template.open': LayoutTemplateIcon,
+  'preset.open': LayoutTemplateIcon,
   // Arrange
   'element.rotate': RotateCwIcon,
   'frame.fit': FrameIcon,

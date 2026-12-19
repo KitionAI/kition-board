@@ -185,7 +185,7 @@ Version 0.2.6 · KHP 202612, conformance level `basic`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |
-| Shapes, sticky notes and text: move, resize, rotate, style, group, lock<br />Typing in place and the selection bar<br />Connectors bound to shapes, with labels and waypoints<br />Mind maps, frames and pages<br />Diagrams from an outline or a Mermaid flowchart, and Tidy up<br />Freehand strokes and pictures with alternative text<br />Align, distribute and stack<br />Export to PNG, SVG and PDF<br />Undo and redo<br />Templates | Cards that link to a file or a web page<br />Live co-editing in the editor | — |
+| Shapes, sticky notes and text: move, resize, rotate, style, group, lock<br />Typing in place and the selection bar<br />Connectors bound to shapes, with labels and waypoints<br />Mind maps, frames and pages<br />Diagrams from an outline or a Mermaid flowchart, and Tidy up<br />Freehand strokes and pictures with alternative text<br />Align, distribute and stack<br />Export to PNG, SVG and PDF<br />Undo and redo<br />Presets | Cards that link to a file or a web page<br />Live co-editing in the editor | — |
 
 Known gaps: [docs/gaps.md](docs/gaps.md). What's next: [docs/roadmap.md](docs/roadmap.md).
 

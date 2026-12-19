@@ -870,23 +870,23 @@ fn topology_parent(doc: &BoardDocument, id: &str) -> Option<String> {
 }
 
 #[test]
-fn templates_are_placed_whole_in_one_command() {
+fn presets_are_placed_whole_in_one_command() {
     let mut doc = board();
     let expected = [("mindmap", 7), ("flowchart", 14), ("roadmap", 21), ("kanban", 14), ("retrospective", 14), ("storyboard", 26)];
-    for (template, count) in expected {
+    for (preset, count) in expected {
         let before = doc.model().element_count();
-        let answer = run(&mut doc, "template.insert", json!({ "template": template, "at": [0, 0] }));
-        assert_eq!(answer["template"], json!(template));
-        assert_eq!(doc.model().element_count() - before, count, "{template}");
+        let answer = run(&mut doc, "diagram.addPreset", json!({ "preset": preset, "at": [0, 0] }));
+        assert_eq!(answer["preset"], json!(preset));
+        assert_eq!(doc.model().element_count() - before, count, "{preset}");
         run(&mut doc, "edit.undo", json!({}));
-        assert_eq!(doc.model().element_count(), before, "{template}: one undo step");
+        assert_eq!(doc.model().element_count(), before, "{preset}: one undo step");
         run(&mut doc, "edit.redo", json!({}));
     }
     let page = doc.model().pages()[0].clone();
     // The mind map is a map: three branches from its central topic.
     let map = kition_board_kdm::mindmap::Topology::read(doc.model(), &page);
     assert_eq!(map.edges.len(), 3);
-    // Kanban notes sit in their columns, the columns in the template's frame; connectors are bound.
+    // Kanban notes sit in their columns, the columns in the preset's frame; connectors are bound.
     let notes = doc.model().elements_of(&page).filter(|element| element.text == "Define release scope").count();
     assert_eq!(notes, 1);
     let scope = doc.model().elements_of(&page).find(|element| element.text == "Define release scope").unwrap().clone();
@@ -899,13 +899,13 @@ fn templates_are_placed_whole_in_one_command() {
         .filter(|element| element.kind == Kind::Connector)
         .filter(|element| element.start.as_ref().is_some_and(|end| end.binding.is_some()))
         .count();
-    assert!(flow >= 3 + 5 + 7, "every template connector is bound at both ends ({flow})");
+    assert!(flow >= 3 + 5 + 7, "every preset connector is bound at both ends ({flow})");
     // Centred on `at`: the storyboard's frame is 1000 × 650.
     let frames: Vec<_> =
         doc.model().elements_of(&page).filter(|element| element.kind == Kind::Frame && element.size.is_some_and(|size| size.w == 1000.0)).collect();
     assert_eq!(frames.len(), 1);
     assert!(close(frames[0].position.unwrap(), Point::new(-500.0, -325.0)), "{:?}", frames[0].position);
-    fails(&mut doc, "template.insert", json!({ "template": "gantt" }), "invalid-params");
+    fails(&mut doc, "diagram.addPreset", json!({ "preset": "gantt" }), "invalid-params");
 }
 
 /// Every command says what it does, and every reading command an agent is offered declares what

@@ -49,7 +49,7 @@ import { graphOf } from './board/mindmap'
 import { CardSection, LinkDialog, relativePath, type CardState } from './panels/Cards'
 import { FromTextDialog, type TextFormat, type TextPreview } from './panels/FromTextDialog'
 import { PageTabs, type PageTab } from './panels/PageTabs'
-import { TemplateGallery } from './panels/TemplateGallery'
+import { PresetGallery } from './panels/PresetGallery'
 import { MindMapSection, type MindNodeState } from './panels/MindMapSection'
 import { ShapeLibrary, isPreviews, type ShapeDrag } from './panels/ShapeLibrary'
 import { boardShortcuts } from './shortcuts'
@@ -484,7 +484,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       const parsed = answer ? (JSON.parse(answer) as { id?: string; ids?: string[] }) : {}
       const created = parsed.id ? [parsed.id] : (parsed.ids ?? [])
       await sync?.pull(created)
-      // A template selects its outermost elements, not everything inside them.
+      // A preset selects its outermost elements, not everything inside them.
       const made = new Set(created)
       const picked = roots && sync ? created.filter((id) => !made.has(sync.view.elements.get(id)?.parent ?? '')) : created
       if (picked.length) onSelection(picked)
@@ -755,15 +755,15 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     }
   }, [cardState, pickTarget, runOnFile, t])
 
-  // Templates, in the middle of the view.
-  const [templates, setTemplates] = useState(false)
+  // Presets, in the middle of the view.
+  const [presets, setPresets] = useState(false)
   const shortcuts = useMemo(() => boardShortcuts(t), [t])
-  const insertTemplate = useCallback(
-    (template: string) => {
-      setTemplates(false)
+  const insertPreset = useCallback(
+    (preset: string) => {
+      setPresets(false)
       const view = canvas.current?.view()
       const at = view ? [view.x + view.width / view.zoom / 2, view.y + view.height / view.zoom / 2] : undefined
-      void place('template.insert', { template, ...(at ? { at } : {}) }, true)
+      void place('diagram.addPreset', { preset, ...(at ? { at } : {}) }, true)
     },
     [place],
   )
@@ -903,8 +903,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
         case 'diagram.fromText':
           setFromText(true)
           return
-        case 'template.open':
-          setTemplates(true)
+        case 'preset.open':
+          setPresets(true)
           return
         case 'view.minimap':
           setMinimapShown((shown) => !shown)
@@ -998,7 +998,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       </div>
       {state && state.pages.length ? <PageTabs pages={pages} shown={state.page} onDone={focusCanvas} /> : null}
       {linkDialog ? <LinkDialog initial={linkDialog} onDone={placeLink} onClose={() => setLinkDialog(null)} /> : null}
-      {templates ? <TemplateGallery onPick={insertTemplate} onClose={() => setTemplates(false)} /> : null}
+      {presets ? <PresetGallery onPick={insertPreset} onClose={() => setPresets(false)} /> : null}
       {fromText && !readOnly ? <FromTextDialog preview={previewText} onInsert={insertText} onClose={closeFromText} /> : null}
       {readOnly ? null : <ShapeLibrary previews={previews} active={tool === 'shape' ? shapeKind : null} anchor={pickerAnchor} offset={pickerOffset} open={pickerAnchor != null} onClose={closePicker} onPick={pickShape} onDrag={dragShape} />}
     </EditorFrame>

@@ -4,7 +4,7 @@
  * (`fileMenu`). Engine rows run the engine's commands (on the selection, through `App`'s
  * `onCommand`); `kit:` rows are the editor's own and run what its keys, rail and canvas menu run:
  * the clipboard and Select all (the canvas), the Insert rows (the rail's tools, the From text and
- * template dialogs), the stacking order (`element.reorder` with its `placement`), the frame's zoom
+ * preset dialogs), the stacking order (`element.reorder` with its `placement`), the frame's zoom
  * commands and the view's toggles.
  */
 import type { MenuRow } from '@kition/sdk/editor'
@@ -94,7 +94,7 @@ export function boardMenus(t: (key: string) => string): readonly MenuRow[] {
     kit(INSERT, t('toolLink'), 'tool.link'),
     SEPARATOR(INSERT),
     kit(INSERT, t('fromTextMenu'), 'diagram.fromText'),
-    kit(INSERT, t('fromTemplateMenu'), 'template.open'),
+    kit(INSERT, t('fromPresetMenu'), 'preset.open'),
 
     row(ARRANGE, 'Rotate', 'element.rotate'),
     row(ARRANGE, 'Fit frame to content', 'frame.fit'),

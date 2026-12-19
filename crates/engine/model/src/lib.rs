@@ -35,8 +35,8 @@ pub mod mindmap;
 pub mod pages;
 pub mod params;
 pub mod premises;
+pub mod presets;
 pub mod spec;
-pub mod templates;
 
 pub use params::Result;
 
@@ -135,7 +135,7 @@ fn dispatch(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, id: &str, pa
         "mindmap.collapse" => mindmap::collapse(model, tx, params),
         "mindmap.setDirection" => mindmap::set_direction(model, tx, params),
         "mindmap.move" => mindmap::move_node(model, tx, params),
-        "template.insert" => templates::insert(model, tx, ctx, params),
+        "diagram.addPreset" => presets::insert(model, tx, ctx, params),
         "page.add" => pages::create(model, tx, params),
         "page.rename" => pages::rename(model, tx, params),
         "page.duplicate" => pages::duplicate(model, tx, params),

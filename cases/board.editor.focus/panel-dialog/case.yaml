@@ -2,7 +2,7 @@ format: 1
 id: board.editor.focus/panel-dialog
 feature: board.editor.focus
 intent: >-
-  After a ribbon tab is clicked, a tool letter still picks its tool; after a dialog (the template
+  After a ribbon tab is clicked, a tool letter still picks its tool; after a dialog (the preset
   gallery) closes, the keys go to the canvas again (the frame's keyboardHome is the canvas), without
   a click on the canvas first.
 layer: gate

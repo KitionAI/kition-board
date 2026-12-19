@@ -529,7 +529,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 }
             }
         }
-        "element.add" | "edit.paste" | "stroke.add" | "card.add" | "image.insert" | "template.insert" | "diagram.add" | "diagram.import" => {
+        "element.add" | "edit.paste" | "stroke.add" | "card.add" | "image.insert" | "diagram.addPreset" | "diagram.add" | "diagram.import" => {
             let page = params
                 .get("page")
                 .and_then(Value::as_str)
@@ -540,7 +540,7 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
                 needs.add(page, std::iter::empty::<String>());
             }
             if (matches!(command, "card.add" | "image.insert") && params.get("frame").is_none()
-                || matches!(command, "template.insert" | "diagram.add" | "diagram.import") && params.get("at").is_none())
+                || matches!(command, "diagram.addPreset" | "diagram.add" | "diagram.import") && params.get("at").is_none())
                 && let Some(page) = &page
             {
                 needs.add(page, ["~geometry"]);

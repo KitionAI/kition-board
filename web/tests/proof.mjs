@@ -1,4 +1,4 @@
-// Export, undo and redo, and templates end to end in a real browser, through the development host:
+// Export, undo and redo, and presets end to end in a real browser, through the development host:
 // node tests/proof.mjs [chromium|webkit]
 // Starts the Vite dev server itself, opens dev.html (Sample.kboard) in Classic and prints PASS or
 // FAIL per step: the export dialog writes a PNG, an SVG and a PDF of the shown page through the host,
@@ -6,8 +6,8 @@
 // drawn, moved, filled and deleted by the person comes back state by state with four undos (the
 // keys and the frame's Undo button in turn) and goes forward again with four redos, and the board
 // saved after one more undo reopens with the shape moved and filled (case board.history/editor);
-// each of the six templates is placed by the template gallery as one undo step, comes back with
-// redo, and the board saved after all six reopens with every element (case board.templates/editor).
+// each of the six presets is placed by the preset gallery as one undo step, comes back with
+// redo, and the board saved after all six reopens with every element (case board.presets/editor).
 // The harness is web/tests/editing.mjs's. Run with the proxy variables unset: the dev server is on
 // loopback.
 import { chromium, webkit } from 'playwright'
@@ -256,17 +256,17 @@ try {
     `before saving ${beforeSave}, reopened ${reopenedHistory}: ${JSON.stringify(afterReopen ?? null).slice(0, 200)} vs ${filledMoved}`,
   )
 
-  // 3. Templates (case board.templates/editor): each of the six from the template gallery (Insert ›
-  // From template…), on a page of its own; one undo takes it away whole, one redo puts it back; the
+  // 3. Presets (case board.presets/editor): each of the six from the preset gallery (Insert ›
+  // From preset…), on a page of its own; one undo takes it away whole, one redo puts it back; the
   // board saved after all six reopens with every element.
   await ownPage()
   const placed = []
-  for (const template of ['mindmap', 'flowchart', 'roadmap', 'kanban', 'retrospective', 'storyboard']) {
+  for (const preset of ['mindmap', 'flowchart', 'roadmap', 'kanban', 'retrospective', 'storyboard']) {
     const before = await elementCount()
     await kit.getByTestId('ribbon-tab-Insert').click()
-    await kit.getByTestId('board-control-template.open').click()
-    await until(async () => (await kit.getByTestId('board-templates').count()) === 1)
-    await kit.getByTestId(`board-template-${template}`).click()
+    await kit.getByTestId('board-control-preset.open').click()
+    await until(async () => (await kit.getByTestId('board-presets').count()) === 1)
+    await kit.getByTestId(`board-preset-${preset}`).click()
     await kit.getByTestId('ribbon-tab-Edit').click()
     await until(async () => (await elementCount()) > before)
     // One command: the count does not move again.
@@ -276,16 +276,16 @@ try {
     const undoneWhole = await until(async () => (await elementCount()) === before, 50)
     await kit.getByTestId('board-redo').click()
     const back = await until(async () => (await elementCount()) === after, 50)
-    placed.push({ template, made: after - before, undoneWhole, back })
+    placed.push({ preset, made: after - before, undoneWhole, back })
   }
   const total = await elementCount()
   const everyOne = placed.length === 6 && placed.every((item) => item.made > 0 && item.undoneWhole && item.back)
-  const reopenedTemplates = await saveAndReopen()
-  const kept = reopenedTemplates && (await until(async () => (await elementCount()) === total, 100))
+  const reopenedPresets = await saveAndReopen()
+  const kept = reopenedPresets && (await until(async () => (await elementCount()) === total, 100))
   step(
-    'each of the six templates inserts, is one undo step, and survives save and reopen',
+    'each of the six presets inserts, is one undo step, and survives save and reopen',
     everyOne && kept,
-    `${JSON.stringify(placed)}; ${total} elements before saving, ${await elementCount()} after reopening (reopened ${reopenedTemplates})`,
+    `${JSON.stringify(placed)}; ${total} elements before saving, ${await elementCount()} after reopening (reopened ${reopenedPresets})`,
   )
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

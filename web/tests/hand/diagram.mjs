@@ -40,7 +40,7 @@
 // card's dialog, after the "https://" it starts with, is kept once; the menus and their commands
 // read in Chinese when the editor opens in zh-CN; and the Insert menu lists the rail's tools in the
 // rail's order (each picks its tool; Card and Picture pick a file) then From text… and From
-// template…, and the Page menu's commands start on the page shown.
+// preset…, and the Page menu's commands start on the page shown.
 // The eraser takes only ink (shapes, a group, a connector stay and do not fade); Mermaid styling lines are left out
 // and counted under the preview (in English and in Chinese) while a `click` line is still refused;
 // a selected connector's segment middle point keeps off its label; a dragged mind-map node is drawn
@@ -1398,10 +1398,10 @@ await h.run([
       await zh.close()
     }
   }],
-  // Insert lists the rail's tools in the rail's order, then From text… and From template…; each
+  // Insert lists the rail's tools in the rail's order, then From text… and From preset…; each
   // tool row picks the rail's tool (before, Card and Picture failed with "give exactly one of file
   // and url" and Frame and Connector asked for their parameters as JSON); Card places a card for a
-  // picked file; From template… opens the gallery; Page › Rename page and the other page commands
+  // picked file; From preset… opens the gallery; Page › Rename page and the other page commands
   // start on the page shown.
   ['menu-rows', async () => {
     await fresh([])
@@ -1412,8 +1412,8 @@ await h.run([
     }
     await kit.getByTestId('ribbon-tab-Insert').click()
     const listed = await kit.locator('[data-testid^="board-cmd-"], [data-testid^="board-control-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')))
-    const insertRows = ['tool.shape', 'tool.note', 'tool.mindmap', 'tool.text', 'tool.connector', 'tool.pen', 'tool.highlight', 'tool.frame', 'image.insert', 'card.add', 'tool.link', 'diagram.fromText', 'template.open'].map((id) => (id.startsWith('cmd-') ? `board-${id}` : `board-control-${id}`))
-    step("Insert lists the rail's tools in the rail's order, then From text… and From template…", JSON.stringify(listed) === JSON.stringify(insertRows), JSON.stringify(listed))
+    const insertRows = ['tool.shape', 'tool.note', 'tool.mindmap', 'tool.text', 'tool.connector', 'tool.pen', 'tool.highlight', 'tool.frame', 'image.insert', 'card.add', 'tool.link', 'diagram.fromText', 'preset.open'].map((id) => (id.startsWith('cmd-') ? `board-${id}` : `board-control-${id}`))
+    step("Insert lists the rail's tools in the rail's order, then From text… and From preset…", JSON.stringify(listed) === JSON.stringify(insertRows), JSON.stringify(listed))
     step('Insert has no row asking for Frame\'s or Connector\'s parameters', !listed.includes('board-cmd-frame.add') && !listed.includes('board-cmd-connector.add'))
     for (const [id, picked] of [['tool.shape', 'shape'], ['tool.note', 'note'], ['tool.mindmap', 'mindmap'], ['tool.text', 'text'], ['tool.connector', 'connector'], ['tool.pen', 'pen'], ['tool.highlight', 'highlight'], ['tool.frame', 'frame']]) {
       await row('Insert', `board-control-${id}`)
@@ -1429,10 +1429,10 @@ await h.run([
     step('Insert › Card places a card for a picked file, as the rail\'s card tool does', card?.kind === 'card' && card.card?.target?.path === 'Notes/Plan.md' && !/failed/i.test(await toastText()), `${JSON.stringify(card?.card)} ${await toastText()}`)
     await page.evaluate(() => window.devHost.files.delete('Notes/Plan.md'))
     await page.keyboard.press('Escape')
-    await row('Insert', 'board-control-template.open')
-    step('Insert › From template… opens the template gallery', await until(async () => (await kit.getByTestId('board-templates').count()) === 1, 20))
+    await row('Insert', 'board-control-preset.open')
+    step('Insert › From preset… opens the preset gallery', await until(async () => (await kit.getByTestId('board-presets').count()) === 1, 20))
     await page.keyboard.press('Escape')
-    await until(async () => (await kit.getByTestId('board-templates').count()) === 0, 20)
+    await until(async () => (await kit.getByTestId('board-presets').count()) === 0, 20)
     await row('Page', 'board-cmd-page.rename')
     const dialog = kit.locator('.kui-dialog')
     await until(async () => (await dialog.count()) === 1, 20)
@@ -1443,14 +1443,14 @@ await h.run([
     await kit.getByTestId('ribbon-tab-Edit').click()
   }],
   // The top bar's right end is the frame's own (save state, Ask Agent, ⋯): the board puts no buttons
-  // there; Templates are in Insert › From template… and the keyboard shortcuts in ⋯.
+  // there; Presets are in Insert › From preset… and the keyboard shortcuts in ⋯.
   ['top-bar', async () => {
     const end = kit.locator('[data-testid="board-top-bar"] .kui-ribbon-end')
     const buttons = await end.locator('button').evaluateAll((nodes) => nodes.map((node) => ({ id: node.getAttribute('data-testid'), ui: node.getAttribute('data-kit-ui-id') })))
-    const own = buttons.filter((button) => (button.ui ?? '').startsWith('control:') || /^board-(templates|shortcuts)-open$/.test(button.id ?? ''))
-    step('the top bar holds no button of the board\'s own (no Templates, no Keyboard shortcuts)', buttons.length > 0 && own.length === 0, JSON.stringify(buttons))
+    const own = buttons.filter((button) => (button.ui ?? '').startsWith('control:') || /^board-(presets|shortcuts)-open$/.test(button.id ?? ''))
+    step('the top bar holds no button of the board\'s own (no Presets, no Keyboard shortcuts)', buttons.length > 0 && own.length === 0, JSON.stringify(buttons))
     step('and ends with the frame\'s More button', buttons.at(-1)?.id === 'board-more', JSON.stringify(buttons.at(-1)))
-    step('the Templates control is gone everywhere', (await kit.locator('[data-kit-ui-id="control:templates"], [data-testid="board-templates-open"]').count()) === 0)
+    step('the Presets control is gone everywhere', (await kit.locator('[data-kit-ui-id="control:presets"], [data-testid="board-presets-open"]').count()) === 0)
   }],
   // Edit: Undo, Redo | Cut, Copy, Paste | Duplicate, Delete | Select all; each row works.
   ['edit-rows', async () => {

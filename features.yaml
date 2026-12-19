@@ -568,14 +568,14 @@ features:
     paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/context.rs, web/src/strings.ts, web/tests/strings.mjs, web/src/panels/PageTabs.tsx, web/src/canvas/BoardCanvas.tsx, web/src/canvas/Minimap.tsx]
     cases: [board.pages/save-reopen, board.pages/switcher, board.pages/shown-page, regressions/issue-new-page-shown, regressions/issue-deleted-shown-page, regressions/issue-status-plural]
     since: "2026-11-17"
-  - id: board.templates
-    title: "Insert a template"
+  - id: board.presets
+    title: "Insert a preset"
     dimension: [function]
     priority: P2
     status: has
-    commands: [template.insert]
-    paths: [web/src/panels/TemplateGallery.tsx, web/tests/proof.mjs]
-    cases: [board.templates/editor]
+    commands: [diagram.addPreset]
+    paths: [web/src/panels/PresetGallery.tsx, web/tests/proof.mjs]
+    cases: [board.presets/editor]
     since: "2026-11-17"
   - id: board.export
     title: "Export the board"

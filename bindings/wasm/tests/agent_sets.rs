@@ -22,7 +22,7 @@ const AGENT: &[&str] = &[
     "element.setText",
     "text.mark",
     "connector.add",
-    "template.insert",
+    "diagram.addPreset",
     "card.add",
     "image.insert",
     "connector.bind",

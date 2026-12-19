@@ -719,21 +719,21 @@ try {
   step('the page exports as PDF', (await written('Sample.pdf'))?.head === '%PDF-', `${JSON.stringify(await written('Sample.pdf'))} ${await failedExport()} after ${Date.now() - pdfStarted} ms; files ${await page.evaluate(() => [...window.devHost.files.keys()].join(','))}`)
   await page.keyboard.press('Escape')
 
-  // 16. Templates (Insert › From template…): the kanban board in the middle of the view, its outer
+  // 16. Presets (Insert › From preset…): the kanban board in the middle of the view, its outer
   // frame selected, one undo step.
   count = await elementCount()
   await kit.getByTestId('ribbon-tab-Insert').click()
-  await kit.getByTestId('board-control-template.open').click()
-  await until(async () => (await kit.getByTestId('board-templates').count()) === 1)
-  await kit.getByTestId('board-template-kanban').click()
+  await kit.getByTestId('board-control-preset.open').click()
+  await until(async () => (await kit.getByTestId('board-presets').count()) === 1)
+  await kit.getByTestId('board-preset-kanban').click()
   await kit.getByTestId('ribbon-tab-Edit').click()
   await until(async () => (await elementCount()) === count + 14)
   await until(async () => (await selected()).length === 1)
   const kanbanFrame = (await selected())[0]
-  step('a template is placed whole, its outer frame selected', (await elementCount()) === count + 14 && (await board((id) => document.querySelector(`[data-id="${id}"]`)?.getAttribute('data-kind'), kanbanFrame)) === 'frame', `${(await elementCount()) - count} elements, selected ${JSON.stringify(await selected())}`)
+  step('a preset is placed whole, its outer frame selected', (await elementCount()) === count + 14 && (await board((id) => document.querySelector(`[data-id="${id}"]`)?.getAttribute('data-kind'), kanbanFrame)) === 'frame', `${(await elementCount()) - count} elements, selected ${JSON.stringify(await selected())}`)
   await page.keyboard.press(`${mod}+z`)
   await until(async () => (await elementCount()) === count)
-  step('one undo takes the template away', (await elementCount()) === count)
+  step('one undo takes the preset away', (await elementCount()) === count)
 
   // 10. The pan budget: 5,000 elements on a new page, panned for 120 frames.
   const before5000 = await elementCount()

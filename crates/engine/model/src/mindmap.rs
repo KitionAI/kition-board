@@ -699,7 +699,7 @@ fn tree_node_size(text: &str, root: bool) -> Size {
 /// Makes a whole mind map on `page` from a tree (`items`: each node's text and parent, an index
 /// before it; the first is the root), growing right, laid out by the map's own layout, centred at
 /// `at` (else right of the page's content, or near the corner of an empty page): the root as the
-/// mindmap template's (gray on purple), each branch of the root in the next of the branch colours
+/// mindmap preset's (gray on purple), each branch of the root in the next of the branch colours
 /// and what is below it in its colour. One transaction (the caller's command).
 pub fn add_tree(model: &BoardModel, tx: &mut Tx<'_>, page: &PageView, items: &[(String, Option<usize>)], at: Option<Point>) -> Result<AddedMap> {
     let direction = "right";

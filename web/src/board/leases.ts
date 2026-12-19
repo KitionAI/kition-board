@@ -122,7 +122,7 @@ export function boardScope(view: BoardView | undefined, active: string | null, c
     const copiesFrame = command === 'edit.duplicate' && Array.isArray(params.ids) &&
       params.ids.some(id => view?.withDescendants(id).some(child => view.elements.get(child)?.kind === 'frame'))
     if ((command === 'element.add' && createsFrame(params.elements)) || (command === 'edit.paste' && createsFrame(payload?.elements)) ||
-        copiesFrame || (command === 'template.insert' && params.template !== 'mindmap') ||
+        copiesFrame || (command === 'diagram.addPreset' && params.preset !== 'mindmap') ||
         (command === 'diagram.import' && params.format === 'mermaid' && /^\s*subgraph\b/im.test(String(params.text)))) scopes.add(order(page))
   }
   const keys = [...scopes].sort()

@@ -55,7 +55,7 @@ const CONNECTOR_LABEL_SIZE: f64 = 14.0;
 const CONNECTOR_LABEL_WEIGHT: u16 = 500;
 const CONNECTOR_LABEL_WRAP: f64 = 200.0;
 /// How far right of the page's content a diagram goes when `at` is absent, and where on an empty
-/// page (as `template.insert`).
+/// page (as `diagram.addPreset`).
 pub(crate) const BESIDE: f64 = 80.0;
 pub(crate) const EMPTY_CORNER: f64 = 40.0;
 /// The room a frame keeps around a layout it holds.
@@ -270,7 +270,7 @@ pub fn connector_label(text: &str, font_size: Option<f64>, family: Option<&str>)
     Size::new(wide + 12.0, lines.len().max(1) as f64 * style.line_height() + 6.0)
 }
 
-/// A node's colours by its shape, as the flowchart template colours them: a decision yellow on
+/// A node's colours by its shape, as the flowchart preset colours them: a decision yellow on
 /// orange, a start or end green, a step blue.
 pub(crate) fn colors(shape: &str) -> (&'static str, &'static str) {
     match shape {

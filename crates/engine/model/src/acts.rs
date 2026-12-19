@@ -14,7 +14,7 @@ const PART: &[EditorState] = &[EditorState::Part];
 /// The editor state command `id` reads besides its parameters.
 pub fn reads(id: &str) -> &'static [EditorState] {
     match id {
-        "element.add" | "edit.paste" | "frame.add" | "stroke.add" | "connector.add" | "card.add" | "image.insert" | "template.insert"
+        "element.add" | "edit.paste" | "frame.add" | "stroke.add" | "connector.add" | "card.add" | "image.insert" | "diagram.addPreset"
         | "file.export" | "diagram.add" | "diagram.import" | "layout.apply" => PART,
         _ => &[],
     }
@@ -90,7 +90,7 @@ pub fn objects(id: &str) -> &'static [&'static str] {
         "mindmap.move" => &["parent", "before"],
         "page.add" => &["before"],
         "page.move" => &["page", "before"],
-        "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.activate"
+        "stroke.add" | "diagram.addPreset" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.activate"
         | "diagram.add" | "diagram.import" | "layout.apply" => &["page"],
         "file.export" => &["frame"],
         "file.render" => &["target.frame", "target.objectId"],
@@ -133,7 +133,7 @@ pub fn object_types(id: &str) -> &'static [(&'static str, &'static [&'static str
         "edit.paste" => PASTE_TYPES,
         "comment.add" => COMMENT_ANCHOR_TYPES,
         "comment.move" => COMMENT_ANCHOR_TYPES,
-        "stroke.add" | "template.insert" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.activate"
+        "stroke.add" | "diagram.addPreset" | "card.add" | "image.insert" | "page.rename" | "page.duplicate" | "page.delete" | "page.activate"
         | "diagram.add" | "diagram.import" => &[("page", &["Page"])],
         _ => match targets(id) {
             Some("ids") => &[("ids", &["Element"])],
