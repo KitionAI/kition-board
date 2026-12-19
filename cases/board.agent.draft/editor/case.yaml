@@ -2,7 +2,7 @@ format: 1
 id: board.agent.draft/editor
 feature: board.agent.draft
 intent: >-
-  In the editor, through the development host (`?replica=1&checkpoints=1`, the sample board): the
+  In the editor, through the development host (`?kdm-state=1&checkpoints=1`, the sample board): the
   person adds a page; an agent drafts a shape on the first page (`ai/run` on the draft); the
   draft's comparison (`draft/compare`) lists the shape and the board does not hold it; the person
   renames the new page meanwhile; the person accepts the draft (`draft/merge`, the agent's origin):

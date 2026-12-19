@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { agentSteps, identities, pageIdentities } from './agent-ids.mjs'
 import { open } from './hand/harness.mjs'
 
-const h = await open(process.argv[2], 'modes=classic&locale=en-US&replica=1&live=1&leases=1&presence=1')
+const h = await open(process.argv[2], 'modes=classic&locale=en-US&kdm-state=1&live=1&leases=1&presence=1')
 const { page, kit, board, until } = h
 const ada = { principal: 'peer-ada', name: 'Ada', color: '#bd4776' }
 const shape = x => ({ kind: 'shape', text: 'Team', frame: { x, y: 200, width: 150, height: 80 } })

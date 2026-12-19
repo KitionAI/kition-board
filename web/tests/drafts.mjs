@@ -1,5 +1,5 @@
 // An agent's draft and a restored version in the editor (Kit UI protocol sections 7d and 7m),
-// through the development host with the KDM state and checkpoints kept (`?replica=1&checkpoints=1`)
+// through the development host with the KDM state and checkpoints kept (`?kdm-state=1&checkpoints=1`)
 // and the sample board (case board.agent.draft/editor):
 // a. the person adds a page; the agent drafts a shape on the first page; the draft's comparison
 //    lists the shape and the board does not show it; the person renames the new page meanwhile; the
@@ -57,7 +57,7 @@ const redo = () => kit.getByTestId('board-redo').click()
 let failures = 0
 
 try {
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?modes=classic&locale=en-US&replica=1&checkpoints=1`)
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?modes=classic&locale=en-US&kdm-state=1&checkpoints=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   await until(async () => (await shown()).length > 0, 'the canvas draws the sample board')
   const first = (await inspect()).page

@@ -1,6 +1,6 @@
 // The board on the host's stored KDM state (kition-sdk Kit UI protocol 7; a `.kboard` holds the
 // content, not its history): node tests/history.mjs [chromium|webkit]. Opens the sample board under
-// the development host with the KDM state store on (`?replica=1`), adds a page (a person's edit),
+// the development host with the KDM state store on (`?kdm-state=1`), adds a page (a person's edit),
 // saves, finds the KDM state stored, and reloads the document as its save left it (`devHost.reload()`,
 // which hands the stored KDM state back); then opens the same file alone (`devHost.open`).
 // Not asserted yet: Undo of an edit made before the reload. The KDM's undo histories live in the
@@ -56,7 +56,7 @@ const reopened = async (reopen) => {
 }
 
 try {
-  await page.goto(`${origin}/dev.html?modes=classic&replica=1`)
+  await page.goto(`${origin}/dev.html?modes=classic&kdm-state=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   const frame = await (await page.$('#kit')).contentFrame()
   await frame.waitForFunction(() => window.kitBoard != null, null, { timeout: 60000 })
