@@ -88,7 +88,7 @@ fn reattaching_a_detached_end_clears_the_dangling_binding() {
 /// A board card stores no document id of its target (KitLinks LR4, document-data A7: the path
 /// decides), and a card on an existing board reports no card-target diagnostic.
 #[test]
-fn a_card_on_the_board_it_was_made_for_is_not_changed() {
+fn a_card_stores_its_targets_path_alone_and_reports_no_target_diagnostic() {
     let _lending = LENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let lent = std::env::temp_dir().join(format!("kition-board-changed-{}", std::process::id()));
     std::fs::create_dir_all(&lent).unwrap();
