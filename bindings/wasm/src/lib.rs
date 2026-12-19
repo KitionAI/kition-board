@@ -126,6 +126,25 @@ fn check_name(name: &str) -> Result<(), String> {
 }
 
 /// A new board's title: the file name without its folder and extension.
+/// `bytes` with no comment thread in its embedded KDM state (the content, no history): a thread is
+/// beside the board's content, so nothing else changes.
+fn without_comments(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let Some(embedded) = file::embedded_kdm_state(bytes).map_err(|error| error.to_string())? else { return Ok(bytes.to_vec()) };
+    let mut kdm_state =
+        kition_kit::kdm::KdmState::load(kition_board_kdm::schema(), &embedded, ActorId::random()).map_err(|error| error.to_string())?;
+    let threads = kition_kit::kdm::comment::threads(&kdm_state).map_err(|error| error.to_string())?;
+    if threads.is_empty() {
+        return Ok(bytes.to_vec());
+    }
+    kdm_state
+        .transact(&Origin::system("template.instantiate"), |tx| {
+            threads.iter().try_for_each(|thread| kition_kit::kdm::comment::delete_thread(tx, &thread.id))
+        })
+        .map_err(|error| error.to_string())?;
+    let content = kdm_state.content_snapshot().map_err(|error| error.to_string())?;
+    file::replace_kdm_state(bytes, &content).map_err(|error| error.to_string())
+}
+
 fn title_of(name: &str) -> String {
     let stem = std::path::Path::new(name).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     if stem.trim().is_empty() { "Board".to_owned() } else { stem }
@@ -482,6 +501,28 @@ impl KitDocument for BoardDocument {
         let size = kition_board_kdm::Size::new(f64::from(width), f64::from(height));
         let kdm_state = kition_board_kdm::create_kdm_state(&title_of(name), Some(size), ActorId::random(), &Origin::system("create"))?;
         Self::attach(kdm_state, None)
+    }
+
+    /// A `.kboard` embeds the document's KDM state: a copy of it under a new internal id with no
+    /// history (`KitTemplates 1.0` TI1), by the container functions `file.identity` uses
+    /// (`kition_board::BoardFiles`), so the page and the headless executable fork alike.
+    fn fork_file(bytes: &[u8], _format: &str) -> Result<Vec<u8>, String> {
+        kition_kit::session::fork_embedded(bytes, kition_board_kdm::schema(), file::embedded_kdm_state, file::replace_kdm_state)
+    }
+
+    /// A board made from a template (`KitTemplates 1.0` TI4, TI5): the comment threads the template
+    /// holds are left out unless `params.comments` keeps them. A `.kboard` keeps no times, revision or
+    /// properties, and is no template format, so the rest is the bytes as they are.
+    fn instantiate_format(
+        bytes: &[u8],
+        format: &str,
+        params: &kition_kit::template::InstantiateFormatParams,
+    ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
+        let mut instantiated = kition_kit::template::InstantiatedFormat::unchanged(bytes, format);
+        if params.comments.is_drop() {
+            instantiated.bytes = without_comments(bytes)?;
+        }
+        Ok(instantiated)
     }
 
     fn width(&self) -> u32 {
