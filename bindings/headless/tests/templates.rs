@@ -59,7 +59,7 @@ fn boards_instantiate_as_templates_by_the_rules() {
     let templates = [Template::new("plan.kboard", plan()), Template::new("review.kboard", reviewed()).comments(1)];
     let kit = || {
         let info = KitInfo::from_manifest(MANIFEST, kition_board_kit::SANDBOXED, kition_board_kit::EDITOR_STATE).unwrap();
-        Headless::<BoardDocument>::with_kdm_state_port(info).with_file_identity(FileIdentity::Embedded(Arc::new(BoardFiles)))
+        Headless::<BoardDocument>::with_kdm_state_port(info).with_file_identity(FileIdentity::Embedded(Arc::new(BoardFiles))).with_document_data()
     };
     if let Err(failures) = template_ready::check(MANIFEST, &templates, &Probe, kit) {
         panic!("template.instantiate breaks the rules:\n{}", failures.join("\n"));
