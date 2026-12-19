@@ -18,12 +18,6 @@
     "fixture": "check-dangling-binding.kboard"
   },
   {
-    "code": "board.card-target-changed",
-    "severity": "warning",
-    "summary": "A board card's path now holds another board than the one it was made for (the docId it stored differs from the file's).",
-    "fixture": "check-card-target-changed.kboard"
-  },
-  {
     "code": "board.label-overflow",
     "severity": "warning",
     "summary": "A shape's label does not fit the part of its shape a label may use, with the engine's fonts.",

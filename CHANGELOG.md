@@ -4,6 +4,10 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A card's target names the host's `fileId` (a hint within that host; the path decides), not the target's `docId`: `CardTarget.docId` is now `fileId`, with no alias, and `card.add` stores no document id of a board it points at. The `board.card-target-changed` check and its fixture are gone, since nothing is left to compare.
+- A comment keeps the people it mentions: the `Comment` type has the shared `mentions` field (KitCommon CM-C13).
+- The comment commands apply the one permission rule by the person's role (KitCommon CM-C12, `KitSession::comment_caller`).
+
 ## 0.2.6
 
 - Changes since 0.2.5.

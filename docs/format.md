@@ -80,7 +80,7 @@ drawn:
 A **card** (`card`), told apart by `kind`: a workspace file, or a web address:
 
 ```json
-{ "kind": "note", "target": { "path": "../plans/Roadmap.md", "docId": "<document id>" }, "view": { "heading": ["Plan", "Risks"] } }
+{ "kind": "note", "target": { "path": "../plans/Roadmap.md", "fileId": "<the host's file id>" }, "view": { "heading": ["Plan", "Risks"] } }
 { "kind": "link", "url": "https://kition.ai", "title": "Kition" }
 ```
 
@@ -160,6 +160,7 @@ tool id `comment:` + `$id`.
 | `author` | string |  |  |
 | `body` | text | plain text |  |
 | `created` | string |  | optional |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -291,7 +292,7 @@ The workspace file a card shows.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `path` | string |  | required | The file's path, relative to the board's folder or rooted with `/`; never a host path or a URI. |
-| `docId` | string |  |  | The target document's id, when known, so a host can follow a moved target. |
+| `fileId` | string |  |  | The file id the host that wrote the card gives the target, when known: only a hint within that host, to follow a target it renamed or moved while the board was closed. The path decides. |
 
 ### `End`
 
@@ -314,6 +315,7 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 
 ## Not yet described
 

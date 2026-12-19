@@ -605,7 +605,7 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     );
     assert_eq!(element(&doc, &note_id).text, "The plan");
     let map = run(&mut doc, "card.add", json!({ "file": "plans/Map.kboard", "frame": { "x": 0, "y": 400, "width": 320, "height": 200 } }));
-    assert_eq!(element(&doc, &ids(&map)[0]).card.unwrap()["target"]["docId"], json!(BoardDocument::open("Map.kboard", &other).unwrap().doc_id()));
+    assert_eq!(element(&doc, &ids(&map)[0]).card.unwrap()["target"], json!({ "path": "plans/Map.kboard" }), "no document id of the target (LR4)");
     fails(&mut doc, "card.add", json!({ "file": "plans/Self.kboard" }), "invalid-params: a board card cannot show the board it is on");
     let link = run(&mut doc, "card.add", json!({ "url": "https://kition.ai", "title": "Kition" }));
     assert_eq!(element(&doc, &ids(&link)[0]).card.unwrap(), json!({ "kind": "link", "url": "https://kition.ai", "title": "Kition" }));
@@ -659,9 +659,9 @@ fn cards_read_workspace_files_through_the_host_and_pictures_name_assets() {
     assert_eq!(doc.assets().len(), 2);
 
     kition_kit::host::set_root(None);
-    // A host that lends nothing still gets its card, without a docId.
+    // A host that lends nothing still gets its card, with its path alone.
     let unlent = run(&mut doc, "card.add", json!({ "file": "plans/Map.kboard" }));
-    assert!(element(&doc, &ids(&unlent)[0]).card.unwrap()["target"].get("docId").is_none());
+    assert_eq!(element(&doc, &ids(&unlent)[0]).card.unwrap()["target"], json!({ "path": "plans/Map.kboard" }));
     let _ = std::fs::remove_dir_all(root);
 }
 

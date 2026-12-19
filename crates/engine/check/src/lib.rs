@@ -1,7 +1,7 @@
 //! `kition-board-check`: `board_check` (design note 5.3), what is wrong with a board, so an
 //! agent can check its own work and a host can show it (KHP 202612 A21, A38).
 //!
-//! Twelve codes, errors first. The catalogue with a trigger fixture per code is
+//! Eleven codes, errors first. The catalogue with a trigger fixture per code is
 //! `agent/checks.json`; the fixtures are in `conformance/`.
 //!
 //! | Code | Severity | Fix |
@@ -9,7 +9,6 @@
 //! | `board.card-target-missing` | error | `card.setTarget` |
 //! | `board.image-no-asset` | error | `image.insert` |
 //! | `board.dangling-binding` | error | `connector.bind` |
-//! | `board.card-target-changed` | warning | `card.setTarget` |
 //! | `board.label-overflow` | warning | `element.transform` |
 //! | `board.overlapping-label` | warning | `element.transform` |
 //! | `board.overlap` | warning | `arrange.distribute` |
@@ -25,9 +24,8 @@
 //! `board.image-no-asset` reports a picture whose `image` names no asset the host keeps (it is
 //! missing or not a `kition-asset:<sha256>` reference): the bytes are the host's, so the engine
 //! cannot tell whether the host has them, only whether the picture names them.
-//! `board.card-target-changed` compares the `docId` a board card stored with the one its target
-//! board's file names now; other targets' ids come only from the host (`links/resolve`), which
-//! gives them to no engine yet, so they are not checked. `board.dangling-binding` reports the
+//! A card stores no document id of its target (KitLinks LR4, document-data A7: the path decides),
+//! so there is nothing to compare a target with. `board.dangling-binding` reports the
 //! current state and, through [`check_opened`], the ends a file had dangling that opening detached.
 //!
 //! The flow-chart rules (`missing-label`, `disconnected-node`, `outside-frame`, `overlapping-label`)
@@ -233,20 +231,14 @@ fn agent_words(model: &BoardModel, message: &str) -> String {
     out.join(" ")
 }
 
-/// A card whose target the host says does not exist, or (a board card) whose path now holds
-/// another board than the one the card was made for.
+/// A card whose target the host says does not exist.
 fn card_target(element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
     let Some(card) = element.card.as_ref() else { return };
     if card.get("kind").and_then(Value::as_str) == Some("link") {
         return;
     }
     let Some(path) = card.get("target").and_then(|target| target.get("path")).and_then(Value::as_str) else { return };
-    let size = kition_kit::host::size(path);
-    if let Ok(size) = size {
-        target_changed(element, card, path, size, part, out);
-        return;
-    }
-    let Err(error) = size else { return };
+    let Err(error) = kition_kit::host::size(path) else { return };
     let lower = error.to_ascii_lowercase();
     // Only "not found" means missing; no lent files or no right to read means unknown (3.3).
     if lower.contains("not found") || lower.contains("notfound") || lower.contains("no such file") {
@@ -254,31 +246,6 @@ fn card_target(element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
             "board.card-target-missing",
             Severity::Error,
             format!("The card points at {path}, which does not exist."),
-            part,
-            element.id.as_str(),
-            Some(("card.setTarget", json!({ "id": element.id.as_str() }))),
-        ));
-    }
-}
-
-/// The most bytes of a target board the check reads to learn its `docId`.
-const MAX_TARGET_BYTES: u64 = 512 * 1024 * 1024;
-
-/// `board.card-target-changed`: the card stored its target's `docId` (KitModel M7) and the file
-/// at the path names another. Only a board names its `docId` in its own file (`meta.json`); for
-/// other targets the id would come from the host (KitLinks LR4 `links/resolve`), which does not
-/// give it to the engine, so they are not checked.
-fn target_changed(element: &Element, card: &Value, path: &str, size: u64, part: &str, out: &mut Vec<Diagnostic>) {
-    let Some(stored) = card.get("target").and_then(|target| target.get("docId")).and_then(Value::as_str) else { return };
-    if card.get("kind").and_then(Value::as_str) != Some("board") || size > MAX_TARGET_BYTES {
-        return;
-    }
-    let Some(now) = kition_kit::host::read(path).ok().and_then(|bytes| kition_board_kdm::file::doc_id_of(&bytes)) else { return };
-    if now != stored {
-        out.push(diagnostic(
-            "board.card-target-changed",
-            Severity::Warning,
-            format!("The card was made for the board {stored}, but {path} now holds the board {now}."),
             part,
             element.id.as_str(),
             Some(("card.setTarget", json!({ "id": element.id.as_str() }))),

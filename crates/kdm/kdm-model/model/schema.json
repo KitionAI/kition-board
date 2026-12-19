@@ -142,7 +142,7 @@
       }
     },
     "CommentThread": { "toolId": { "field": "$id", "prefix": "thread:" }, "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
-    "Comment": { "toolId": { "field": "$id", "prefix": "comment:" }, "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string", "optional": true } } }
+    "Comment": { "toolId": { "field": "$id", "prefix": "comment:" }, "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string", "optional": true }, "mentions": { "kind": "json", "type": "kdm.CommentMentions", "optional": true } } }
   },
   "definitions": {
     "Point": {
@@ -233,7 +233,7 @@
       "description": "The workspace file a card shows.",
       "members": {
         "path": { "kind": "string", "description": "The file's path, relative to the board's folder or rooted with `/`; never a host path or a URI." },
-        "docId": { "kind": "string", "optional": true, "description": "The target document's id, when known, so a host can follow a moved target." }
+        "fileId": { "kind": "string", "optional": true, "description": "The file id the host that wrote the card gives the target, when known: only a hint within that host, to follow a target it renamed or moved while the board was closed. The path decides." }
       }
     }
   }

@@ -449,10 +449,10 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   /**
    * Runs a card command on a workspace file the person picked (`picked`, the host's workspace path;
    * `params.file` its path from the board's folder): the file's bytes are lent to the engine under
-   * that name for the run (a card on a board keeps its docId), and the command runs through the
-   * session. kit-editor's `run` lends file parameters through KitFiles handles only, which a host
-   * picking workspace paths (`host.pick`) does not give; a file that cannot be read still makes its
-   * card, with its target's state unknown.
+   * that name for the run (so a board card that would show the board it is on is refused), and the
+   * command runs through the session. kit-editor's `run` lends file parameters through KitFiles
+   * handles only, which a host picking workspace paths (`host.pick`) does not give; a file that
+   * cannot be read still makes its card, with its target's state unknown.
    */
   const runOnFile = useCallback(
     async (command: string, params: Record<string, unknown>, picked: string) => {

@@ -2,7 +2,8 @@
 //! `image.insert`, `image.setAlt`, `link.retarget`.
 //!
 //! A card points at a workspace file (`target.path`, relative to the board's folder or rooted with
-//! `/`, plus the target's `docId` when known) or a web address. A picture names an asset the host
+//! `/`, plus the host's `fileId` of it when the host gives one; never the target's KDM `docId`) or a
+//! web address. A picture names an asset the host
 //! keeps (`kition-asset:<sha256>`, `kition_board_kdm::asset`): the editor puts the bytes in the
 //! host's store (`asset.put`) and inserts the reference; the board never holds the bytes.
 //! Files are read only through the host's lent files (`kition_kit::host`); a host that lends
@@ -73,14 +74,11 @@ fn card_value(ctx: &Ctx<'_>, params: &Value, title: Option<&str>) -> Result<Valu
             };
             let mut target = Map::new();
             target.insert("path".into(), json!(path));
-            if kind == "board" {
-                // A board card never shows the board it is on; the target's docId comes from its file.
-                if let Some(doc_id) = board_doc_id(&path) {
-                    if doc_id == ctx.doc_id {
-                        return Err(invalid("a board card cannot show the board it is on"));
-                    }
-                    target.insert("docId".into(), json!(doc_id));
-                }
+            // A board card never shows the board it is on (the target's file names this board's KDM
+            // state). The card stores no document id of its target (KitLinks LR4, document-data
+            // A7): the path decides, and `fileId` is only the host's.
+            if kind == "board" && board_doc_id(&path).is_some_and(|doc_id| doc_id == ctx.doc_id) {
+                return Err(invalid("a board card cannot show the board it is on"));
             }
             let mut card = json!({ "kind": kind, "target": Value::Object(target) });
             if let Some(view) = view {
@@ -113,7 +111,8 @@ fn kind_static(kind: &str) -> &'static str {
     ["note", "table", "board", "file", "link"].into_iter().find(|known| *known == kind).unwrap_or("file")
 }
 
-/// The `docId` a `.kboard` file names, when the host lends it.
+/// The `docId` a `.kboard` file's KDM state has, when the host lends the file: only to tell a card
+/// pointing at the board it is on, never stored.
 pub fn board_doc_id(path: &str) -> Option<String> {
     let size = kition_kit::host::size(path).ok()?;
     if size > 512 * 1024 * 1024 {
@@ -219,7 +218,7 @@ pub fn image_set_alt(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Res
 }
 
 /// `link.retarget { from, to }` (KitLinks LK2): cards whose target is `from`, or inside the
-/// folder `from`, point at `to` instead; `docId`, `view` and the caption stay. Idempotent.
+/// folder `from`, point at `to` instead; `fileId`, `view` and the caption stay. Idempotent.
 pub fn retarget(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Value> {
     let from = check_path(params::string(params, "from")?)?;
     let to = check_path(params::string(params, "to")?)?;

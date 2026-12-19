@@ -198,4 +198,4 @@ the target as it is draws that element on its page.
   `frame`.
 - `board.dangling-binding`: a connector end names an element that is gone. `connector.bind`.
 - `board.missing-label`, `board.empty-frame`, `board.card-target-missing`,
-  `board.card-target-changed`, `board.image-no-asset`: the diagnostic's `fix` names the command.
+  `board.image-no-asset`: the diagnostic's `fix` names the command.

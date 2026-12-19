@@ -601,7 +601,7 @@ features:
     priority: P1
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
-    paths: [crates/engine/model/src/comments.rs, crates/engine/model/src/premises.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/clock.rs, bindings/wasm/tests/comments.rs, web/src/App.tsx, web/src/board/comments.ts, web/src/board/leases.ts, web/src/canvas/CommentPins.tsx, web/src/canvas/CanvasMenu.tsx, web/src/canvas/SelectionBar.tsx, web/src/canvas/TextEditor.tsx, web/tests/comments.mjs, web/tests/comments-by-hand.mjs, kit.json]
+    paths: [crates/engine/model/src/comments.rs, crates/engine/model/src/premises.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/comments.rs, web/src/App.tsx, web/src/board/comments.ts, web/src/board/leases.ts, web/src/canvas/CommentPins.tsx, web/src/canvas/CanvasMenu.tsx, web/src/canvas/SelectionBar.tsx, web/src/canvas/TextEditor.tsx, web/tests/comments.mjs, web/tests/comments-by-hand.mjs, kit.json]
     gap: "A thread is on elements or a point of a page, not on a range of an element's text (words selected in a text box are its quote); pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
     cases: [board.review.comments/threads, regressions/issue-comment-navigation, board.review.comments/editor, board.review.comments/by-hand, board.review.comments/quote, regressions/issue-commenter-reopen]
     since: "2026-12-03"

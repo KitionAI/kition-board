@@ -270,7 +270,7 @@ Only what identifies and describes the content: no time, no per-save counter, no
 - **Open with the stored KDM state** (`openWithKdmState(name, bytes, snapshot, blobs)`, `blobs` empty: a board has none; `kition_kit::session::take_file`, the contract of kition-sdk's `KitModel.openKdmState`): the stored KDM state, with the file taken into it. When both hold the same state (the usual case), the stored KDM state opens as it is. Otherwise (the file was edited elsewhere, or the store is older) the file's state is written over the stored KDM state as one `system` transaction labelled `import`, keyed by object id: objects only the file has are created under their ids, differing fields set (`kition_kit::session::write_state`: text by character and mark, lists by item), objects the file lacks deleted. A file of another document, or a stored KDM state that does not open, opens as the file alone.
 - **Crash safety:** the host writes atomically (temp file + rename); the engine never edits the file in place.
 - **External changes** (`reconcile_reread`): a file changed on disk while open is taken into the live KDM state as in "open with the stored KDM state" (nothing when the states are equal, else its state as one `system` `import` transaction), keeping the undo histories and the page the editor shows.
-- **Identity and forks** (Kit Process Protocol 5.6, KitModel M7a; `kition_board_kdm::file::embedded_kdm_state` and `replace_kdm_state`, served as `file.identity` and `file.fork`): the file embeds its KDM state as its content, so a byte copy is the same document. Its identity is the docId of `content.json` (`meta.json`'s copy must agree, or the file is damaged); an empty file has none. A fork writes the content of the SDK's copy under a new docId as `content.json`, `meta.json`'s `docId` set to the copy's; unknown entries are kept. Cards' `target.docId` name other documents and stay as they are.
+- **Identity and forks** (Kit Process Protocol 5.6, KitModel M7a; `kition_board_kdm::file::embedded_kdm_state` and `replace_kdm_state`, served as `file.identity` and `file.fork`): the file embeds its KDM state as its content, so a byte copy is the same document. Its identity is the docId of `content.json` (`meta.json`'s copy must agree, or the file is damaged); an empty file has none. A fork writes the content of the SDK's copy under a new docId as `content.json`, `meta.json`'s `docId` set to the copy's; unknown entries are kept. Cards' `target.fileId`, a host's hint, stays as it is.
 
 ### 2.4 Limits and damaged files (Q7, E2)
 
@@ -307,7 +307,7 @@ Zip round trip (open → save → open gives the same `state_json`, M15); an unc
 ```json
 {
   "kind": "note",
-  "target": { "path": "../plans/Roadmap.md", "docId": "8c1e…" },
+  "target": { "path": "../plans/Roadmap.md", "fileId": "f_93a1…" },
   "view": { "heading": ["Plan", "Risks"] }
 }
 ```
@@ -316,7 +316,7 @@ Zip round trip (open → save → open gives the same `state_json`, M15); an unc
 | --- | --- | --- |
 | `kind` | `note` \| `table` \| `board` \| `file` \| `link` | set at creation from the target's extension (`.md`/`.markdown` → `note`, `.ktable` → `table`, `.kboard` → `board`, else `file`) unless given; `card.setTarget` may change it |
 | `target.path` | string | relative to the board's folder, or root-anchored with a leading `/`, by the lent-path rules (`kition_kit::host::resolve_lent_path`, KHP-0005 HC-P2); never absolute, never a host URI. Absent for `link` |
-| `target.docId` | string, optional | the target's M7 `docId` when known; lets a host follow a target moved while the board was closed (LK7) |
+| `target.fileId` | string, optional | the file id the host that wrote the card gives the target, when it gives one: only a hint within that host, to follow a target it renamed or moved while the board was closed; the path decides (KitLinks LR4). Never the target's KDM `docId` (document-data A7); the engine writes none |
 | `view` | object, optional | where in the target: `heading` (path) and `blockId` for notes; the KHP-0004 A24 `target` shape (`page`, `object`, `range`) for tables and boards |
 | `title` | string, optional | `link` cards: the person's title (kits have no network, so there is no unfurl) |
 | `url` | string, optional | `link` cards only; `http`, `https`, `mailto` schemes; anything else is refused at `card.add` |
@@ -330,17 +330,16 @@ The engine knows a target's state from a lent `host::size` on the handle (headle
 | State | `board_check` |
 | --- | --- |
 | resolved, readable | — |
-| a board card's stored `docId` differs from the one its target board's file names now | `board.card-target-changed` (warning; fix `card.setTarget`) |
 | the host says the target does not exist | `board.card-target-missing` (error; fix `card.setTarget` or `edit.delete`) |
 | the host lends no files, or the reader has no right to read | **no diagnostic**: the reader cannot tell missing from unreadable, and an error for every co-editor without the file would be noise |
 
-Other targets' `docId`s come only from the host (`links/resolve`), which gives them to no engine, so `board.card-target-changed` checks board cards only.
+A card stores no document id of its target, so nothing tells a card that its path now holds another file than the one it was made for: the path decides (KitLinks LR4).
 
 ### 3.4 Insertion and rename
 
 - **Insert:** the editor's card tool places a file or link card and runs `card.add`.
 - **Agent:** `board_run card.add { page, file: <file, access read>, kind?, view?, frame? }` (A28 typed parameter) or `{ url, title? }`.
-- **Rename and move:** the host's `link.retarget { from, to }` on the board (KHP-0005 LK2) rewrites `card.target.path` of matching cards in one transaction, keeps `docId`, `view` and caption; idempotent.
+- **Rename and move:** the host's `link.retarget { from, to }` on the board (KHP-0005 LK2) rewrites `card.target.path` of matching cards in one transaction, keeps `fileId`, `view` and caption; idempotent.
 
 ### 3.5 Previews in the page
 
@@ -465,7 +464,7 @@ Conventions: every command has an id, title, menu path or none, shortcut or none
 | Links | `link.retarget` | `{ from, to }` | KHP-0005 LK2; host-run with origin `system` |
 | Comments | `comment.list` | `{ resolved?, author? }` → `{ threads: [{ id, anchor, resolved, comments, orphaned? }] }` | `mutates: false`; `anchor.page` is where a thread shows now (its first element's page), `orphaned` when its elements or page are gone |
 | | `comment.add` | `{ anchor, body, author?, name?, created? }` → `{ thread, comment }` | anchor on elements of one page or a point of a page (1.2); written as the caller (`author` only the page's own person names); `created` now by default (`kition_board_model::comments`) |
-| | `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete` | `{ id, ... }` | a reply; a comment's new text by its author only; resolved or open again; another anchor; one comment (the last takes the thread) or the whole thread. Each writes only comment threads: one undo step, never the board's content (`collaboration.comments.commands`) |
+| | `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete` | `{ id, ... }` | a reply; a comment's new text by its author only; resolved or open again; another anchor; one comment (the last takes the thread) or the whole thread. The one permission rule applies by the session's comment role (KitCommon CM-C12, `KitSession::comment_caller`, set by the editor with `setCommentRole`); `comment.add`, `comment.reply` and `comment.edit` take `mentions` (CM-C13), kept as the `Comment`'s `mentions`. Each writes only comment threads: one undo step, never the board's content (`collaboration.comments.commands`) |
 | Edit | `edit.undo`, `edit.redo` | `{ scope? }` | per person and per agent |
 
 The parameter schemas in `crates/engine/model/src/spec.rs` are the reference; this table summarises them.
@@ -483,7 +482,6 @@ Each code has a synthetic trigger file in `conformance/` and an entry in the pac
 | `board.card-target-missing` | error | card | `card.setTarget` |
 | `board.image-no-asset` | error | image | `image.insert` |
 | `board.dangling-binding` | error | connector | `connector.bind` |
-| `board.card-target-changed` | warning | card | `card.setTarget` |
 | `board.label-overflow` | warning | element | `element.resize` |
 | `board.overlapping-label` | warning | element | `element.move` |
 | `board.overlap` | warning | elements | `layout.distribute` |

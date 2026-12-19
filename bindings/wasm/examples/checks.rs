@@ -9,16 +9,12 @@
 //! case inputs copied from these boards are written by `inputs.rs`;
 //! `bindings/wasm/tests/committed_boards.rs` checks every committed board is what its writer makes.
 //!
-//! Three fixtures are written below the commands, since no command makes their state:
+//! Two fixtures are written below the commands, since no command makes their state:
 //! - `check-image-no-asset`: a picture whose `image` names a path instead of an asset the host
 //!   keeps (`kition-asset:<sha256>`).
 //! - `check-dangling-binding`: a connector end bound to an element that does not exist. Opening
 //!   the file detaches it (rule V6); `board_check` reports the end the file had dangling while it
 //!   stays detached. It is the one committed board a save after opening changes.
-//! - `check-card-target-changed`: a board card whose stored `docId` (KitModel M7, as KitLinks
-//!   `target.docId` stores it) is not the one the file at its path names. A conformance run puts
-//!   only the fixture in its workspace, so the card's path is the fixture itself: the path holds a
-//!   board, but another one than the card was made for.
 
 use std::collections::HashMap;
 
@@ -28,9 +24,6 @@ use kition_kit::KitDocument;
 use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin};
 use kition_kit::session::KitSessionDocument;
 use serde_json::{Value, json};
-
-/// A `docId` no board has: what the card in `check-card-target-changed` was made for.
-const OTHER_BOARD: &str = "0192f0a0-0000-7000-8000-00000000c0de";
 
 /// No `Board.size`: the board is framed by its content (`BoardDocument::create` with a zero size).
 pub const UNSIZED: (u32, u32) = (0, 0);
@@ -367,26 +360,6 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     let connector = created(&doc.execute("connector.add", json!({ "start": { "element": a }, "end": { "element": b } }))?);
                     write_raw(doc, &connector, "end", json!({ "point": [400, 40], "binding": { "target": "gone-element", "anchor": [0, 0.5] } }))?;
                     Ok(vec![a, b, connector])
-                },
-            )?,
-        ),
-        (
-            "check-card-target-changed.kboard",
-            board(
-                "Changed.kboard",
-                UNSIZED,
-                &Ids {
-                    doc: "01a168df-fc57-769e-af84-0106510a2fca",
-                    pages: &["01a168df-fc57-769e-af84-010758a2e10e"],
-                    elements: &["01a168df-fc57-769e-af84-0108453d4d85"],
-                },
-                |doc| {
-                    let made = created(
-                        &doc.execute("card.add", json!({ "file": "plans/Roadmap.md", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } }))?,
-                    );
-                    let card = json!({ "kind": "board", "target": { "path": "check-card-target-changed.kboard", "docId": OTHER_BOARD } });
-                    write_raw(doc, &made, "card", card)?;
-                    Ok(vec![made])
                 },
             )?,
         ),

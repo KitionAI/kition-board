@@ -85,7 +85,8 @@ fn reattaching_a_detached_end_clears_the_dangling_binding() {
     assert!(!doc.check().iter().any(|diagnostic| diagnostic.code == "board.dangling-binding"), "{:?}", doc.check());
 }
 
-/// A board card whose stored `docId` is the target's own is not reported as changed.
+/// A board card stores no document id of its target (KitLinks LR4, document-data A7: the path
+/// decides), and a card on an existing board reports no card-target diagnostic.
 #[test]
 fn a_card_on_the_board_it_was_made_for_is_not_changed() {
     let _lending = LENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -99,7 +100,7 @@ fn a_card_on_the_board_it_was_made_for_is_not_changed() {
     let made =
         doc.execute("card.add", serde_json::json!({ "file": "Target.kboard", "frame": { "x": 0, "y": 0, "width": 320, "height": 200 } })).unwrap();
     let card = doc.model().element(&kition_kit::kdm::ObjectId::from_string(made["id"].as_str().unwrap())).unwrap().card.clone().unwrap();
-    assert_eq!(card["target"]["docId"], serde_json::json!(target.doc_id()));
+    assert_eq!(card["target"], serde_json::json!({ "path": "Target.kboard" }), "no docId, no fileId from the engine");
     let codes: Vec<String> = doc.check().into_iter().map(|diagnostic| diagnostic.code).collect();
     kition_kit::host::set_root(None);
     let _ = std::fs::remove_dir_all(&lent);

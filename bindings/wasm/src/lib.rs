@@ -34,7 +34,6 @@ fn editor_only(command: &str) -> Option<&'static str> {
     kition_kit::schema::editor_only_text(entries.iter().map(|(key, instead)| (key.as_str(), instead.as_deref())), command)
 }
 
-mod clock;
 mod collab;
 mod context;
 mod files;
@@ -850,9 +849,10 @@ fn as_named(given: &Value, bare: &str) -> Option<String> {
 
 impl BoardDocument {
     /// A comment command (`kition_kit::comments`, the board's anchor): one transaction of the
-    /// caller, written as them, at the time of the page's clock.
+    /// caller, written as them, now, with the session's comment role (KitCommon CM-C12, which the
+    /// editor sets with `setCommentRole`).
     fn comment_write(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
-        let caller = kition_kit::comments::Caller::at(origin, clock::now());
+        let caller = self.session.comment_caller(origin);
         let anchors = kition_board_model::comments::BoardAnchors;
         let (value, damage) = self.session.execute(origin, |_, tx| kition_kit::comments::write(tx, command, params, &caller, &anchors))?;
         self.changed(&damage);
