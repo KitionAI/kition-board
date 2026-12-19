@@ -6,7 +6,7 @@
 //! - The session's own entries repair through `KitModel::validate` (`KitSession::settle`): an
 //!   agent's draft merged into a document edited meanwhile (data model 6.6, D1–D9) gives V3–V9,
 //!   the person's undo of a step an agent's later step builds on gives V2 (and its redo the page
-//!   back without dead entries), and a replica following the change log (the host's store, the
+//!   back without dead entries), and a KDM state following the change log (the host's store, the
 //!   editor page's) imports the merge with its repair and repairs nothing of its own. V1 does
 //!   not arise from a merge (a draft moving an element the document deleted collides, D6) and an
 //!   undo finds a list item where it is now, so V1 comes from files (and the reread of one).
@@ -20,7 +20,7 @@ mod common;
 use common::*;
 use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{End, file, root_id, schema};
-use kition_kit::kdm::{ActorId, Origin, Replica, Tx, Version};
+use kition_kit::kdm::{ActorId, KdmState, Origin, Tx, Version};
 use kition_kit::session::KitSession;
 use serde_json::{Value, json};
 
@@ -31,24 +31,24 @@ fn agent() -> Origin {
 /// `session`'s board as a file written elsewhere: saved as a `.kboard` without the session's
 /// repair, then opened (`file::open_file` repairs once). Opening changed the broken state, and a
 /// second repair writes nothing.
-fn opened_file(session: &Session) -> Replica {
-    let saved = file::save_file(session.replica(), None).unwrap();
-    let mut replica = file::open_file(&saved.bytes, ActorId::random()).unwrap().replica;
-    assert_ne!(replica.state_json().unwrap(), state(session), "opening the broken board repaired it");
-    assert!(!file::repair_once(&mut replica).unwrap(), "the repaired board needs no more repair");
-    replica
+fn opened_file(session: &Session) -> KdmState {
+    let saved = file::save_file(session.kdm_state(), None).unwrap();
+    let mut kdm_state = file::open_file(&saved.bytes, ActorId::random()).unwrap().kdm_state;
+    assert_ne!(kdm_state.state_json().unwrap(), state(session), "opening the broken board repaired it");
+    assert!(!file::repair_once(&mut kdm_state).unwrap(), "the repaired board needs no more repair");
+    kdm_state
 }
 
 /// `session`'s board opened from a file written elsewhere, as a session.
 fn repaired_and_settled(session: &Session) -> Session {
-    KitSession::from_replica(opened_file(session), Box::new(PictureCache::default())).unwrap()
+    KitSession::from_kdm_state(opened_file(session), Box::new(PictureCache::default())).unwrap()
 }
 
 /// The session's state needs no more repair: its own (after a merge, an undo or an import) was
 /// complete.
 fn settled(session: &Session) {
-    let mut replica = Replica::load(schema(), &session.snapshot().unwrap(), ActorId::random()).unwrap();
-    assert!(!file::repair_once(&mut replica).unwrap(), "the session's own repair left something to repair");
+    let mut kdm_state = KdmState::load(schema(), &session.snapshot().unwrap(), ActorId::random()).unwrap();
+    assert!(!file::repair_once(&mut kdm_state).unwrap(), "the session's own repair left something to repair");
 }
 
 /// An agent's draft of `session` (`KitSession::fork`) and the version it was made at.
@@ -64,7 +64,7 @@ fn agent_write<R>(session: &mut Session, f: impl FnOnce(&mut Tx<'_>) -> kition_k
 }
 
 /// Takes `draft`'s changes since `base` into `session` as the person accepting the agent's draft
-/// (`merge_changes`, which repairs the merged state). A replica that follows `session`'s change
+/// (`merge_changes`, which repairs the merged state). A KDM state that follows `session`'s change
 /// log takes the merge and its repair as they are and repairs nothing of its own; the result needs
 /// no more repair.
 fn merge(session: &mut Session, draft: &Session, base: &Version) {
@@ -88,8 +88,9 @@ fn a_healthy_board_writes_no_repair() {
         Ok(())
     });
     let before = a.version();
-    let mut replica = kition_kit::kdm::Replica::load(kition_board_kdm::schema(), &a.snapshot().unwrap(), kition_kit::kdm::ActorId::random()).unwrap();
-    assert!(!file::repair_once(&mut replica).unwrap());
+    let mut kdm_state =
+        kition_kit::kdm::KdmState::load(kition_board_kdm::schema(), &a.snapshot().unwrap(), kition_kit::kdm::ActorId::random()).unwrap();
+    assert!(!file::repair_once(&mut kdm_state).unwrap());
     a.undo().unwrap();
     a.redo().unwrap();
     assert_ne!(a.version(), before, "undo and redo wrote");
@@ -107,7 +108,7 @@ fn v1_drops_page_entries_naming_nothing() {
         Ok(())
     });
     let a = repaired_and_settled(&a);
-    assert_eq!(a.replica().list(&root_id(), "pages").unwrap().len(), 1);
+    assert_eq!(a.kdm_state().list(&root_id(), "pages").unwrap().len(), 1);
     assert_eq!(a.model().pages().len(), 1);
 }
 
@@ -124,7 +125,7 @@ fn v1_drops_element_entries_naming_nothing() {
     });
     let a = repaired_and_settled(&a);
     assert_eq!(listed(&a, &page).len(), 1);
-    assert!(listed(&a, &page).iter().all(|id| a.replica().exists(id)));
+    assert!(listed(&a, &page).iter().all(|id| a.kdm_state().exists(id)));
 }
 
 /// V2 (convergence finding 2): an element left on a deleted page is deleted, as the page deletion
@@ -144,9 +145,9 @@ fn v2_deletes_elements_left_on_a_deleted_page_with_their_children() {
         Ok(())
     });
     let a = repaired_and_settled(&a);
-    assert!(!a.replica().exists(&frame_id));
-    assert!(!a.replica().exists(&child));
-    assert!(a.replica().objects_of_type("Element").is_empty());
+    assert!(!a.kdm_state().exists(&frame_id));
+    assert!(!a.kdm_state().exists(&child));
+    assert!(a.kdm_state().objects_of_type("Element").is_empty());
 }
 
 /// V3: an element listed on two pages stays on the page whose id sorts first.
@@ -193,8 +194,8 @@ fn v4_clears_parents_that_are_gone_on_another_page_or_cannot_contain() {
         Ok(())
     });
     let a = repaired_and_settled(&a);
-    assert_eq!(a.replica().get(&child, "parent").unwrap(), Value::Null);
-    assert_eq!(a.replica().get(&plain, "parent").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(&child, "parent").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(&plain, "parent").unwrap(), Value::Null);
     assert_eq!(a.model().element(&child).unwrap().position, Some(kition_board_kdm::Point::new(10.0, 10.0)));
 }
 
@@ -215,7 +216,7 @@ fn v4_clears_a_parent_on_another_page() {
         Ok(())
     });
     let a = repaired_and_settled(&a);
-    assert_eq!(a.replica().get(&child, "parent").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(&child, "parent").unwrap(), Value::Null);
 }
 
 /// V5 (convergence finding 3): two frames nested in each other lose the cycle on the frame whose
@@ -235,8 +236,8 @@ fn v5_breaks_parent_cycles_on_the_smallest_id() {
     });
     let a = repaired_and_settled(&a);
     let (first, second) = if one < two { (&one, &two) } else { (&two, &one) };
-    assert_eq!(a.replica().get(first, "parent").unwrap(), Value::Null);
-    assert_eq!(a.replica().get(second, "parent").unwrap(), json!(first.as_str()));
+    assert_eq!(a.kdm_state().get(first, "parent").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(second, "parent").unwrap(), json!(first.as_str()));
 }
 
 /// V6: a binding to an element deleted since, or to one that cannot be bound, is dropped; the end
@@ -261,8 +262,8 @@ fn v6_drops_bindings_to_deleted_and_unbindable_elements() {
         Ok(())
     });
     let a = repaired_and_settled(&a);
-    let start = End::parse(&a.replica().get(&connector, "start").unwrap()).unwrap();
-    let end = End::parse(&a.replica().get(&connector, "end").unwrap()).unwrap();
+    let start = End::parse(&a.kdm_state().get(&connector, "start").unwrap()).unwrap();
+    let end = End::parse(&a.kdm_state().get(&connector, "end").unwrap()).unwrap();
     assert!(start.binding.is_none() && end.binding.is_none());
     assert_eq!(start.point, kition_board_kdm::Point::new(200.0, 125.0), "a deleted target leaves the stored point");
 }
@@ -284,8 +285,8 @@ fn v6_drops_a_binding_to_another_page_at_the_derived_point() {
         tx.list_insert(&two, "elements", 0, &target)?;
         Ok(())
     });
-    let replica = opened_file(&a);
-    let start = End::parse(&replica.get(&connector, "start").unwrap()).unwrap();
+    let kdm_state = opened_file(&a);
+    let start = End::parse(&kdm_state.get(&connector, "start").unwrap()).unwrap();
     assert!(start.binding.is_none());
     assert_eq!(start.point, kition_board_kdm::Point::new(200.0, 125.0));
 }
@@ -299,8 +300,8 @@ fn v7_clamps_anchors() {
         let target = add(tx, &page, shape(0.0, 0.0, 100.0, 100.0));
         Ok(add(tx, &page, connector_from(&target, [1.5, -0.25], [300.0, 300.0])))
     });
-    let replica = opened_file(&a);
-    let start = End::parse(&replica.get(&connector, "start").unwrap()).unwrap();
+    let kdm_state = opened_file(&a);
+    let start = End::parse(&kdm_state.get(&connector, "start").unwrap()).unwrap();
     assert_eq!(start.binding.unwrap().anchor, [1.0, 0.0]);
 }
 
@@ -320,8 +321,8 @@ fn v8_keeps_a_key_on_one_element_per_page() {
     });
     let a = repaired_and_settled(&a);
     let (first, second) = if one < two { (&one, &two) } else { (&two, &one) };
-    assert_eq!(a.replica().get(first, "key").unwrap(), json!("start"));
-    assert_eq!(a.replica().get(second, "key").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(first, "key").unwrap(), json!("start"));
+    assert_eq!(a.kdm_state().get(second, "key").unwrap(), Value::Null);
 }
 
 /// V9: a group left without children (its last child moved out) is deleted, and so is a group
@@ -342,8 +343,8 @@ fn v9_deletes_empty_groups() {
         Ok(())
     });
     let a = repaired_and_settled(&a);
-    assert!(!a.replica().exists(&inner));
-    assert!(!a.replica().exists(&outer));
+    assert!(!a.kdm_state().exists(&inner));
+    assert!(!a.kdm_state().exists(&outer));
     assert_eq!(listed(&a, &page), vec![child]);
 }
 
@@ -390,10 +391,10 @@ fn repairs_are_deterministic_whatever_order_the_edits_came_in() {
     assert_eq!(state(&a), state(&b), "both files repaired alike");
     assert_eq!(state(&c), state(&a), "the merge's repair writes what opening the file writes");
     let (low, high) = if one < two { (&one, &two) } else { (&two, &one) };
-    assert_eq!(c.replica().get(low, "parent").unwrap(), Value::Null);
-    assert_eq!(c.replica().get(high, "parent").unwrap(), json!(low.as_str()));
-    assert!(!c.replica().exists(&target));
-    let start = End::parse(&c.replica().get(&connector, "start").unwrap()).unwrap();
+    assert_eq!(c.kdm_state().get(low, "parent").unwrap(), Value::Null);
+    assert_eq!(c.kdm_state().get(high, "parent").unwrap(), json!(low.as_str()));
+    assert!(!c.kdm_state().exists(&target));
+    let start = End::parse(&c.kdm_state().get(&connector, "start").unwrap()).unwrap();
     assert!(start.binding.is_none());
     assert_eq!(start.point, kition_board_kdm::Point::new(400.0, 50.0));
 }
@@ -418,8 +419,8 @@ fn v7b_a_bound_end_without_a_point_keeps_its_binding_and_gets_the_point() {
         Ok(())
     });
     // Opening it writes the missing point.
-    let replica = opened_file(&a);
-    let start = End::parse(&replica.get(&connector, "start").unwrap()).unwrap();
+    let kdm_state = opened_file(&a);
+    let start = End::parse(&kdm_state.get(&connector, "start").unwrap()).unwrap();
     assert_eq!(start.binding.map(|b| b.target), Some(target));
     assert_eq!(start.point, kition_board_kdm::Point::new(200.0, 125.0), "the point derived from the target's right edge");
 }
@@ -458,16 +459,16 @@ fn v2_the_persons_undo_of_a_page_an_agent_drew_on_deletes_the_agents_elements() 
         Ok((frame_id, add(tx, &second, child)))
     });
     assert!(a.undo().unwrap().0);
-    assert!(!a.replica().exists(&second));
-    assert!(!a.replica().exists(&frame_id));
-    assert!(!a.replica().exists(&child));
-    assert!(a.replica().objects_of_type("Element").is_empty());
+    assert!(!a.kdm_state().exists(&second));
+    assert!(!a.kdm_state().exists(&frame_id));
+    assert!(!a.kdm_state().exists(&child));
+    assert!(a.kdm_state().objects_of_type("Element").is_empty());
     assert_eq!(a.model().pages().len(), 1);
     settled(&a);
     assert!(a.redo().unwrap().0);
-    assert_eq!(a.replica().list(&root_id(), "pages").unwrap().len(), 2);
+    assert_eq!(a.kdm_state().list(&root_id(), "pages").unwrap().len(), 2);
     assert!(listed(&a, &second).is_empty());
-    assert!(a.replica().objects_of_type("Element").is_empty());
+    assert!(a.kdm_state().objects_of_type("Element").is_empty());
     settled(&a);
 }
 
@@ -525,9 +526,9 @@ fn v4_a_draft_parenting_into_a_frame_the_person_deleted_is_cleared() {
         Ok(())
     });
     merge(&mut a, &d, &base);
-    assert!(!a.replica().exists(&frame_id));
-    assert_eq!(a.replica().get(&child, "parent").unwrap(), Value::Null);
-    assert_eq!(a.replica().get(&plain, "parent").unwrap(), Value::Null);
+    assert!(!a.kdm_state().exists(&frame_id));
+    assert_eq!(a.kdm_state().get(&child, "parent").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(&plain, "parent").unwrap(), Value::Null);
     assert_eq!(a.model().element(&child).unwrap().position, Some(kition_board_kdm::Point::new(10.0, 10.0)));
 }
 
@@ -547,7 +548,7 @@ fn v4_a_draft_parenting_into_a_frame_the_person_moved_away_is_cleared() {
         Ok(())
     });
     merge(&mut a, &d, &base);
-    assert_eq!(a.replica().get(&child, "parent").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(&child, "parent").unwrap(), Value::Null);
     assert_eq!(listed(&a, &two), vec![frame_id]);
 }
 
@@ -564,8 +565,8 @@ fn v5_frames_nested_both_ways_by_a_draft_and_the_person_lose_the_cycle() {
     write(&mut a, |tx| Ok(tx.set(&two, "parent", json!(one.as_str()))?));
     merge(&mut a, &d, &base);
     let (first, second) = if one < two { (&one, &two) } else { (&two, &one) };
-    assert_eq!(a.replica().get(first, "parent").unwrap(), Value::Null);
-    assert_eq!(a.replica().get(second, "parent").unwrap(), json!(first.as_str()));
+    assert_eq!(a.kdm_state().get(first, "parent").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(second, "parent").unwrap(), json!(first.as_str()));
 }
 
 /// V6 through a draft merge: the draft binds a connector to a shape the person deleted meanwhile,
@@ -592,8 +593,8 @@ fn v6_a_draft_binding_to_a_shape_the_person_deleted_is_dropped() {
         Ok(())
     });
     merge(&mut a, &d, &base);
-    let start = End::parse(&a.replica().get(&connector, "start").unwrap()).unwrap();
-    let end = End::parse(&a.replica().get(&connector, "end").unwrap()).unwrap();
+    let start = End::parse(&a.kdm_state().get(&connector, "start").unwrap()).unwrap();
+    let end = End::parse(&a.kdm_state().get(&connector, "end").unwrap()).unwrap();
     assert!(start.binding.is_none() && end.binding.is_none());
     assert_eq!(start.point, kition_board_kdm::Point::new(200.0, 125.0), "a deleted target leaves the stored point");
 }
@@ -614,7 +615,7 @@ fn v6_a_draft_connector_from_a_shape_the_person_moved_away_is_unbound_at_the_der
     });
     merge(&mut a, &d, &base);
     assert_eq!(listed(&a, &page), vec![connector.clone()]);
-    let start = End::parse(&a.replica().get(&connector, "start").unwrap()).unwrap();
+    let start = End::parse(&a.kdm_state().get(&connector, "start").unwrap()).unwrap();
     assert!(start.binding.is_none());
     assert_eq!(start.point, kition_board_kdm::Point::new(200.0, 125.0));
 }
@@ -638,9 +639,9 @@ fn v7_a_drafts_anchor_out_of_range_and_bound_end_without_a_point_are_repaired_on
         Ok((clamped, pointless))
     });
     merge(&mut a, &d, &base);
-    let start = End::parse(&a.replica().get(&clamped, "start").unwrap()).unwrap();
+    let start = End::parse(&a.kdm_state().get(&clamped, "start").unwrap()).unwrap();
     assert_eq!(start.binding.unwrap().anchor, [1.0, 0.0]);
-    let start = End::parse(&a.replica().get(&pointless, "start").unwrap()).unwrap();
+    let start = End::parse(&a.kdm_state().get(&pointless, "start").unwrap()).unwrap();
     assert_eq!(start.binding.map(|b| b.target), Some(target));
     assert_eq!(start.point, kition_board_kdm::Point::new(200.0, 125.0));
 }
@@ -657,8 +658,8 @@ fn v8_one_key_given_by_a_draft_and_the_person_stays_on_one_element() {
     write(&mut a, |tx| Ok(tx.set(&two, "key", json!("start"))?));
     merge(&mut a, &d, &base);
     let (first, second) = if one < two { (&one, &two) } else { (&two, &one) };
-    assert_eq!(a.replica().get(first, "key").unwrap(), json!("start"));
-    assert_eq!(a.replica().get(second, "key").unwrap(), Value::Null);
+    assert_eq!(a.kdm_state().get(first, "key").unwrap(), json!("start"));
+    assert_eq!(a.kdm_state().get(second, "key").unwrap(), Value::Null);
 }
 
 /// V9 through a draft merge: a group holds two shapes; the draft takes one out, the person the
@@ -680,8 +681,8 @@ fn v9_a_group_emptied_by_a_draft_and_the_person_is_deleted() {
     agent_write(&mut d, |tx| Ok(tx.set(&left, "parent", Value::Null)?));
     write(&mut a, |tx| Ok(tx.set(&right, "parent", Value::Null)?));
     merge(&mut a, &d, &base);
-    assert!(!a.replica().exists(&inner));
-    assert!(!a.replica().exists(&outer));
+    assert!(!a.kdm_state().exists(&inner));
+    assert!(!a.kdm_state().exists(&outer));
     assert_eq!(listed(&a, &page), vec![left, right]);
 }
 
@@ -717,9 +718,9 @@ fn a_drafts_preview_is_the_repaired_merge() {
     assert!(deleted.contains(&&json!(inner.to_string())) && deleted.contains(&&json!(outer.to_string())), "the preview has the repair: {compared}");
 
     a.merge_changes(&changes, &agent()).unwrap();
-    assert!(!a.replica().exists(&inner) && !a.replica().exists(&outer));
+    assert!(!a.kdm_state().exists(&inner) && !a.kdm_state().exists(&outer));
     assert_eq!(state(&a), preview, "the preview is the merge");
-    assert_eq!(a.replica().diff_since(&version).unwrap().to_json(), compared, "the comparison is what the merge changed");
+    assert_eq!(a.kdm_state().diff_since(&version).unwrap().to_json(), compared, "the comparison is what the merge changed");
     let repaired = a.state_hash().unwrap();
     assert!(a.undo().unwrap().0);
     assert_eq!(a.state_hash().unwrap(), before, "one undo: the exact state before the merge");

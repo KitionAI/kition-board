@@ -1,7 +1,7 @@
 //! An undo group whose changes come to nothing (KitModel M12): a `model.batch` of several commands
 //! that cancel out (a shape moved and moved back, text typed and deleted again) is no step of its
 //! own. One Undo after [a real edit, that group] takes back the real edit, one Redo puts it back,
-//! and the board's own bookkeeping (Undo and Redo enabled, the document dirty) follows the replica.
+//! and the board's own bookkeeping (Undo and Redo enabled, the document dirty) follows the KDM state.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kdm::Point;

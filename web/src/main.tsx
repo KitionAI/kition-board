@@ -55,7 +55,7 @@ const alone = window.setTimeout(() => {
 void connectHost({
   id: manifest.id,
   version: manifest.version,
-  capabilities: ['ai', 'replica', 'lease', 'presence', 'history-authors'],
+  capabilities: ['ai', 'kdm-state', 'lease', 'presence', 'history-authors'],
   ui: KIT_UI,
   display: manifest.ui.display,
   exports: manifest.exports,

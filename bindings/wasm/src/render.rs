@@ -105,7 +105,7 @@ impl BoardDocument {
             return Err(invalid("give one of `frame`, `objectId` and `area`, not two: each is a whole view"));
         }
         // The inspect tool's preview of a page by its id (`target: {id: "page:…"}`, as board_inspect
-        // lists the pages); `page` takes its number (or the replica id the editor names it by).
+        // lists the pages); `page` takes its number (or the KDM state id the editor names it by).
         // A check's target names the page as `part` (`page:…`), as `id` names it.
         let given = |key: &str| target.get(key).is_some_and(|value| !value.is_null());
         if [given("id"), given("part"), given("page")].into_iter().filter(|named| *named).count() > 1 {

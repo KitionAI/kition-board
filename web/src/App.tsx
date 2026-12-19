@@ -88,7 +88,7 @@ function useStable<T>(value: T): T {
 
 /**
  * The board editor: kit-editor's frame (menus from the engine's commands, the tool rail, the status
- * bar) around the board canvas, which draws the engine's SVG fragments over the page replica and
+ * bar) around the board canvas, which draws the engine's SVG fragments over the page KDM state and
  * sends each gesture as one engine command (R2c).
  */
 export function App({ host, phrase }: { host: HostConnection; phrase?: Phrases }) {
@@ -198,14 +198,14 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     [assets, pictures, t],
   )
 
-  // The page replica, loaded once the engine opened the board.
+  // The page KDM state, loaded once the engine opened the board.
   useEffect(() => {
     if (!doc) return undefined
     let current = true
     let opened: BoardSync | null = null
     const engine: BoardEngine = {
       snapshot: () => doc.invoke<Uint8Array>('snapshot'),
-      exportChanges: (since) => latest.current.replica.exportChanges(since),
+      exportChanges: (since) => latest.current.kdmState.exportChanges(since),
       elementSvg: (request) => doc.invoke<string>('elementSvg', request),
       pictureUrl: (ref) => pictures?.url(ref) ?? Promise.resolve(null),
       textMetrics: (request) => doc.invoke<string>('textMetrics', request),

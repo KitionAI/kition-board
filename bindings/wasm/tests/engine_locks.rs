@@ -18,7 +18,7 @@ fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 /// Runs `command`, which must refuse as locked and leave the board as it was.

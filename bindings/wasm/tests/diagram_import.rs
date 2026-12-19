@@ -34,7 +34,7 @@ fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Value {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 fn import(doc: &mut BoardDocument, format: &str, text: &str) -> Value {

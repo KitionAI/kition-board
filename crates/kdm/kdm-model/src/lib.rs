@@ -11,7 +11,7 @@
 //! - [`validate`]: rules V1–V9, the deterministic repair after open, import, undo and redo (1.5).
 //! - [`asset`]: a picture's reference to the host's asset and the properties stored with it.
 //! - [`pictures`]: the picture bytes the editor hands the engine to draw with, in this session only.
-//! - [`file`]: the `.kboard` file as the document's content (no history): open, save, and take a file into a replica that holds its history (2.3).
+//! - [`file`]: the `.kboard` file as the document's content (no history): open, save, and take a file into a KDM state that holds its history (2.3).
 //! - [`outline`]: the polygon shapes' outlines, as fractions of the element's box.
 //!
 //! Ported from Kition's `packages/board-editor/src/kdm` and `packages/board-kit/src/engine`.
@@ -19,7 +19,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
-use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica, Schema, Tx};
+use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, Schema, Tx};
 use kition_kit::session::{BlobSink, BlobSource, Damage, KitModel, Result};
 use serde_json::{Map, json};
 
@@ -92,9 +92,9 @@ pub fn frame_in(tx: &Tx<'_>, id: &ObjectId) -> std::result::Result<serde_json::V
     Ok(compose(|field| tx.get(id, field).unwrap_or(serde_json::Value::Null)))
 }
 
-/// `id`'s box as the replica holds it ([`frame_in`]).
-pub fn frame_of(replica: &Replica, id: &ObjectId) -> std::result::Result<serde_json::Value, kition_kit::kdm::KdmError> {
-    Ok(compose(|field| replica.get(id, field).unwrap_or(serde_json::Value::Null)))
+/// `id`'s box as the KDM state holds it ([`frame_in`]).
+pub fn frame_of(kdm_state: &KdmState, id: &ObjectId) -> std::result::Result<serde_json::Value, kition_kit::kdm::KdmError> {
+    Ok(compose(|field| kdm_state.get(id, field).unwrap_or(serde_json::Value::Null)))
 }
 
 /// Makes `id`'s box `frame` by writing only the registers that differ from what it holds: a move
@@ -118,7 +118,7 @@ pub fn write_frame(tx: &mut Tx<'_>, id: &ObjectId, frame: &serde_json::Value) ->
     Ok(())
 }
 
-/// The `Board` object's id: one per document, written by the replica that creates it, so every
+/// The `Board` object's id: one per document, written by the KDM state that creates it, so every
 /// reader finds it without an index.
 pub fn root_id() -> ObjectId {
     ObjectId::from_string("board")
@@ -144,9 +144,9 @@ pub fn schema_json() -> &'static str {
 /// step). `size` is the document's size in board units from the origin (the area renders and
 /// thumbnails show, [`BoardModel::size`]); none (or an empty or non-finite size) leaves the board
 /// sized by its content.
-pub fn create_replica(title: &str, size: Option<Size>, actor: ActorId, origin: &Origin) -> Result<Replica> {
+pub fn create_kdm_state(title: &str, size: Option<Size>, actor: ActorId, origin: &Origin) -> Result<KdmState> {
     let size = size.filter(|size| size.w.is_finite() && size.h.is_finite() && size.w > 0.0 && size.h > 0.0);
-    let (replica, ()) = Replica::create_with(schema(), DocId::new(), actor, origin, |tx| {
+    let (kdm_state, ()) = KdmState::create_with(schema(), DocId::new(), actor, origin, |tx| {
         let mut fields = Map::new();
         fields.insert("title".into(), json!(title));
         if let Some(size) = size {
@@ -159,7 +159,7 @@ pub fn create_replica(title: &str, size: Option<Size>, actor: ActorId, origin: &
         tx.list_insert(&root_id(), "pages", 0, &page)?;
         Ok(())
     })?;
-    Ok(replica)
+    Ok(kdm_state)
 }
 
 impl KitModel for BoardModel {
@@ -167,12 +167,12 @@ impl KitModel for BoardModel {
         schema()
     }
 
-    fn load(replica: &Replica, _blobs: &dyn BlobSource) -> Result<Self> {
-        Self::read(replica)
+    fn load(kdm_state: &KdmState, _blobs: &dyn BlobSource) -> Result<Self> {
+        Self::read(kdm_state)
     }
 
-    fn apply(&mut self, replica: &Replica, changed: &BTreeSet<ObjectId>, _blobs: &dyn BlobSource) -> Result<Damage> {
-        self.refresh(replica, changed)?;
+    fn apply(&mut self, kdm_state: &KdmState, changed: &BTreeSet<ObjectId>, _blobs: &dyn BlobSource) -> Result<Damage> {
+        self.refresh(kdm_state, changed)?;
         Ok(Damage::Full)
     }
 
@@ -180,15 +180,15 @@ impl KitModel for BoardModel {
         validate::repair(tx)
     }
 
-    /// Opens a `.kboard` file: the replica, repaired once. The file holds no picture bytes.
-    fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
-        Ok(file::open_file(bytes, actor)?.replica)
+    /// Opens a `.kboard` file: the KDM state, repaired once. The file holds no picture bytes.
+    fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
+        Ok(file::open_file(bytes, actor)?.kdm_state)
     }
 
     /// The board as a `.kboard` file: its content (`content.json`, no history), pictures as
     /// references.
-    fn export(&self, replica: &Replica, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        file::save_file(replica, None).map(|saved| saved.bytes)
+    fn export(&self, kdm_state: &KdmState, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+        file::save_file(kdm_state, None).map(|saved| saved.bytes)
     }
 }
 
@@ -217,8 +217,8 @@ mod tests {
 
     #[test]
     fn a_new_board_has_one_empty_page() {
-        let replica = create_replica("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
-        let model = BoardModel::read(&replica).unwrap();
+        let kdm_state = create_kdm_state("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
+        let model = BoardModel::read(&kdm_state).unwrap();
         assert_eq!(model.title(), "Plan");
         assert_eq!(model.pages().len(), 1);
         assert_eq!(model.pages()[0].name, FIRST_PAGE);

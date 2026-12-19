@@ -46,11 +46,11 @@ fn element(doc: &BoardDocument, id: &str) -> kition_board_kdm::Element {
 }
 
 fn stored_end(doc: &BoardDocument, id: &str, terminal: &str) -> End {
-    End::parse(&doc.session().replica().get(&ObjectId::from_string(id), terminal).unwrap()).unwrap()
+    End::parse(&doc.session().kdm_state().get(&ObjectId::from_string(id), terminal).unwrap()).unwrap()
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 fn close(a: Point, b: Point) -> bool {
@@ -437,7 +437,7 @@ fn text_is_written_as_a_difference_and_marked_in_ranges() {
     // UTF-16: the rocket is two code units; "the" starts at 10.
     run(&mut doc, "text.mark", json!({ "id": a, "range": { "start": 10, "end": 13 }, "mark": "italic", "units": "utf16" }));
     run(&mut doc, "text.mark", json!({ "id": a, "range": { "start": 13, "end": 17 }, "mark": "link", "value": { "href": "https://kition.ai" } }));
-    let runs = doc.session().replica().text_delta(&ObjectId::from_string(&a), "text").unwrap();
+    let runs = doc.session().kdm_state().text_delta(&ObjectId::from_string(&a), "text").unwrap();
     let marked: Vec<(String, Vec<String>)> = runs.iter().map(|run| (run.insert.clone(), run.attributes.keys().cloned().collect())).collect();
     assert_eq!(marked[0], ("Launch".to_owned(), vec!["bold".to_owned()]));
     assert!(marked.iter().any(|(text, marks)| text == "the" && marks == &["italic".to_owned()]));
@@ -939,7 +939,7 @@ fn every_command_is_described_and_reading_commands_answer_their_output_schema() 
 
 /// regressions/issue-coedit-local-edit-left-a-repair: a command never leaves a state the repair
 /// (rules V1 to V9) would change. Moving a group's last members into a frame left the group empty
-/// (V9); every other replica, and this one reopened after a crash, deleted it, so the replica
+/// (V9); every other KDM state, and this one reopened after a crash, deleted it, so the KDM state
 /// that made the edit disagreed with its own recovered copy (found by the convergence fuzz).
 #[test]
 fn a_local_edit_that_empties_a_group_leaves_nothing_to_repair() {
@@ -952,9 +952,9 @@ fn a_local_edit_that_empties_a_group_leaves_nothing_to_repair() {
     run(&mut doc, "element.reparent", json!({ "ids": [b], "parent": frame }));
     run(&mut doc, "element.reparent", json!({ "ids": [c], "parent": frame }));
     assert!(doc.model().element(&ObjectId::from_string(&group)).is_none(), "the emptied group stayed");
-    // Reopened, the replica repairs nothing.
+    // Reopened, the KDM state repairs nothing.
     let snapshot = kition_kit::session::__snapshot(&doc).unwrap();
-    let reopened = BoardDocument::open_with_replica("Plan.kboard", &[], &snapshot, &[]).unwrap();
+    let reopened = BoardDocument::open_with_kdm_state("Plan.kboard", &[], &snapshot, &[]).unwrap();
     assert_eq!(state(&reopened), state(&doc));
     // One undo step brings the group and its members back.
     KitSessionDocument::undo(&mut doc).unwrap();

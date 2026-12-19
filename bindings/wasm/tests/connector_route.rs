@@ -34,7 +34,7 @@ fn shape(doc: &mut BoardDocument, x: f64, y: f64, shape_kind: &str) -> String {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 /// The board's own fragment of `id` (what the editor draws for it).

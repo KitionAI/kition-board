@@ -63,8 +63,8 @@ pub fn mutates(id: &str) -> bool {
 ///
 /// The command's transaction ends healthy. Commands check what rules V1 to V8 repair; a group
 /// whose last members a command deletes or moves out (V9) is removed by the repair in the same
-/// transaction, one undo step with the command. Every other replica, and this one reopened after a
-/// crash, repairs on import and open, so a state left for the repair would make the replica that
+/// transaction, one undo step with the command. Every other KDM state, and this one reopened after a
+/// crash, repairs on import and open, so a state left for the repair would make the KDM state that
 /// edited disagree with its own recovered copy (regressions/issue-coedit-local-edit-left-a-repair).
 pub fn run(model: &BoardModel, tx: &mut Tx<'_>, ctx: &mut Ctx<'_>, id: &str, params: &Value) -> Result<Value> {
     let answer = dispatch(model, tx, ctx, id, params)?;

@@ -388,18 +388,18 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
 /// yet `kdm.CommentAnchor`.
 const UNDESCRIBED: &[&str] = &["CommentThread.anchor"];
 
-/// What the conformance check reports of `replica` (`KitModel` M31), and whether it is clean: the
+/// What the conformance check reports of `kdm_state` (`KitModel` M31), and whether it is clean: the
 /// schema describes every value but [`UNDESCRIBED`], every type it names resolves, and the content
 /// holds what it describes.
-fn conforms(replica: &kition_kit::kdm::Replica) -> (bool, kition_kit::kdm::conformance::Conformance) {
-    let report = kition_kit::kdm::testing::conformance(replica).unwrap_or_else(|error| panic!("conformance: {error}"));
+fn conforms(kdm_state: &kition_kit::kdm::KdmState) -> (bool, kition_kit::kdm::conformance::Conformance) {
+    let report = kition_kit::kdm::testing::conformance(kdm_state).unwrap_or_else(|error| panic!("conformance: {error}"));
     let clean = report.undescribed == UNDESCRIBED && report.unresolved.is_empty() && report.violations.is_empty();
     (clean, report)
 }
 
-/// The replica a `.kboard`'s bytes open as.
-fn opened(bytes: &[u8]) -> kition_kit::kdm::Replica {
-    kition_board_kdm::file::open_file(bytes, kition_kit::kdm::ActorId::random()).unwrap_or_else(|error| panic!("open: {error}")).replica
+/// The KDM state a `.kboard`'s bytes open as.
+fn opened(bytes: &[u8]) -> kition_kit::kdm::KdmState {
+    kition_board_kdm::file::open_file(bytes, kition_kit::kdm::ActorId::random()).unwrap_or_else(|error| panic!("open: {error}")).kdm_state
 }
 
 /// [`every_kind`] with the values it leaves out: an italic mark, a card that names a place in its
@@ -434,7 +434,7 @@ fn every_feature() -> BoardDocument {
 #[test]
 fn a_board_using_every_feature_conforms_to_the_schema() {
     let doc = every_feature();
-    let (clean, report) = conforms(doc.session().replica());
+    let (clean, report) = conforms(doc.session().kdm_state());
     assert!(clean, "{report}");
     let content: Value = serde_json::from_slice(&kboard::read(&doc.save(None).unwrap()).unwrap().content).unwrap();
     let elements: Vec<&Value> = content["objects"].as_object().unwrap().values().filter(|object| object["$type"] == "Element").collect();
@@ -460,7 +460,7 @@ fn a_board_using_every_feature_conforms_to_the_schema() {
 
     let (clean, report) = conforms(&opened(&doc.save(None).unwrap()));
     assert!(clean, "read back from its .kboard:\n{report}");
-    let (clean, report) = conforms(every_word().session().replica());
+    let (clean, report) = conforms(every_word().session().kdm_state());
     assert!(clean, "the board of every word:\n{report}");
 }
 
@@ -522,9 +522,9 @@ fn the_format_pages_minimal_file_conforms() {
     let content: Value = serde_json::from_str(text).unwrap();
     let meta = kboard::Meta { kdm: 1, schema_version: 1, doc_id: content["docId"].as_str().unwrap().to_owned(), ..kboard::Meta::default() };
     let bytes = kboard::write(&kboard::Container { meta, content: text.as_bytes().to_vec(), extra: Vec::new() }).unwrap();
-    let replica = opened(&bytes);
-    let (clean, report) = conforms(&replica);
+    let kdm_state = opened(&bytes);
+    let (clean, report) = conforms(&kdm_state);
     assert!(clean, "{report}");
-    let model = kition_board_kdm::BoardModel::read(&replica).unwrap();
+    let model = kition_board_kdm::BoardModel::read(&kdm_state).unwrap();
     assert_eq!((model.title(), model.pages().len(), model.element_count()), ("Plan", 1, 4));
 }

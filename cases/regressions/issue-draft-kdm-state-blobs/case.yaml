@@ -1,12 +1,12 @@
 format: 1
-id: regressions/issue-draft-replica-blobs
+id: regressions/issue-draft-kdm-state-blobs
 feature: board.agent.draft
 intent: >-
-  `kition-board` opens a board from its replica with the pictures it shows: `model.export` of an
+  `kition-board` opens a board from its KDM state with the pictures it shows: `model.export` of an
   open board answers its changes, which carry each picture as its asset reference and no blobs,
-  `model.open` and `model.import` take them (and refuse blobs), and the replica is the same board
+  `model.open` and `model.import` take them (and refuse blobs), and the KDM state is the same board
   with the same pictures, editable apart from the file. An agent's headless draft (KHP A12) is such
-  a replica; before, pictures were bytes beside the changes, and a draft that did not get them
+  a KDM state; before, pictures were bytes beside the changes, and a draft that did not get them
   lost the picture.
 layer: gate
 source:
@@ -15,7 +15,7 @@ source:
   license: owned
 input: []
 steps:
-  - cargo-test: { package: kition-board, test: replica }
+  - cargo-test: { package: kition-board, test: kdm_state }
 expected:
   - actual: out:cargo-test
     compare: exit

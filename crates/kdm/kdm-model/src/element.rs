@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use kition_kit::kdm::{ObjectId, Replica, TextRun};
+use kition_kit::kdm::{KdmState, ObjectId, TextRun};
 use kition_kit::session::Result;
 use serde_json::{Map, Value, json};
 
@@ -171,12 +171,12 @@ pub struct Element {
 }
 
 impl Element {
-    /// Reads the element `id` from the replica; `None` when it is not a live `Element`.
-    pub fn read(replica: &Replica, id: &ObjectId) -> Result<Option<Element>> {
-        if !replica.exists(id) || replica.object_type(id)? != crate::ELEMENT {
+    /// Reads the element `id` from the KDM state; `None` when it is not a live `Element`.
+    pub fn read(kdm_state: &KdmState, id: &ObjectId) -> Result<Option<Element>> {
+        if !kdm_state.exists(id) || kdm_state.object_type(id)? != crate::ELEMENT {
             return Ok(None);
         }
-        let get = |field: &str| replica.get(id, field);
+        let get = |field: &str| kdm_state.get(id, field);
         let Some(kind) = get("kind")?.as_str().and_then(Kind::parse) else { return Ok(None) };
         let mut registers = BTreeMap::new();
         for field in PLAIN_REGISTERS {
@@ -194,8 +194,8 @@ impl Element {
             locked: get("locked")?.as_bool().unwrap_or(false),
             parent: get("parent")?.as_str().map(ObjectId::from_string),
             key: get("key")?.as_str().map(str::to_owned),
-            text: replica.text(id, "text")?,
-            runs: Some(replica.text_delta(id, "text")?).filter(|runs| runs.iter().any(|run| !run.attributes.is_empty())).unwrap_or_default(),
+            text: kdm_state.text(id, "text")?,
+            runs: Some(kdm_state.text_delta(id, "text")?).filter(|runs| runs.iter().any(|run| !run.attributes.is_empty())).unwrap_or_default(),
             points: Point::parse_list(&get("points")?),
             start: End::parse(&get("start")?),
             end: End::parse(&get("end")?),

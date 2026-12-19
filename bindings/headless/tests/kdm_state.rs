@@ -1,4 +1,4 @@
-//! `kition-board` opens a board from its replica (`model.open`, which `kit.json` lists) with the
+//! `kition-board` opens a board from its KDM state (`model.open`, which `kit.json` lists) with the
 //! pictures it shows: what `model.export` answers for an open board, its changes, opens again as
 //! the same board, with no file. A picture is a reference to an asset the host keeps
 //! (`kition-asset:<sha256>`), so the changes carry it whole and no blobs travel with them: an
@@ -30,8 +30,8 @@ fn state(kit: &mut Headless<BoardDocument>, id: &str) -> Value {
 }
 
 #[test]
-fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pictures() {
-    let root = std::env::temp_dir().join(format!("kition-board-replica-{}", std::process::id()));
+fn issue_draft_kdm_state_blobs_a_board_opens_from_its_exported_kdm_state_with_its_pictures() {
+    let root = std::env::temp_dir().join(format!("kition-board-kdm-state-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
@@ -39,7 +39,7 @@ fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pi
     board.execute("image.insert", json!({ "image": picture(), "frame": { "x": 0, "y": 0, "width": 320, "height": 240 } })).unwrap();
     std::fs::write(root.join("Plan.kboard"), board.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<BoardDocument>::with_replica_port(
+    let mut kit = Headless::<BoardDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_board_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
@@ -64,11 +64,11 @@ fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pi
     let opened = kit
         .model("model.open", json!({ "name": "Plan.kboard", "snapshot": exported["changes"] }))
         .unwrap_or_else(|error| panic!("model.open: {}", error.message));
-    let replica = opened["documentId"].as_str().unwrap().to_owned();
-    assert_ne!(replica, file);
-    assert_eq!(state(&mut kit, &replica), before, "the replica is the board, with its picture");
+    let kdm_state = opened["documentId"].as_str().unwrap().to_owned();
+    assert_ne!(kdm_state, file);
+    assert_eq!(state(&mut kit, &kdm_state), before, "the KDM state is the board, with its picture");
 
-    // A replica opened from the changes alone takes later changes through `model.import`, and no blobs.
+    // A KDM state opened from the changes alone takes later changes through `model.import`, and no blobs.
     let bare = kit
         .model("model.open", json!({ "name": "Plan.kboard", "snapshot": exported["changes"] }))
         .unwrap_or_else(|error| panic!("model.open: {}", error.message));
@@ -79,17 +79,17 @@ fn issue_draft_replica_blobs_a_board_opens_from_its_exported_replica_with_its_pi
     let refused = kit.model("model.import", json!({ "documentId": bare, "changes": exported["changes"], "blobs": "Ynl0ZXM=" }));
     assert!(refused.is_err(), "a board's changes carry no blobs");
 
-    // The replica takes edits of its own and leaves the file's board alone.
+    // The KDM state takes edits of its own and leaves the file's board alone.
     kit.execute(
-        &replica,
+        &kdm_state,
         "element.add",
         params(json!({ "page": page, "elements": [{ "kind": "shape", "frame": { "x": 600, "y": 0, "width": 160, "height": 100 } }] })),
         Origin::Agent,
     )
     .unwrap();
     assert_eq!(state(&mut kit, &file), before);
-    assert_ne!(state(&mut kit, &replica), before);
-    let saved = kit.model("model.save", json!({ "documentId": replica })).unwrap();
+    assert_ne!(state(&mut kit, &kdm_state), before);
+    let saved = kit.model("model.save", json!({ "documentId": kdm_state })).unwrap();
     assert!(saved["data"].as_str().is_some_and(|data| !data.is_empty()), "{saved}");
     let _ = std::fs::remove_dir_all(root);
 }

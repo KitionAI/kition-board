@@ -1,10 +1,10 @@
 //! `kition-board-kit`: the Board kit's engine (`kit.board`) on the Kition SDK, engine contract 2.
 //!
-//! A board is a KDM replica (`kition-board-kdm`); a `.kboard` file is a ZIP holding the
-//! document's content (the replica's content snapshot: its state, no history). A picture is a
+//! A board is a KDM state (`kition-board-kdm`); a `.kboard` file is a ZIP holding the
+//! document's content (the KDM state's content snapshot: its state, no history). A picture is a
 //! reference to an asset the host keeps (`kition-asset:<sha256>`); its bytes are never in the file
 //! or in the changes. The editor hands the engine the bytes of the pictures it draws
-//! ([`BoardDocument::add_picture`]), for what the engine draws itself. The history stays with the host (`snapshot`), never in the file. Commands are transactions of the replica (`kition_kit::session::KitSession`);
+//! ([`BoardDocument::add_picture`]), for what the engine draws itself. The history stays with the host (`snapshot`), never in the file. Commands are transactions of the KDM state (`kition_kit::session::KitSession`);
 //! the same document runs in the page as WebAssembly under the kit's editor (`web/`) and headless as
 //! `kition-board`.
 
@@ -160,10 +160,10 @@ impl BoardDocument {
         }
     }
 
-    /// A document over `replica`, holding no picture bytes yet.
-    fn attach(replica: kition_kit::kdm::Replica, base: Option<FileBase>) -> Result<Self, String> {
+    /// A document over `kdm_state`, holding no picture bytes yet.
+    fn attach(kdm_state: kition_kit::kdm::KdmState, base: Option<FileBase>) -> Result<Self, String> {
         let blobs = PictureCache::default();
-        let session = KitSession::from_replica(replica, Box::new(blobs.clone()))?;
+        let session = KitSession::from_kdm_state(kdm_state, Box::new(blobs.clone()))?;
         Ok(Self::new(session, blobs, base))
     }
 
@@ -309,7 +309,7 @@ impl BoardDocument {
 
     /// Gives the engine the bytes of the picture `reference` (`kition-asset:<sha256>`), read from
     /// the host's asset store, for what the engine draws (the minimap, thumbnails, exports). Not an
-    /// edit: the board does not change, nothing is saved or sent to other replicas. Answers whether
+    /// edit: the board does not change, nothing is saved or sent to other KDM states. Answers whether
     /// the bytes were new; refuses bytes that do not hash to the reference.
     pub fn add_picture(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, String> {
         let hash = kition_kit::kdm::asset::asset_hash_of(reference)
@@ -317,7 +317,7 @@ impl BoardDocument {
         self.blobs.insert(hash, bytes)
     }
 
-    /// `id` (a replica id) as an agent reads it when it names a page or an element, live or
+    /// `id` (a KDM state id) as an agent reads it when it names a page or an element, live or
     /// deleted: `page:…`, `shape:…` (the schema's tool ids); any other value as it is.
     fn typed(&self, id: &mut Value) {
         let Some(text) =
@@ -332,7 +332,7 @@ impl BoardDocument {
         } else if model.element(&object).is_some() {
             Some(kition_board_kdm::ELEMENT.to_owned())
         } else {
-            self.session.replica().object_type(&object).ok()
+            self.session.kdm_state().object_type(&object).ok()
         };
         match ty.as_deref() {
             Some(kition_board_kdm::PAGE) => *id = json!(kition_board_model::ids::page(text)),
@@ -366,8 +366,8 @@ impl KitDocument for BoardDocument {
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
         if matches!(command, "edit.undo" | "edit.redo") {
             let scope = history_scope(params, &Origin::agent("agent")).map_err(|error| error.to_string())?;
-            let replica = self.session.replica();
-            let touches = if command == "edit.undo" { replica.undo_touches_in(scope) } else { replica.redo_touches_in(scope) };
+            let kdm_state = self.session.kdm_state();
+            let touches = if command == "edit.undo" { kdm_state.undo_touches_in(scope) } else { kdm_state.redo_touches_in(scope) };
             let premises = touches
                 .into_iter()
                 .map(|touch| kition_kit::Premise {
@@ -471,7 +471,7 @@ impl KitDocument for BoardDocument {
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         check_name(name)?;
         let opened = file::open_file(bytes, ActorId::random())?;
-        let mut document = Self::attach(opened.replica, Some(opened.base))?;
+        let mut document = Self::attach(opened.kdm_state, Some(opened.base))?;
         document.detached = opened.detached;
         Ok(document)
     }
@@ -481,8 +481,8 @@ impl KitDocument for BoardDocument {
     /// grows it on that side).
     fn create(name: &str, width: u32, height: u32) -> Result<Self, String> {
         let size = kition_board_kdm::Size::new(f64::from(width), f64::from(height));
-        let replica = kition_board_kdm::create_replica(&title_of(name), Some(size), ActorId::random(), &Origin::system("create"))?;
-        Self::attach(replica, None)
+        let kdm_state = kition_board_kdm::create_kdm_state(&title_of(name), Some(size), ActorId::random(), &Origin::system("create"))?;
+        Self::attach(kdm_state, None)
     }
 
     fn width(&self) -> u32 {
@@ -560,7 +560,7 @@ impl KitDocument for BoardDocument {
         if let Some(name) = name {
             check_name(name)?;
         }
-        let saved = file::save_file(self.session.replica(), self.base.as_ref())?;
+        let saved = file::save_file(self.session.kdm_state(), self.base.as_ref())?;
         if let Ok(mut saving) = self.saving.lock() {
             *saving = Some(saved.base);
         }
@@ -604,7 +604,7 @@ impl KitDocument for BoardDocument {
     }
 
     /// Takes an outside save of the file this clean session read (`fresh`, the file read again)
-    /// into the live replica instead of replacing it: nothing when both hold the same state,
+    /// into the live KDM state instead of replacing it: nothing when both hold the same state,
     /// otherwise the file's state written by object id as one `system` transaction labelled
     /// `import`, outside both undo histories and repaired like any import. Object ids, the undo
     /// histories, the page the editor shows and the picture bytes the engine holds stay; the file read becomes the base of
@@ -612,14 +612,14 @@ impl KitDocument for BoardDocument {
     /// Refuses, changing nothing, when the file deleted the page the editor shows
     /// (`deleted active page`).
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
-        if fresh.session.replica().doc_id() != self.session.replica().doc_id() {
+        if fresh.session.kdm_state().doc_id() != self.session.kdm_state().doc_id() {
             return Ok(false);
         }
         if self.active_page.as_ref().is_some_and(|page| fresh.model().page(page).is_none()) {
             return Err("deleted active page".into());
         }
-        let before = kition_kit::session::state(self.session.replica())?;
-        let after = kition_kit::session::state(fresh.session.replica())?;
+        let before = kition_kit::session::state(self.session.kdm_state())?;
+        let after = kition_kit::session::state(fresh.session.kdm_state())?;
         if before != after {
             let schema = kition_board_kdm::schema();
             let ((), damage) =
@@ -655,8 +655,8 @@ impl BoardDocument {
     /// Undo (or Redo) is enabled while either scope has a step: the person's or the agent's (an
     /// agent's `edit.undo` takes back only its own, KitModel M12a).
     fn can_step(&self, undo: bool) -> bool {
-        let replica = self.session.replica();
-        [UndoScope::Person, UndoScope::Agent].into_iter().any(|scope| if undo { replica.can_undo_in(scope) } else { replica.can_redo_in(scope) })
+        let kdm_state = self.session.kdm_state();
+        [UndoScope::Person, UndoScope::Agent].into_iter().any(|scope| if undo { kdm_state.can_undo_in(scope) } else { kdm_state.can_redo_in(scope) })
     }
 }
 
@@ -869,7 +869,7 @@ impl BoardDocument {
     /// of its first element still on the board), and `orphaned: true` on a thread whose elements
     /// or page are gone (KitCommon CM-C4).
     fn comment_list(&self, params: &Value) -> Result<Value, String> {
-        let mut listed = kition_kit::comments::list(self.session.replica(), params)?;
+        let mut listed = kition_kit::comments::list(self.session.kdm_state(), params)?;
         let model = self.session.model();
         for thread in listed.get_mut("threads").and_then(Value::as_array_mut).into_iter().flatten() {
             let Some(anchor) =

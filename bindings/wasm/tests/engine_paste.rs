@@ -41,7 +41,7 @@ fn paste(doc: &mut BoardDocument, elements: Value, at: Option<[f64; 2]>) -> Vec<
 }
 
 fn stored_end(doc: &BoardDocument, id: &str, terminal: &str) -> End {
-    End::parse(&doc.session().replica().get(&ObjectId::from_string(id), terminal).unwrap()).unwrap()
+    End::parse(&doc.session().kdm_state().get(&ObjectId::from_string(id), terminal).unwrap()).unwrap()
 }
 
 /// What the board shows after saving and opening the file again: the open-time repair changes

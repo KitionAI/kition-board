@@ -3,7 +3,7 @@
 //! The board holds references (`kition-asset:<sha256>`, [`crate::asset`]); the bytes are the
 //! host's. The editor reads the pictures the board shows through the host (`asset.get`) and hands
 //! them to the engine, which keeps them here for what it draws itself (the minimap, thumbnails,
-//! exports to PNG, SVG and PDF). Nothing here is saved, exchanged with other replicas or written to
+//! exports to PNG, SVG and PDF). Nothing here is saved, exchanged with other KDM states or written to
 //! a file. The session holds one clone as its blob store (kition-sdk `KitSession` takes one) and
 //! the document another, to read what it holds.
 

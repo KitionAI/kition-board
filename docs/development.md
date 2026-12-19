@@ -8,7 +8,7 @@ Board in your own app, start with the [README](../README.md).
 | Path | What |
 |---|---|
 | `kit.json` | The kit manifest (KHP 202612 and Kition platform fields) |
-| `crates/kdm/kdm-model` | `kition-board-kdm`: the schema, the materialised view, validation and repair, the file as a replica |
+| `crates/kdm/kdm-model` | `kition-board-kdm`: the schema, the materialised view, validation and repair, the file as a KDM state |
 | `crates/engine/model` | `kition-board-model`: the commands, each one transaction with a parameter schema |
 | `crates/engine/check` | `kition-board-check`: `board_check`, twelve codes (catalogue: `agent/checks.json`, fixtures: `conformance/`) |
 | `crates/render/scene` | `kition-board-scene`: every element as an SVG fragment (the editor draws these) and the same scene rasterised for `render` |
@@ -16,7 +16,7 @@ Board in your own app, start with the [README](../README.md).
 | `crates/formats/kboard` | `kition-board-kboard`: the `.kboard` format's parameters for kition-sdk's `kition-container` (the ZIP container, as bytes) |
 | `bindings/wasm` | `kition-board-kit`: `BoardDocument` (`KitDocument`, contract 2 session members, extras), the editor's engine |
 | `bindings/headless` | `kition-board`: the same document over the Kit Protocol, the headless executable |
-| `web/` | The kit's editor on `@kition/sdk/editor`: the canvas draws the engine's fragments over a page replica and sends each gesture as one engine command (R2c) |
+| `web/` | The kit's editor on `@kition/sdk/editor`: the canvas draws the engine's fragments over a page KDM state and sends each gesture as one engine command (R2c) |
 | `agent/` | The agent guide and the check catalogue |
 | `conformance/` | One fixture per check code |
 | `cases/` | The test cases of the feature catalogue (`features.yaml`, beside `kit.json`), and `waivers.yaml` |
@@ -26,9 +26,9 @@ Board in your own app, start with the [README](../README.md).
 
 ## The file and the engine
 
-- **One replica, one file.** A board is a KDM replica (`crates/kdm/kdm-model/model/schema.json`,
+- **One KDM state, one file.** A board is a KDM state (`crates/kdm/kdm-model/model/schema.json`,
   schema `kit.board` 1). A `.kboard` file (`application/vnd.kition.board+zip`) is a ZIP holding
-  the replica's content (`content.json`: its state, no history); a picture is a reference to an
+  the KDM state's content (`content.json`: its state, no history); a picture is a reference to an
   asset the host keeps (`kition-asset:<sha256>`), never its bytes; the history stays in the host's
   history store.
   New files are `Untitled board.kboard`. The details are in [architecture.md](architecture.md).

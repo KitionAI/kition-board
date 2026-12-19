@@ -288,11 +288,11 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
     Ok(())
 }
 
-/// A commenter's thread lives in the stored replica alone (a read-only document's file is never
+/// A commenter's thread lives in the stored KDM state alone (a read-only document's file is never
 /// written, Kit UI protocol UI-R7): opened again with the file unchanged since (`fileUnchanged`),
-/// the replica's threads stay; with a file changed since, the file wins, its comments with it.
+/// the KDM state's threads stay; with a file changed since, the file wins, its comments with it.
 #[test]
-fn a_commenters_thread_in_the_stored_replica_stays_while_the_file_is_unchanged() {
+fn a_commenters_thread_in_the_stored_kdm_state_stays_while_the_file_is_unchanged() {
     let mut doc = board();
     let a = shape(&mut doc, 100.0, 100.0);
     let b = shape(&mut doc, 400.0, 100.0);
@@ -302,11 +302,11 @@ fn a_commenters_thread_in_the_stored_replica_stays_while_the_file_is_unchanged()
     let theirs = run(&mut commenter, "comment.add", json!({ "anchor": { "ids": [b] }, "body": "Can it wait?" }));
     let snapshot = kition_kit::session::__snapshot(&commenter).unwrap();
 
-    let mut kept = BoardDocument::open_with_replica_keeping("Plan.kboard", &bytes, &snapshot, &[], true).unwrap();
+    let mut kept = BoardDocument::open_with_kdm_state_keeping("Plan.kboard", &bytes, &snapshot, &[], true).unwrap();
     let listed = threads(&mut kept);
     assert_eq!(listed.iter().map(|thread| bodies(thread)[0].clone()).collect::<Vec<_>>(), ["In the file", "Can it wait?"]);
     assert!(listed.iter().any(|thread| thread["id"] == theirs["id"]));
 
-    let mut file_wins = BoardDocument::open_with_replica_keeping("Plan.kboard", &bytes, &snapshot, &[], false).unwrap();
+    let mut file_wins = BoardDocument::open_with_kdm_state_keeping("Plan.kboard", &bytes, &snapshot, &[], false).unwrap();
     assert_eq!(threads(&mut file_wins).iter().map(|thread| bodies(thread)[0].clone()).collect::<Vec<_>>(), ["In the file"]);
 }

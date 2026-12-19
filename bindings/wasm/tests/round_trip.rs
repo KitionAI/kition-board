@@ -1,7 +1,7 @@
 //! Command-level round trips: each test edits a new board only with commands,
-//! checks the edit took, saves the `.kboard`, reopens it and compares the whole replica state; it
+//! checks the edit took, saves the `.kboard`, reopens it and compares the whole KDM state state; it
 //! then saves the reopened board and reopens that too, so a second save keeps everything as well.
-//! Nothing is ignored: the replica state holds no clock, cursor or undo history.
+//! Nothing is ignored: the KDM state state holds no clock, cursor or undo history.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kit::BoardDocument;
@@ -35,7 +35,7 @@ fn element(doc: &BoardDocument, id: &str) -> kition_board_kdm::Element {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 /// Saves, reopens and compares; then saves the reopened board and compares once more.

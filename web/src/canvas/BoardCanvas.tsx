@@ -11,7 +11,7 @@
  * the hint on an empty page, shapes dragged in from the library, the clipboard, the canvas menu, pan
  * and zoom. During a gesture only the editor's own view changes;
  * when it ends, one engine command makes the change, one undo step. The gesture's preview stays
- * until that command's change has arrived through the page replica, and goes in the same frame its
+ * until that command's change has arrived through the page KDM state, and goes in the same frame its
  * result is shown (no flicker).
  *
  * Ported from Kition's `packages/board-editor/src/components/WhiteboardCanvas.tsx`,
@@ -456,7 +456,7 @@ export function BoardCanvas(props: Props) {
     if (!focused || focused === document.body || focused === document.documentElement) container.current?.focus({ preventScroll: true })
   }, [])
 
-  // The layer over the page replica; the engine's changes redraw what they touched.
+  // The layer over the page KDM state; the engine's changes redraw what they touched.
   useEffect(() => {
     const root = elementsRoot.current
     if (!root) return undefined

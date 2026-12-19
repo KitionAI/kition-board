@@ -6,21 +6,21 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 fn check(doc: &mut BoardDocument, label: &str) -> Value {
-    let state = doc.session().replica().state_json().unwrap();
+    let state = doc.session().kdm_state().state_json().unwrap();
     let saved = doc.save(None).unwrap();
     let back = BoardDocument::open("Invariant.kboard", &saved).unwrap();
-    assert_eq!(state, back.session().replica().state_json().unwrap(), "replica after {label}");
+    assert_eq!(state, back.session().kdm_state().state_json().unwrap(), "KDM state after {label}");
     assert_eq!(doc.model(), back.model(), "engine view after {label}");
     assert_eq!(doc.derived(&[], &[]).unwrap(), back.derived(&[], &[]).unwrap(), "derived values after {label}");
-    back.session().replica().state_json().unwrap()
+    back.session().kdm_state().state_json().unwrap()
 }
 
 fn run(doc: &mut BoardDocument, command: &str, params: Value, count: &mut usize) -> Value {
-    let before = doc.session().replica().state_json().unwrap();
+    let before = doc.session().kdm_state().state_json().unwrap();
     let version = doc.version();
     let result = doc.execute(command, params).unwrap_or_else(|error| panic!("{command}: {error}"));
     let saved = check(doc, command);
-    let receipt = serde_json::to_value(doc.session().replica().changes_since(&version).unwrap()).unwrap();
+    let receipt = serde_json::to_value(doc.session().kdm_state().changes_since(&version).unwrap()).unwrap();
     let reopened_diff = serde_json::to_value(kition_kit::kdm::reread::diff_paired(&kition_board_kdm::schema(), &before, &saved)).unwrap();
     for list in ["created", "changed", "moved", "deleted"] {
         assert_eq!(receipt[list], reopened_diff[list], "stored-field receipt {list} after {command}");
@@ -104,5 +104,5 @@ fn every_fixture_and_representative_command_reopens_as_the_exact_in_memory_state
         let first_page = doc.model().pages()[0].id.as_str().to_owned();
         run(&mut doc, "page.add", json!({"name":"Invariant","before":first_page}), &mut commands);
     }
-    println!("in-memory == saved: {} fixture files, {commands} commands, 0 replica/view/derived/receipt mismatches", paths.len());
+    println!("in-memory == saved: {} fixture files, {commands} commands, 0 KDM state/view/derived/receipt mismatches", paths.len());
 }

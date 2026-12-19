@@ -19,7 +19,7 @@ const guardedAgent = async steps => identities(await page.evaluate(async steps =
     return { completed: steps.slice(0, err.data.step) }
   }
 }, agentSteps(steps, await pageIdentities(page))))
-const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
 // The outputs, read by the host (`origin: 'system'`): file.print is the editor's own command, closed to agents.
 const outputs = () => page.evaluate(async () => {
   const { ai } = window.devHost.connection()
@@ -157,8 +157,8 @@ await h.run([
       const name = 'Sample.kboard'
       const { default: init, BoardDocument } = await import('/engine/kition_board_kit.js')
       await init()
-      const { snapshot, blobs } = host.history.replica(name)
-      const writer = BoardDocument.openWithReplica(name, new Uint8Array(), new Uint8Array(snapshot), new Uint8Array(blobs))
+      const { snapshot, blobs } = host.history.kdmState(name)
+      const writer = BoardDocument.openWithKdmState(name, new Uint8Array(), new Uint8Array(snapshot), new Uint8Array(blobs))
       const live = host.connection().live
       if (!live) throw Error('Board must negotiate live-editing')
       writer.startLive(1n)
@@ -313,7 +313,7 @@ await h.run([
       window.boardChanges = 0
       const post = MessagePort.prototype.postMessage
       MessagePort.prototype.postMessage = function (message, ...rest) {
-        if (message?.method === 'replica/changed') window.boardChanges++
+        if (message?.method === 'kdmState/changed') window.boardChanges++
         return post.call(this, message, ...rest)
       }
     })

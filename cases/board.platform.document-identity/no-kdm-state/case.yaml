@@ -1,5 +1,5 @@
 format: 1
-id: board.platform.document-identity/no-replica
+id: board.platform.document-identity/no-kdm-state
 feature: board.platform.document-identity
 intent: >-
   Through the real kition-board process: an empty .kboard (made for the kit before it saved a

@@ -1,5 +1,5 @@
 //! Pictures are references to assets the host keeps (the kit asset standard): the `.kboard` file
-//! and the changes between replicas hold `kition-asset:<sha256>` and never the bytes, the blob
+//! and the changes between KDM states hold `kition-asset:<sha256>` and never the bytes, the blob
 //! bundles of the SDK's contract stay empty, and the engine draws a picture with the bytes the
 //! editor hands it from the host's store (`addPicture`), which no save keeps. Saves write the
 //! content the document holds now.
@@ -90,10 +90,10 @@ fn the_engine_draws_a_picture_with_the_bytes_it_is_given_and_saves_none() {
 }
 
 #[test]
-fn changes_between_replicas_carry_references_not_bytes() {
+fn changes_between_kdm_states_carry_references_not_bytes() {
     let mut a = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
-    // A replica that follows `a` (the page's or a draft's): from its snapshot, on its line of changes.
-    let mut b = BoardDocument::open_with_replica("Plan.kboard", &[], &kition_kit::session::__snapshot(&a).unwrap(), &[]).unwrap();
+    // A KDM state that follows `a` (the page's or a draft's): from its snapshot, on its line of changes.
+    let mut b = BoardDocument::open_with_kdm_state("Plan.kboard", &[], &kition_kit::session::__snapshot(&a).unwrap(), &[]).unwrap();
     let since = b.version().encode();
     a.add_picture(&reference(PICTURE), PICTURE).unwrap();
     add_picture(&mut a, PICTURE);
@@ -109,11 +109,11 @@ fn changes_between_replicas_carry_references_not_bytes() {
 }
 
 #[test]
-fn a_board_opens_from_a_stored_replica_without_blobs() {
+fn a_board_opens_from_a_stored_kdm_state_without_blobs() {
     let mut a = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
     add_picture(&mut a, PICTURE);
     let snapshot = kition_kit::session::__snapshot(&a).unwrap();
-    let alone = BoardDocument::open_with_replica("Plan.kboard", &[], &snapshot, &a.blobs_bundle()).unwrap();
+    let alone = BoardDocument::open_with_kdm_state("Plan.kboard", &[], &snapshot, &a.blobs_bundle()).unwrap();
     assert_eq!(alone.doc_id(), a.doc_id());
     assert_eq!(alone.assets(), vec![reference(PICTURE)]);
     // With the file too, edits only the file has are kept.
@@ -121,12 +121,12 @@ fn a_board_opens_from_a_stored_replica_without_blobs() {
     let mut later = BoardDocument::open("Plan.kboard", &file).unwrap();
     later.execute("element.add", json!({ "elements": [{ "kind": "shape", "frame": { "x": 300, "y": 300, "width": 50, "height": 50 } }] })).unwrap();
     let newer_file = later.save(None).unwrap();
-    let both = BoardDocument::open_with_replica("Plan.kboard", &newer_file, &snapshot, &[]).unwrap();
+    let both = BoardDocument::open_with_kdm_state("Plan.kboard", &newer_file, &snapshot, &[]).unwrap();
     assert_eq!(both.doc_id(), a.doc_id());
     assert_eq!(both.model().element_count(), 2);
     assert_eq!(both.assets(), vec![reference(PICTURE)]);
-    assert!(BoardDocument::open_with_replica("Plan.kboard", &[], b"not a replica", &[]).is_err());
-    assert!(BoardDocument::open_with_replica("Plan.kboard", &[], &snapshot, b"bytes").is_err(), "a board takes no blob bundle");
+    assert!(BoardDocument::open_with_kdm_state("Plan.kboard", &[], b"not a KDM state", &[]).is_err());
+    assert!(BoardDocument::open_with_kdm_state("Plan.kboard", &[], &snapshot, b"bytes").is_err(), "a board takes no blob bundle");
 }
 
 #[test]

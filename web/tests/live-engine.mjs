@@ -27,7 +27,7 @@ function room(t) {
     const version = first.version()
     const file = first.save(name)
     const snapshot = first.snapshot()
-    const doc = BoardDocument.openWithReplica(name, file, snapshot, first.blobs())
+    const doc = BoardDocument.openWithKdmState(name, file, snapshot, first.blobs())
     same(doc.version(), version, 'a matching checkpoint keeps its version')
     same(doc.snapshot(), snapshot, 'cold open keeps the snapshot bytes')
     same(doc.save(name), file, 'cold save keeps the file bytes')

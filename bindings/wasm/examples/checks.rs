@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use kition_board_kboard as kboard;
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, ObjectId, Origin, Replica};
+use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin};
 use kition_kit::session::KitSessionDocument;
 use serde_json::{Value, json};
 
@@ -80,8 +80,8 @@ pub fn with_ids(doc: &BoardDocument, made: &[String], ids: &Ids) -> Result<Vec<u
         renames.insert(minted.clone(), (*wanted).to_owned());
     }
     let content = serde_json::to_vec(&renamed(content, &renames)).map_err(|error| error.to_string())?;
-    let replica = Replica::load(kition_board_kdm::schema(), &content, ActorId::random()).map_err(|error| error.to_string())?;
-    Ok(kition_board_kdm::file::save_file(&replica, None).map_err(|error| error.to_string())?.bytes)
+    let kdm_state = KdmState::load(kition_board_kdm::schema(), &content, ActorId::random()).map_err(|error| error.to_string())?;
+    Ok(kition_board_kdm::file::save_file(&kdm_state, None).map_err(|error| error.to_string())?.bytes)
 }
 
 /// Writes `value` to `field` of `id` without a command (states no command makes).

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use kition_board_kboard as kboard;
 use kition_board_kdm::file::save_file;
 use kition_board_kdm::schema;
-use kition_kit::kdm::{ActorId, Replica};
+use kition_kit::kdm::{ActorId, KdmState};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -36,8 +36,8 @@ fn samples() -> Vec<String> {
 
 /// The file the kit saves for `content` (a `content.json`).
 fn kit_save(content: &[u8]) -> Vec<u8> {
-    let replica = Replica::load(schema(), content, ActorId::random()).unwrap();
-    save_file(&replica, None).unwrap().bytes
+    let kdm_state = KdmState::load(schema(), content, ActorId::random()).unwrap();
+    save_file(&kdm_state, None).unwrap().bytes
 }
 
 #[test]

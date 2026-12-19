@@ -14,7 +14,7 @@ export type TextMark = { start: number; end: number; mark: MarkName; value: Mark
 
 export const MARKS: readonly MarkName[] = ['bold', 'italic', 'link']
 
-/** The stored marks of a text, from its runs (`Replica.textDelta`, UTF-16 lengths). */
+/** The stored marks of a text, from its runs (`KdmState.textDelta`, UTF-16 lengths). */
 export function marksOf(runs: readonly TextRun[]): TextMark[] {
   const out: TextMark[] = []
   let at = 0

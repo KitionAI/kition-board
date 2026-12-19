@@ -42,12 +42,12 @@ fn showing_a_page_is_not_an_edit() {
     let saved = doc.save(Some(FILE)).unwrap();
     assert!(!saved.is_empty());
     doc.mark_saved();
-    let (revision, state, undo) = (doc.revision(), doc.session().replica().state_json().unwrap(), doc.inspect().unwrap()["canUndo"].clone());
+    let (revision, state, undo) = (doc.revision(), doc.session().kdm_state().state_json().unwrap(), doc.inspect().unwrap()["canUndo"].clone());
     run(&mut doc, "page.activate", json!({ "page": b }));
     assert_eq!(shown(&doc), b);
     assert_eq!(doc.revision(), revision, "the revision stays");
     assert!(!doc.dirty(), "the board stays saved");
-    assert_eq!(doc.session().replica().state_json().unwrap(), state);
+    assert_eq!(doc.session().kdm_state().state_json().unwrap(), state);
     assert_eq!(doc.inspect().unwrap()["canUndo"], undo, "no undo step");
     run(&mut doc, "edit.undo", json!({}));
     assert_eq!(shown(&doc), b, "an undo takes back the last edit, not the switch");
@@ -114,8 +114,8 @@ fn a_co_editor_deleting_the_shown_page_leaves_the_editor_on_its_neighbour() {
     live.save(Some(FILE)).unwrap();
     live.mark_saved();
     run(&mut live, "page.activate", json!({ "page": b }));
-    // The co-editor's replica follows this one's line of changes (from its snapshot).
-    let mut peer = BoardDocument::open_with_replica(FILE, &[], &kition_kit::session::__snapshot(&live).unwrap(), &[]).unwrap();
+    // The co-editor's KDM state follows this one's line of changes (from its snapshot).
+    let mut peer = BoardDocument::open_with_kdm_state(FILE, &[], &kition_kit::session::__snapshot(&live).unwrap(), &[]).unwrap();
     let since = live.version();
     run(&mut peer, "page.delete", json!({ "page": b }));
     let changes = peer.session().export_changes(&since).unwrap();

@@ -1,9 +1,9 @@
 //! `kition-board`: the Board kit for Kition's agent. The same document the in-page editor runs
 //! (`kition-board-kit`), served headless over the Kit Protocol by `kition-headless`, as the kit's
-//! `kit.json` declares it, with the object model (`model.describe`, `model.batch`) and the replica
+//! `kit.json` declares it, with the object model (`model.describe`, `model.batch`) and the KDM state
 //! methods (`model.open`, `model.import`, `model.export`, `model.save`) over the document's change
 //! exchange (engine contract 2), and the identity a file carries (`file.identity`,
-//! `file.fork`: a `.kboard` embeds its replica, `kition_board::BoardFiles`).
+//! `file.fork`: a `.kboard` embeds its KDM state, `kition_board::BoardFiles`).
 
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     };
-    let backend = Headless::<kition_board_kit::BoardDocument>::with_replica_port(kit.clone())
+    let backend = Headless::<kition_board_kit::BoardDocument>::with_kdm_state_port(kit.clone())
         .with_file_identity(FileIdentity::Embedded(Arc::new(kition_board::BoardFiles)));
     kition_headless::serve_backend(&kit, backend)
 }

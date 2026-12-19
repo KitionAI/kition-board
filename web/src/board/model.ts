@@ -1,13 +1,13 @@
 /**
- * The page's view of the board, read from the page replica (design note 4.1): pages in order,
+ * The page's view of the board, read from the page KDM state (design note 4.1): pages in order,
  * each element where it is listed first, bound connector ends derived from their targets (1.4).
- * The editor reads geometry, hierarchy and culling bounds here and never writes the replica:
+ * The editor reads geometry, hierarchy and culling bounds here and never writes the KDM state:
  * every change is an engine command.
  *
  * The read side of Kition's `packages/board-editor/src/kdm/boardKdmRead.ts`, for the board schema and the
  * rules of `crates/kdm/kdm-model/src/view.rs`.
  */
-import type { Replica } from '@kition/sdk/kdm'
+import type { KdmState } from '@kition/sdk/kdm'
 import { rect, rectOfPoints, rotatedBounds, union, type Point, type Rect } from './geometry'
 import { outlinePoint, type Outline } from './outline'
 import { hiddenByCollapse, isMindNode } from './mindmap'
@@ -82,10 +82,10 @@ function cardOf(value: unknown): BoardElement['card'] {
   return { kind: string(card.kind) ?? 'file', path: target ? string(target.path) : null, url: string(card.url), title: string(card.title) }
 }
 
-/** The element `id` of the replica; `null` when it is not a live element. */
-export function readElement(replica: Replica, id: string): BoardElement | null {
-  if (!replica.exists(id) || replica.objectType(id) !== 'Element') return null
-  const get = (field: string) => replica.get(id, field)
+/** The element `id` of the KDM state; `null` when it is not a live element. */
+export function readElement(kdmState: KdmState, id: string): BoardElement | null {
+  if (!kdmState.exists(id) || kdmState.objectType(id) !== 'Element') return null
+  const get = (field: string) => kdmState.get(id, field)
   const kind = string(get('kind')) as Kind | null
   if (!kind || !KINDS.has(kind)) return null
   const position = get('position') as Record<string, unknown> | null
@@ -106,7 +106,7 @@ export function readElement(replica: Replica, id: string): BoardElement | null {
     rotation: finite(get('rotation')) ?? 0,
     locked: get('locked') === true,
     parent: string(get('parent')),
-    text: replica.text(id, 'text'),
+    text: kdmState.text(id, 'text'),
     points: pairs(get('points')),
     start: end(get('start')),
     end: end(get('end')),
@@ -179,8 +179,8 @@ export class BoardView {
    * Re-reads the board; with `changed`, only the elements that changed or were not shown before.
    * Answers the ids whose element or page placement changed.
    */
-  refresh(replica: Replica, changed: ReadonlySet<string> | null): Set<string> {
-    const touched = (changed && this.patch(replica, changed)) ?? this.rebuild(replica, changed)
+  refresh(kdmState: KdmState, changed: ReadonlySet<string> | null): Set<string> {
+    const touched = (changed && this.patch(kdmState, changed)) ?? this.rebuild(kdmState, changed)
     // A collapsed node hides what is below it; showing or hiding redraws those elements.
     const before = this.hidden
     const mapChanged = this.collapsed.size > 0 || before.size > 0
@@ -198,11 +198,11 @@ export class BoardView {
    * engine's view does, `crates/kdm/kdm-model/src/view.rs`). Answers null, having changed
    * nothing, when the lists must be re-read.
    */
-  private patch(replica: Replica, changed: ReadonlySet<string>): Set<string> | null {
+  private patch(kdmState: KdmState, changed: ReadonlySet<string>): Set<string> | null {
     const fresh: BoardElement[] = []
     for (const id of changed) {
       if (!this.elements.has(id)) return null
-      const element = readElement(replica, id)
+      const element = readElement(kdmState, id)
       if (!element) return null
       fresh.push(element)
     }
@@ -227,7 +227,7 @@ export class BoardView {
     for (const target of targetsOf(element)) drop(this.boundTo, target, element.id)
   }
 
-  private rebuild(replica: Replica, changed: ReadonlySet<string> | null): Set<string> {
+  private rebuild(kdmState: KdmState, changed: ReadonlySet<string> | null): Set<string> {
     this.layout += 1
     const old = this.elements
     const oldPlacement = this.placement
@@ -236,18 +236,18 @@ export class BoardView {
     this.order = new Map()
     this.pages = []
     const touched = new Set<string>()
-    this.title = replica.exists(ROOT_ID) ? (string(replica.get(ROOT_ID, 'title')) ?? '') : ''
-    const pageIds = replica.exists(ROOT_ID) ? replica.list(ROOT_ID, 'pages') : []
+    this.title = kdmState.exists(ROOT_ID) ? (string(kdmState.get(ROOT_ID, 'title')) ?? '') : ''
+    const pageIds = kdmState.exists(ROOT_ID) ? kdmState.list(ROOT_ID, 'pages') : []
     const seenPages = new Set<string>()
     for (const pageId of pageIds) {
-      if (seenPages.has(pageId) || !replica.exists(pageId) || replica.objectType(pageId) !== 'Page') continue
+      if (seenPages.has(pageId) || !kdmState.exists(pageId) || kdmState.objectType(pageId) !== 'Page') continue
       seenPages.add(pageId)
       const index = this.pages.length
       const shown: string[] = []
-      for (const id of replica.list(pageId, 'elements')) {
+      for (const id of kdmState.list(pageId, 'elements')) {
         if (this.placement.has(id)) continue
         const previous = old.get(id)
-        const element = previous && changed && !changed.has(id) ? previous : readElement(replica, id)
+        const element = previous && changed && !changed.has(id) ? previous : readElement(kdmState, id)
         if (!element) continue
         if (element !== previous || oldPlacement.get(id) !== index) touched.add(id)
         this.elements.set(id, element)
@@ -255,7 +255,7 @@ export class BoardView {
         this.order.set(id, shown.length)
         shown.push(id)
       }
-      this.pages.push({ id: pageId, name: string(replica.get(pageId, 'name')) ?? '', elements: shown })
+      this.pages.push({ id: pageId, name: string(kdmState.get(pageId, 'name')) ?? '', elements: shown })
     }
     for (const id of old.keys()) if (!this.elements.has(id)) touched.add(id)
     this.childrenOf = new Map()

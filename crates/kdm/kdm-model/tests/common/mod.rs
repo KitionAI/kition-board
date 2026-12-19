@@ -1,10 +1,10 @@
-//! Helpers for the model's tests: boards built through transactions, replicas of one board, and
+//! Helpers for the model's tests: boards built through transactions, KDM states of one board, and
 //! one following the other's changes.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kdm::pictures::PictureCache;
-use kition_board_kdm::{BoardModel, ELEMENT, PAGE, create_replica, root_id, schema};
-use kition_kit::kdm::{ActorId, ObjectId, Origin, Replica, Tx};
+use kition_board_kdm::{BoardModel, ELEMENT, PAGE, create_kdm_state, root_id, schema};
+use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin, Tx};
 use kition_kit::session::KitSession;
 use serde_json::{Map, Value, json};
 
@@ -16,14 +16,14 @@ pub fn person() -> Origin {
 
 /// A new board titled `Plan` with one page.
 pub fn board() -> Session {
-    let replica = create_replica("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
-    KitSession::from_replica(replica, Box::new(PictureCache::default())).unwrap()
+    let kdm_state = create_kdm_state("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
+    KitSession::from_kdm_state(kdm_state, Box::new(PictureCache::default())).unwrap()
 }
 
-/// Another replica of `session`'s document, from its snapshot, under a fresh actor.
+/// Another KDM state of `session`'s document, from its snapshot, under a fresh actor.
 pub fn fork(session: &Session) -> Session {
-    let replica = Replica::load(schema(), &session.snapshot().unwrap(), ActorId::random()).unwrap();
-    KitSession::from_replica(replica, Box::new(PictureCache::default())).unwrap()
+    let kdm_state = KdmState::load(schema(), &session.snapshot().unwrap(), ActorId::random()).unwrap();
+    KitSession::from_kdm_state(kdm_state, Box::new(PictureCache::default())).unwrap()
 }
 
 /// Takes `from`'s changes since `to`'s version into `to` (repairs included): `to` follows `from`
@@ -88,10 +88,10 @@ pub fn remove(tx: &mut Tx<'_>, owner: &ObjectId, field: &str, id: &ObjectId) {
 }
 
 pub fn state(session: &Session) -> Value {
-    session.replica().state_json().unwrap()
+    session.kdm_state().state_json().unwrap()
 }
 
 /// The ids on a page's stored list.
 pub fn listed(session: &Session, page: &ObjectId) -> Vec<ObjectId> {
-    session.replica().list(page, "elements").unwrap()
+    session.kdm_state().list(page, "elements").unwrap()
 }

@@ -42,7 +42,7 @@ fn has(doc: &BoardDocument, id: &str) -> bool {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 /// The engine's own view of the board: what `inspect` answers (pages, counts, the frame), its
@@ -55,14 +55,14 @@ fn view(doc: &BoardDocument) -> Value {
     view
 }
 
-/// The view of a board opened afresh from `doc`'s replica: what `doc`'s view must be.
+/// The view of a board opened afresh from `doc`'s KDM state: what `doc`'s view must be.
 fn fresh_view(doc: &BoardDocument) -> Value {
-    view(&BoardDocument::open_with_replica(FILE, &[], &__snapshot(doc).unwrap(), &doc.blobs_bundle()).unwrap())
+    view(&BoardDocument::open_with_kdm_state(FILE, &[], &__snapshot(doc).unwrap(), &doc.blobs_bundle()).unwrap())
 }
 
-/// An agent's draft of `doc`: a replica of it, and the version it was made at.
+/// An agent's draft of `doc`: a KDM state of it, and the version it was made at.
 fn draft_of(doc: &BoardDocument) -> (BoardDocument, Version) {
-    let draft = BoardDocument::open_with_replica(FILE, &[], &__snapshot(doc).unwrap(), &doc.blobs_bundle()).unwrap();
+    let draft = BoardDocument::open_with_kdm_state(FILE, &[], &__snapshot(doc).unwrap(), &doc.blobs_bundle()).unwrap();
     let base = draft.version();
     assert_eq!(base, doc.version());
     (draft, base)
@@ -99,7 +99,7 @@ fn an_agents_draft_is_one_step_of_the_persons_undo_and_undoes_exactly() {
     let (merged_state, merged_view) = (state(&doc), view(&doc));
     assert_ne!(merged_view, before_view, "the frame grew");
 
-    // M12a: the person's step, not the agent's; the engine's history is the replica's.
+    // M12a: the person's step, not the agent's; the engine's history is the KDM state's.
     assert!(doc.session().can_undo_in(UndoScope::Person));
     assert!(!doc.session().can_undo_in(UndoScope::Agent), "the agent has no step to take it back");
     assert!(!doc.disabled_commands().contains(&"edit.undo".to_owned()));

@@ -28,7 +28,7 @@ fn fails(doc: &mut BoardDocument, params: Value, code: &str) -> String {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 fn topology(doc: &BoardDocument) -> Topology {

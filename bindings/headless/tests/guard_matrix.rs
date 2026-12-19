@@ -211,7 +211,7 @@ fn exec(doc: &mut BoardDocument, command: &str, params: Value) -> Result<Value, 
     doc.execute(command, untyped(&params)).map(|answer| typed(doc, answer))
 }
 
-/// `value` with every replica id of a page or an element as an agent reads it.
+/// `value` with every KDM state id of a page or an element as an agent reads it.
 fn typed(doc: &BoardDocument, value: Value) -> Value {
     match value {
         Value::String(text) => {
@@ -270,7 +270,7 @@ fn saved(doc: &BoardDocument, existing: &BTreeMap<&str, Value>) -> Value {
             other => other,
         }
     }
-    normalize(doc.session().replica().state_json().unwrap(), &names)
+    normalize(doc.session().kdm_state().state_json().unwrap(), &names)
 }
 
 #[derive(Default)]
@@ -596,10 +596,10 @@ fn ungroup_refuses_a_locked_member_without_writing() {
     let b = Board::new();
     let mut doc = b.f.doc();
     exec(&mut doc, "element.lock", json!({"ids":[b.ids["g1"]],"locked":true})).unwrap();
-    let before = doc.session().replica().state_json().unwrap();
+    let before = doc.session().kdm_state().state_json().unwrap();
     let answer = exec(&mut doc, "arrange.ungroup", json!({"ids":[b.ids["g"]]}));
     assert!(answer.as_ref().is_err_and(|error| error.contains("locked")), "{answer:?}");
-    assert_eq!(doc.session().replica().state_json().unwrap(), before);
+    assert_eq!(doc.session().kdm_state().state_json().unwrap(), before);
 }
 
 // Each dependent column really changes a member of this command's own group or mind map.

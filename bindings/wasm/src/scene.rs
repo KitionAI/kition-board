@@ -456,10 +456,10 @@ impl BoardDocument {
         use kition_board_kdm::{Point, Rect};
         let parsed = kition_board_model::import::read(params)?;
         let origin = kition_kit::kdm::Origin::system("preview");
-        let replica = kition_board_kdm::create_replica("Preview", None, kition_kit::kdm::ActorId::random(), &origin)?;
+        let kdm_state = kition_board_kdm::create_kdm_state("Preview", None, kition_kit::kdm::ActorId::random(), &origin)?;
         let scratch = kition_board_kdm::pictures::PictureCache::default();
         let mut session: kition_kit::session::KitSession<kition_board_kdm::BoardModel> =
-            kition_kit::session::KitSession::from_replica(replica, Box::new(scratch.clone()))?;
+            kition_kit::session::KitSession::from_kdm_state(kdm_state, Box::new(scratch.clone()))?;
         let (answer, _) = session.execute(&origin, |model, tx| {
             let page = model.pages().first().ok_or_else(|| kition_board_model::params::invalid("the preview board has no page"))?;
             kition_board_model::import::place(model, tx, page, &parsed, Some(Point::new(0.0, 0.0)))

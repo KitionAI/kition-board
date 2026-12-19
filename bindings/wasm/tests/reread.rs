@@ -1,5 +1,5 @@
 //! Session continuity on reread (kition-sdk call-context.md, "Session Continuity On Reread"): a
-//! clean board whose file another writer saved takes the file's difference into its live replica,
+//! clean board whose file another writer saved takes the file's difference into its live KDM state,
 //! keeping both undo histories, the page the editor shows and its picture bytes; a refused reread changes
 //! nothing. A file another program wrote with a broken board is taken in as the open repaired it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
@@ -8,7 +8,7 @@ use kition_board_kboard as kboard;
 use kition_board_kdm::{ELEMENT, End, file, schema};
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, ObjectId, Origin, Replica};
+use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin};
 use kition_kit::session::{__snapshot, KitSessionDocument};
 use serde_json::{Value, json};
 
@@ -122,8 +122,8 @@ fn a_broken_file_written_outside_is_taken_in_repaired() {
     let bytes = store(&mut live);
 
     // The other program: the file's content changed without the board's repair.
-    let mut replica = Replica::load(schema(), &kboard::read(&bytes).unwrap().content, ActorId::random()).unwrap();
-    let connector = replica
+    let mut kdm_state = KdmState::load(schema(), &kboard::read(&bytes).unwrap().content, ActorId::random()).unwrap();
+    let connector = kdm_state
         .transact(&Origin::person("person:outside"), |tx| {
             tx.delete(&gone)?;
             let fields =
@@ -137,21 +137,21 @@ fn a_broken_file_written_outside_is_taken_in_repaired() {
         })
         .unwrap();
     assert_eq!(
-        replica.list(&page, "elements").unwrap(),
+        kdm_state.list(&page, "elements").unwrap(),
         vec![one.clone(), two.clone(), gone.clone(), connector.clone()],
         "the file lists the deleted shape"
     );
-    let broken = file::save_file(&replica, None).unwrap().bytes;
+    let broken = file::save_file(&kdm_state, None).unwrap().bytes;
     let fresh = BoardDocument::open(FILE, &broken).unwrap();
 
     assert!(live.reconcile_reread(&fresh).unwrap());
-    let held = live.session().replica();
+    let held = live.session().kdm_state();
     assert_eq!(held.list(&page, "elements").unwrap(), vec![one.clone(), two.clone(), connector.clone()], "V1: no entry names the deleted shape");
     let start = End::parse(&held.get(&connector, "start").unwrap()).unwrap();
     assert_eq!(start.binding.map(|binding| binding.anchor), Some([1.0, 0.0]), "V7: the anchor is clamped");
     let (first, second) = if one < two { (&one, &two) } else { (&two, &one) };
     assert_eq!(held.get(first, "key").unwrap(), json!("start"), "V8: the key stays on the smaller id");
     assert_eq!(held.get(second, "key").unwrap(), Value::Null);
-    let mut again = Replica::load(schema(), &__snapshot(&live).unwrap(), ActorId::random()).unwrap();
+    let mut again = KdmState::load(schema(), &__snapshot(&live).unwrap(), ActorId::random()).unwrap();
     assert!(!file::repair_once(&mut again).unwrap(), "the live board holds nothing to repair");
 }

@@ -1,5 +1,5 @@
 // An agent's draft and a restored version in the editor (Kit UI protocol sections 7d and 7m),
-// through the development host with the replica and checkpoints kept (`?replica=1&checkpoints=1`)
+// through the development host with the KDM state and checkpoints kept (`?replica=1&checkpoints=1`)
 // and the sample board (case board.agent.draft/editor):
 // a. the person adds a page; the agent drafts a shape on the first page; the draft's comparison
 //    lists the shape and the board does not show it; the person renames the new page meanwhile; the
@@ -107,7 +107,7 @@ try {
   await kit.getByTestId('board-canvas').focus()
   await page.keyboard.press(`${mod}+s`)
   await until(async () => (await version()) > saved, 'saved through the host')
-  await until(() => page.evaluate((path) => window.devHost.history.replica(path) !== null, FILE), 'the replica is stored with the save')
+  await until(() => page.evaluate((path) => window.devHost.history.kdmState(path) !== null, FILE), 'the KDM state is stored with the save')
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save', label: 'Before the third page' }))
   assert.ok(checkpoint?.id, 'a checkpoint is recorded')
   const listed = await page.evaluate((path) => window.devHost.history.checkpoints(path), FILE)

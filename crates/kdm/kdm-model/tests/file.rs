@@ -1,6 +1,6 @@
 //! The `.kboard` file as the document's content (design note 2.3, 2.6; kition-sdk rule M16b):
 //! round trip (M15), the same bytes for an unchanged document, unknown entries, the repair on
-//! open, a file taken into the replica a host stored (nothing when both hold the same state, else
+//! open, a file taken into the KDM state a host stored (nothing when both hold the same state, else
 //! the file's state keyed by object id), and refusals.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
@@ -9,18 +9,18 @@ mod common;
 use common::*;
 use kition_board_kboard as kboard;
 use kition_board_kdm::file::{FileBase, SavedFile, open_file, save_file};
-use kition_kit::kdm::{ActorId, Replica};
+use kition_kit::kdm::{ActorId, KdmState};
 use kition_kit::session::take_file;
 use serde_json::json;
 
 /// A save as a host makes it.
 fn save(session: &mut Session, base: Option<&FileBase>) -> SavedFile {
-    save_file(session.replica(), base).unwrap()
+    save_file(session.kdm_state(), base).unwrap()
 }
 
 fn reopen(bytes: &[u8]) -> Session {
     let opened = open_file(bytes, ActorId::random()).unwrap();
-    kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap()
+    kition_kit::session::KitSession::from_kdm_state(opened.kdm_state, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap()
 }
 
 #[test]
@@ -39,19 +39,19 @@ fn a_board_round_trips_through_its_file() {
     assert!(kboard::is_container(&bytes));
     let back = reopen(&bytes);
     assert_eq!(state(&back), state(&a), "open, save, open gives the same state (M15)");
-    assert_eq!(back.replica().doc_id(), a.replica().doc_id());
+    assert_eq!(back.kdm_state().doc_id(), a.kdm_state().doc_id());
     let parts = kboard::read(&bytes).unwrap();
-    assert_eq!(parts.meta.doc_id, a.replica().doc_id().to_string());
+    assert_eq!(parts.meta.doc_id, a.kdm_state().doc_id().to_string());
     assert_eq!(parts.meta.schema_version, 1);
     assert_eq!(parts.meta.kit, "kit.board");
-    assert_eq!(parts.content, a.content_snapshot().unwrap(), "the file holds the replica's content");
+    assert_eq!(parts.content, a.content_snapshot().unwrap(), "the file holds the KDM state's content");
     // The content holds the state and no version, lineage, actor or origin (data model 7.4, C2, C10).
     let text = std::str::from_utf8(&parts.content).unwrap();
-    let header = format!("{{\"kdm\":1,\"kit\":\"kit.board\",\"docId\":\"{}\",\"schemaVersion\":1,\"objects\":{{\n", a.replica().doc_id());
+    let header = format!("{{\"kdm\":1,\"kit\":\"kit.board\",\"docId\":\"{}\",\"schemaVersion\":1,\"objects\":{{\n", a.kdm_state().doc_id());
     assert!(text.starts_with(&header), "{text}");
     assert!(!text.contains("\"version\"") && !text.contains("person:test"), "{text}");
-    let content = Replica::load(kition_board_kdm::schema(), &parts.content, ActorId::random()).unwrap();
-    assert_eq!(content.state_json().unwrap(), a.replica().state_json().unwrap());
+    let content = KdmState::load(kition_board_kdm::schema(), &parts.content, ActorId::random()).unwrap();
+    assert_eq!(content.state_json().unwrap(), a.kdm_state().state_json().unwrap());
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn an_unchanged_board_saves_to_the_same_bytes_and_keeps_its_ids() {
     });
     let version = a.version();
     let first = save(&mut a, None);
-    // A save writes nothing into the replica, and a second save writes the same bytes.
+    // A save writes nothing into the KDM state, and a second save writes the same bytes.
     assert_eq!(a.version(), version, "a save changes nothing");
     assert_eq!(a.version(), *first.base.version());
     let second = save(&mut a, Some(&first.base));
@@ -72,8 +72,9 @@ fn an_unchanged_board_saves_to_the_same_bytes_and_keeps_its_ids() {
     assert_eq!(second.bytes, first.bytes, "saving the same version twice gives the same bytes");
     // Opened again, and saved with nothing new: the same bytes.
     let opened = open_file(&first.bytes, ActorId::random()).unwrap();
-    assert_eq!(opened.replica.version(), *opened.base.version(), "the file needed no repair");
-    let mut b = kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
+    assert_eq!(opened.kdm_state.version(), *opened.base.version(), "the file needed no repair");
+    let mut b =
+        kition_kit::session::KitSession::from_kdm_state(opened.kdm_state, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
     assert_eq!(state(&b), state(&a), "reopened: the same objects under the same ids");
     let again = save(&mut b, Some(&opened.base));
     assert_eq!(again.bytes, first.bytes);
@@ -88,7 +89,7 @@ fn unknown_entries_survive_a_save() {
     let with_extra = kboard::write(&parts).unwrap();
     let opened = open_file(&with_extra, ActorId::random()).unwrap();
     let mut session =
-        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
+        kition_kit::session::KitSession::from_kdm_state(opened.kdm_state, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
     let page = first_page(&session);
     write(&mut session, |tx| {
         add(tx, &page, shape(0.0, 0.0, 20.0, 20.0));
@@ -110,18 +111,18 @@ fn opening_repairs_and_the_next_save_holds_the_repair() {
     });
     let bytes = save(&mut a, None).bytes;
     let opened = open_file(&bytes, ActorId::random()).unwrap();
-    let end = kition_board_kdm::End::parse(&opened.replica.get(&connector, "start").unwrap()).unwrap();
+    let end = kition_board_kdm::End::parse(&opened.kdm_state.get(&connector, "start").unwrap()).unwrap();
     assert_eq!(end.binding.unwrap().anchor, [1.0, 0.5]);
-    assert_ne!(opened.replica.version(), *opened.base.version(), "the repair is not in the file yet");
+    assert_ne!(opened.kdm_state.version(), *opened.base.version(), "the repair is not in the file yet");
     let mut session =
-        kition_kit::session::KitSession::from_replica(opened.replica, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
+        kition_kit::session::KitSession::from_kdm_state(opened.kdm_state, Box::new(kition_board_kdm::pictures::PictureCache::default())).unwrap();
     let saved = save(&mut session, Some(&opened.base)).bytes;
     assert_ne!(saved, bytes);
-    let end = kition_board_kdm::End::parse(&reopen(&saved).replica().get(&connector, "start").unwrap()).unwrap();
+    let end = kition_board_kdm::End::parse(&reopen(&saved).kdm_state().get(&connector, "start").unwrap()).unwrap();
     assert_eq!(end.binding.unwrap().anchor, [1.0, 0.5], "the file holds the repaired anchor");
 }
 
-/// A file of the state the stored replica holds: nothing to take, the store stays as it was.
+/// A file of the state the stored KDM state holds: nothing to take, the store stays as it was.
 #[test]
 fn a_file_of_the_stored_state_is_taken_as_nothing() {
     let mut a = board();
@@ -130,10 +131,10 @@ fn a_file_of_the_stored_state_is_taken_as_nothing() {
         add(tx, &page, shape(0.0, 0.0, 20.0, 20.0));
         Ok(())
     });
-    let mut stored = Replica::load(kition_board_kdm::schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
+    let mut stored = KdmState::load(kition_board_kdm::schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
     let before = stored.version();
     let saved = save(&mut a, None);
-    let file = open_file(&saved.bytes, ActorId::random()).unwrap().replica;
+    let file = open_file(&saved.bytes, ActorId::random()).unwrap().kdm_state;
     assert!(!take_file(&mut stored, &file).unwrap(), "a store that holds the file's state takes nothing");
     assert_eq!(stored.version(), before);
 }
@@ -151,7 +152,7 @@ fn a_file_saved_elsewhere_is_taken_as_its_state_by_object_id() {
         tx.text_insert(&text, "text", 0, "Plan")?;
         Ok((kept, gone, text))
     });
-    let mut stored = Replica::load(kition_board_kdm::schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
+    let mut stored = KdmState::load(kition_board_kdm::schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
     // Elsewhere: a moves, deletes, retypes, adds, and saves.
     let added = write(&mut a, |tx| {
         tx.set(&kept, "position", json!({ "x": 5, "y": 5 }))?;
@@ -164,19 +165,19 @@ fn a_file_saved_elsewhere_is_taken_as_its_state_by_object_id() {
     });
     let saved = reopen(&save(&mut a, None).bytes);
     let before = stored.version();
-    assert!(take_file(&mut stored, saved.replica()).unwrap());
+    assert!(take_file(&mut stored, saved.kdm_state()).unwrap());
     assert!(stored.version().includes(&before), "the file's state is a change on the store's line");
     assert!(!stored.can_undo(), "the import is no undo step");
-    let back = kition_kit::session::KitSession::<kition_board_kdm::BoardModel>::from_replica(
+    let back = kition_kit::session::KitSession::<kition_board_kdm::BoardModel>::from_kdm_state(
         stored,
         Box::new(kition_board_kdm::pictures::PictureCache::default()),
     )
     .unwrap();
-    assert_eq!(back.replica().doc_id(), a.replica().doc_id());
+    assert_eq!(back.kdm_state().doc_id(), a.kdm_state().doc_id());
     assert_eq!(state(&back), state(&a), "the file's state, by object id");
-    assert!(back.replica().exists(&added), "a new object keeps its id");
-    assert!(!back.replica().exists(&gone));
-    assert_eq!(back.replica().text(&text, "text").unwrap(), "Plan B");
+    assert!(back.kdm_state().exists(&added), "a new object keeps its id");
+    assert!(!back.kdm_state().exists(&gone));
+    assert_eq!(back.kdm_state().text(&text, "text").unwrap(), "Plan B");
 }
 
 #[test]

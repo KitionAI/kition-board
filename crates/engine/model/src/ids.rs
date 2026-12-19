@@ -1,9 +1,9 @@
 //! The ids an agent reads and writes (decision D1 of the canvas kits, rule R1 of the agent
 //! interface): an element is `shape:<identity>` and a page `page:<identity>`, the identity being
-//! the object's id in the replica. The schema declares them as the types' tool ids (`toolId`, over
+//! the object's id in the KDM state. The schema declares them as the types' tool ids (`toolId`, over
 //! the read-only `id` field every element and page holds), so whatever an agent reads (the inspect
 //! and query tools, a step's result, a receipt) names them so; this module takes them back in a
-//! command's parameters. The editor names its objects by their replica ids, as it reads them.
+//! command's parameters. The editor names its objects by their KDM state ids, as it reads them.
 //!
 //! [`untyped`] is the one place an agent's parameters are read for ids: every parameter that names
 //! an element or a page ([`crate::acts::object_types`]) must hold the typed id, and gets the

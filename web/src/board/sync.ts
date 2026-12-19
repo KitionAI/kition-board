@@ -1,14 +1,14 @@
 /**
- * The page's replica of the board and the engine's fragments (design note 4.1–4.2, R2c).
+ * The page's KDM state of the board and the engine's fragments (design note 4.1–4.2, R2c).
  *
- * The page holds a KDM replica of the engine worker's board, loaded from the engine's snapshot and
+ * The page holds a KDM state of the engine worker's board, loaded from the engine's snapshot and
  * kept in step by pulling the worker's changes, in order, after every change (a command, an agent,
- * undo). It never writes the replica. Each pull reads the changed elements into the page
+ * undo). It never writes the KDM state. Each pull reads the changed elements into the page
  * view and asks the engine for the fragments whose appearance changed (`elementSvg` with the
  * revisions the page already has); everything is fetched once at open, in batches of 500, so
  * panning and zooming fetch nothing.
  */
-import { parseSchema, Replica, type TextRun } from '@kition/sdk/kdm'
+import { parseSchema, KdmState, type TextRun } from '@kition/sdk/kdm'
 import schemaJson from '../../../crates/kdm/kdm-model/model/schema.json'
 import type { Rect } from './geometry'
 import { BoardView } from './model'
@@ -27,7 +27,7 @@ const each = (object: unknown, map: (value: Json) => Json): Json =>
 /**
  * The schema without the descriptions of its stored values (`definitions`, a field's `type`,
  * `items`, `description`, ..., a member's `unit`, a mark's value), which the `@kition/sdk` the
- * lockfile names (0.1.1-stage.20) predates and refuses. The page never writes its replica, so it
+ * lockfile names (0.1.1-stage.20) predates and refuses. The page never writes its KDM state, so it
  * reads the same document either way; drop this once the lockfile names an sdk that reads them.
  */
 function withoutDescriptions(schema: Json): Json {
@@ -162,23 +162,23 @@ export class BoardSync {
   previews: unknown = null
 
   private constructor(
-    public replica: Replica,
+    public kdmState: KdmState,
     private readonly engine: BoardEngine,
   ) {
     this.fragments = new FragmentStore(engine)
     this.view = new BoardView((id) => this.fragments.full.get(id)?.size ?? null)
   }
 
-  /** Loads the engine's board into a page replica, its view, and every element's fragment. */
+  /** Loads the engine's board into a page KDM state, its view, and every element's fragment. */
   static async open(engine: BoardEngine): Promise<BoardSync> {
-    const replica = Replica.load(boardSchema, await engine.snapshot())
-    const sync = new BoardSync(replica, engine)
-    sync.view.refresh(replica, null)
+    const kdmState = KdmState.load(boardSchema, await engine.snapshot())
+    const sync = new BoardSync(kdmState, engine)
+    sync.view.refresh(kdmState, null)
     await Promise.all([sync.fragments.fetch([...sync.view.elements.keys()], 'full'), sync.loadOutlines()])
-    // The first import of a page replica is slow; warm it up now, not on the
+    // The first import of a page KDM state is slow; warm it up now, not on the
     // first commit.
-    const { changes } = await engine.exportChanges(own(replica.version().encode()))
-    replica.importChanges(new Uint8Array(changes))
+    const { changes } = await engine.exportChanges(own(kdmState.version().encode()))
+    kdmState.importChanges(new Uint8Array(changes))
     return sync
   }
 
@@ -227,20 +227,20 @@ export class BoardSync {
       for (const id of this.view.connectorsOf(early)) early.add(id)
       let touched: Set<string>
       const fetching = early.size ? this.fetchLods([...early]) : Promise.resolve(new Set<string>())
-      const fetchingChanges = this.engine.exportChanges(own(this.replica.version().encode()))
+      const fetchingChanges = this.engine.exportChanges(own(this.kdmState.version().encode()))
       const [fetchedEarly, exported] = await Promise.all([fetching, fetchingChanges.then(value => ({ value }), (error: unknown) => ({ error }))])
       try {
         if ('error' in exported) throw exported.error
         const { changes } = exported.value
-        const updated = new Set(this.replica.importChanges(new Uint8Array(changes)))
+        const updated = new Set(this.kdmState.importChanges(new Uint8Array(changes)))
         if (!updated.size && !fetchedEarly.size) return
-        touched = updated.size ? this.view.refresh(this.replica, updated) : new Set()
+        touched = updated.size ? this.view.refresh(this.kdmState, updated) : new Set()
       } catch (error) {
         // A live rebase replaces the pending lineage. Rebuild the read mirror inside the
         // existing canvas so the pointer, viewport and focused input keep their owners.
         if (!/stale|lineage|another line|different line/i.test(String(error))) throw error
-        this.replica = Replica.load(boardSchema, await this.engine.snapshot())
-        touched = this.view.refresh(this.replica, null)
+        this.kdmState = KdmState.load(boardSchema, await this.engine.snapshot())
+        touched = this.view.refresh(this.kdmState, null)
         early.clear()
       }
       if (this.closed) return
@@ -285,12 +285,12 @@ export class BoardSync {
 
   /** An element's text as runs with equal marks (`bold`, `italic`, `link`), counted in UTF-16 code units. */
   textRuns(id: string): TextRun[] {
-    return this.replica.exists(id) ? this.replica.textDelta(id, 'text') : []
+    return this.kdmState.exists(id) ? this.kdmState.textDelta(id, 'text') : []
   }
 
   /** An element's `textFormat` (`plain` or `markdown`), `null` when it has none. */
   textFormat(id: string): string | null {
-    const format = this.replica.exists(id) ? this.replica.get(id, 'textFormat') : null
+    const format = this.kdmState.exists(id) ? this.kdmState.get(id, 'textFormat') : null
     return typeof format === 'string' ? format : null
   }
 

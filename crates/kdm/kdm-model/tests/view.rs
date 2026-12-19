@@ -6,11 +6,11 @@ mod common;
 
 use common::*;
 use kition_board_kdm::{BoardModel, Kind, Point, Rect, file, schema};
-use kition_kit::kdm::{ActorId, Replica};
+use kition_kit::kdm::{ActorId, KdmState};
 use serde_json::json;
 
 /// Gap 14 of the board evaluation: a connector bound to a shape follows the shape without any
-/// write to the connector, on the replica that moved it and on one that took the move.
+/// write to the connector, on the KDM state that moved it and on one that took the move.
 #[test]
 fn bound_ends_are_derived_from_the_target() {
     let mut a = board();
@@ -36,8 +36,8 @@ fn bound_ends_are_derived_from_the_target() {
         assert!((derived.x - 350.0).abs() < 1e-9 && (derived.y - 75.0).abs() < 1e-9, "{derived:?}");
         assert_eq!(model.route(element).len(), 2);
     }
-    let mut replica = Replica::load(schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
-    assert!(!file::repair_once(&mut replica).unwrap(), "no repair transaction after the move");
+    let mut kdm_state = KdmState::load(schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
+    assert!(!file::repair_once(&mut kdm_state).unwrap(), "no repair transaction after the move");
 }
 
 /// A box's registers are each their own value (design note 1.3): a move by one writer
@@ -68,7 +68,7 @@ fn a_concurrent_move_and_resize_both_apply() {
         tx.set(&target, "position", json!({ "x": 0, "y": 0 }))?;
         Ok(())
     });
-    let conflicts = a.replica().merge_conflicts(&c.export_changes(&parted).unwrap()).unwrap();
+    let conflicts = a.kdm_state().merge_conflicts(&c.export_changes(&parted).unwrap()).unwrap();
     assert!(!conflicts.is_empty(), "two moves collide rather than mix");
 }
 
@@ -101,7 +101,7 @@ fn duplicates_and_dangling_entries_are_not_shown() {
         let gone = add(tx, &first, shape(0.0, 0.0, 10.0, 10.0));
         Ok((two, element, gone))
     });
-    let mut x = Replica::load(schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
+    let mut x = KdmState::load(schema(), &a.snapshot().unwrap(), ActorId::random()).unwrap();
     // A raw write, without the session's repair: `gone` moves to the front and is deleted while
     // still listed; `element` is also listed on page two.
     x.transact(&person(), |tx| {
@@ -147,7 +147,7 @@ fn boxes_cover_rotation_groups_strokes_and_measured_text() {
     assert_eq!(model.element(&group).unwrap().kind, Kind::Group);
 }
 
-/// The view patched after each change equals a fresh read of the replica (E11), on the replica
+/// The view patched after each change equals a fresh read of the KDM state (E11), on the KDM state
 /// that writes and on one that follows it.
 #[test]
 fn the_patched_view_equals_a_fresh_read() {
@@ -174,7 +174,7 @@ fn the_patched_view_equals_a_fresh_read() {
             follow(&mut b, &a);
         }
         for session in [&a, &b] {
-            assert_eq!(session.model(), &BoardModel::read(session.replica()).unwrap(), "step {step}");
+            assert_eq!(session.model(), &BoardModel::read(session.kdm_state()).unwrap(), "step {step}");
         }
     }
     follow(&mut b, &a);
@@ -196,7 +196,7 @@ fn in_place_patches_equal_a_fresh_read() {
         Ok((frame_id, one, two, connector))
     });
     let check = |session: &Session, step: &str| {
-        assert_eq!(session.model(), &BoardModel::read(session.replica()).unwrap(), "{step}");
+        assert_eq!(session.model(), &BoardModel::read(session.kdm_state()).unwrap(), "{step}");
     };
     write(&mut a, |tx| {
         tx.set(&one, "position", json!({ "x": 20, "y": 20 }))?;

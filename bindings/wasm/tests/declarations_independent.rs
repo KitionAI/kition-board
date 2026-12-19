@@ -71,7 +71,7 @@ fn created(answer: &Value) -> Vec<String> {
     answer["ids"].as_array().unwrap_or_else(|| panic!("no created in {answer}")).iter().map(|id| id.as_str().unwrap().to_owned()).collect()
 }
 
-/// A premise's id as the replica names it: the kit answers the guard with the ids an agent reads
+/// A premise's id as the KDM state names it: the kit answers the guard with the ids an agent reads
 /// (`shape:…`, `page:…`); the rows name the objects by their roles.
 fn plain(id: &str) -> &str {
     id.strip_prefix("shape:").or_else(|| id.strip_prefix("page:")).unwrap_or(id)

@@ -1,10 +1,10 @@
-// The board on the host's stored replica (kition-sdk Kit UI protocol 7; a `.kboard` holds the
+// The board on the host's stored KDM state (kition-sdk Kit UI protocol 7; a `.kboard` holds the
 // content, not its history): node tests/history.mjs [chromium|webkit]. Opens the sample board under
-// the development host with the replica store on (`?replica=1`), adds a page (a person's edit),
-// saves, finds the replica stored, and reloads the document as its save left it (`devHost.reload()`,
-// which hands the stored replica back); then opens the same file alone (`devHost.open`).
+// the development host with the KDM state store on (`?replica=1`), adds a page (a person's edit),
+// saves, finds the KDM state stored, and reloads the document as its save left it (`devHost.reload()`,
+// which hands the stored KDM state back); then opens the same file alone (`devHost.open`).
 // Not asserted yet: Undo of an edit made before the reload. The KDM's undo histories live in the
-// session (kition-kdm's UndoManager), not in the replica, so a session opened on the stored replica
+// session (kition-kdm's UndoManager), not in the KDM state, so a session opened on the stored KDM state
 // starts with none.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from 'playwright'
@@ -63,21 +63,21 @@ try {
   await until(async () => (await frame.evaluate(() => window.kitBoard.shown().length)) > 0, 200)
   const pagesBefore = await pageCount()
 
-  // A person's edit, then a save: the file and the stored replica.
+  // A person's edit, then a save: the file and the stored KDM state.
   await kit.getByTestId('board-page-add').click()
   step('Add page makes a page', await until(async () => (await pageCount()) === pagesBefore + 1))
   await kit.getByTestId('board-canvas').focus()
   await page.keyboard.press(`${mod}+s`)
   const fileVersion = () => page.evaluate((path) => window.devHost.files.get(path)?.version ?? 0, FILE)
   step('saves through the host', await until(async () => (await fileVersion()) > 1), `file version ${await fileVersion()}`)
-  step('the host stores the replica', await until(async () => page.evaluate((path) => window.devHost.history.replica(path) != null, FILE)))
+  step('the host stores the KDM state', await until(async () => page.evaluate((path) => window.devHost.history.kdmState(path) != null, FILE)))
 
-  // Reloaded as the save left it, on the stored replica: the edit from before the save undoes.
+  // Reloaded as the save left it, on the stored KDM state: the edit from before the save undoes.
   await reopened((path) => window.devHost.reload())
   step('the reloaded board has the page', (await pageCount()) === pagesBefore + 1, `${await pageCount()} pages`)
-  step('the stored replica is still kept after the reload', await page.evaluate((path) => window.devHost.history.replica(path) != null, FILE))
+  step('the stored KDM state is still kept after the reload', await page.evaluate((path) => window.devHost.history.kdmState(path) != null, FILE))
 
-  // The saved file opened alone (no stored replica): the same board.
+  // The saved file opened alone (no stored KDM state): the same board.
   await reopened((path) => window.devHost.open(path, window.devHost.files.get(path).bytes))
   step('the file alone has the page', (await pageCount()) === pagesBefore + 1, `${await pageCount()} pages`)
   step('and nothing to undo', (await inspect()).canUndo === false)

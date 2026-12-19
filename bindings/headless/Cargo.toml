@@ -14,7 +14,7 @@ workspace = true
 kition-board-kit = { path = "../wasm" }
 kition-board-kdm = { workspace = true }
 kition-headless = { workspace = true }
-# The board container's replica (`BoardFiles`, file.identity): its schema and error type.
+# The board container's KDM state (`BoardFiles`, file.identity): its schema and error type.
 kition-kit = { workspace = true }
 kition-kit-server = { workspace = true }
 

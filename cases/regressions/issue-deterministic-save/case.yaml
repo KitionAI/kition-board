@@ -4,7 +4,7 @@ feature: board.agent.act
 intent: >-
   A document built by the same commands saves the same bytes in a reproducible build (a showcase
   sample, a gating test): with kition-kit's reproducible-ids feature (dev-dependencies only) and
-  KITION_REPRODUCIBLE_IDS set, the document id, the replica's actor and new objects' ids are counted
+  KITION_REPRODUCIBLE_IDS set, the document id, the KDM state's actor and new objects' ids are counted
   from that seed (SOURCE_DATE_EPOCH alone does not count them). Before, every build of a sample
   saved another docId, actor and element ids.
 layer: gate

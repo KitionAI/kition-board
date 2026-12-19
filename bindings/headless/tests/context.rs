@@ -17,7 +17,7 @@ fn params(value: Value) -> Map<String, Value> {
 
 /// The headless kit as the `kition-board` executable makes it.
 fn kit() -> Headless<BoardDocument> {
-    Headless::<BoardDocument>::with_replica_port(
+    Headless::<BoardDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), kition_board_kit::SANDBOXED, kition_board_kit::EDITOR_STATE).unwrap(),
     )
 }
@@ -83,7 +83,7 @@ fn what_an_agent_reads_of_the_board_leaves_out_the_page_the_editor_shows() {
     let (mut kit, id, root) = open("reads");
     let before = kit.describe(&id).unwrap().state;
     let ideas = page_id(&mut kit, &id, "Ideas");
-    // The person goes to another page (the editor names it by its replica id).
+    // The person goes to another page (the editor names it by its KDM state id).
     run(&mut kit, &id, "page.activate", json!({ "page": ideas.strip_prefix("page:").unwrap() }), Origin::User);
     let moved = kit.describe(&id).unwrap().state;
     assert_eq!(moved, before, "the shown page changed what the agent reads of the board");

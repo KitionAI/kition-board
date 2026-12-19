@@ -121,7 +121,7 @@ A link's `view` (`KitLinks` LR-S2) names a place on a board as the kit's views d
 `target`): `page`, a `Page`'s id (or its number counted from 1); at most one
 of `frame`, a frame `Element`'s id (its box), `objectId`, any `Element`'s id (its bounds), and
 `area`, `[x0, y0, x1, y1]` in board units. Object ids stay the same for the object's lifetime and
-on every replica.
+on every KDM state.
 
 ## Round trip
 

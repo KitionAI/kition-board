@@ -8,7 +8,7 @@
 //! repairs what a merge, an undo or a redo brings.
 //!
 //! The command steps are the deleted convergence suite's random edits (`convergence.rs`, kition-sdk
-//! 2d79991), run on one replica.
+//! 2d79991), run on one KDM state.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::collections::BTreeSet;
@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use kition_board_kdm::{Kind, file, schema};
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, ObjectId, Origin, Replica};
+use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin};
 use kition_kit::session::{__export_changes, __merge_changes, __snapshot, KitSessionDocument};
 use serde_json::{Value, json};
 
@@ -58,7 +58,7 @@ fn agent() -> Origin {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 /// The first page's unlocked elements of `kind` (any kind for `None`), back to front.
@@ -169,10 +169,10 @@ fn edit(doc: &mut BoardDocument, rng: &mut Rng, origin: &Origin) -> Option<&'sta
 
 /// A repair pass over `doc`'s state writes nothing.
 fn nothing_to_repair(doc: &BoardDocument, seed: u64, step: usize, what: &str) {
-    let mut replica = Replica::load(schema(), &__snapshot(doc).unwrap(), ActorId::random()).unwrap();
-    let before = replica.state_json().unwrap();
-    if file::repair_once(&mut replica).unwrap() {
-        let after = replica.state_json().unwrap();
+    let mut kdm_state = KdmState::load(schema(), &__snapshot(doc).unwrap(), ActorId::random()).unwrap();
+    let before = kdm_state.state_json().unwrap();
+    if file::repair_once(&mut kdm_state).unwrap() {
+        let after = kdm_state.state_json().unwrap();
         let changed: Vec<&String> = before["objects"]
             .as_object()
             .unwrap()
@@ -187,7 +187,7 @@ fn nothing_to_repair(doc: &BoardDocument, seed: u64, step: usize, what: &str) {
 /// An agent's draft of `doc` with a few of its commands, merged after the person edited `doc`
 /// meanwhile; a merge refused as a collision changes nothing.
 fn merge_draft(doc: &mut BoardDocument, rng: &mut Rng, seed: u64, step: usize) -> Option<&'static str> {
-    let mut draft = BoardDocument::open_with_replica(FILE, &[], &__snapshot(doc).unwrap(), &doc.blobs_bundle()).unwrap();
+    let mut draft = BoardDocument::open_with_kdm_state(FILE, &[], &__snapshot(doc).unwrap(), &doc.blobs_bundle()).unwrap();
     let base = draft.version();
     for _ in 0..1 + rng.below(3) {
         edit(&mut draft, rng, &agent());

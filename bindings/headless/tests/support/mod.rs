@@ -59,7 +59,7 @@ impl Fixture {
     }
 
     /// A separate actor opens the current file and really replaces its bytes between calls: the
-    /// editor's commands, which name objects by their replica ids (the typed ids are read as them).
+    /// editor's commands, which name objects by their KDM state ids (the typed ids are read as them).
     pub fn outside(&self, steps: &[(&str, Value)]) {
         let mut doc = self.doc();
         for (command, params) in steps {
@@ -102,7 +102,7 @@ impl Fixture {
     }
 }
 
-/// `value` with every `shape:…` and `page:…` id as the replica id it names.
+/// `value` with every `shape:…` and `page:…` id as the KDM state id it names.
 pub fn untyped(value: &Value) -> Value {
     match value {
         Value::String(text) => json!(text.strip_prefix("shape:").or_else(|| text.strip_prefix("page:")).unwrap_or(text)),
@@ -112,17 +112,17 @@ pub fn untyped(value: &Value) -> Value {
     }
 }
 
-/// A replica id as an agent reads it: an element's `shape:…`.
+/// A KDM state id as an agent reads it: an element's `shape:…`.
 pub fn shape_id(id: &Value) -> Value {
     json!(format!("shape:{}", id.as_str().unwrap()))
 }
 
-/// A replica id as an agent reads it: a page's `page:…`.
+/// A KDM state id as an agent reads it: a page's `page:…`.
 pub fn page_id(id: &Value) -> Value {
     json!(format!("page:{}", id.as_str().unwrap()))
 }
 
-/// `id` as the replica names it.
+/// `id` as the KDM state names it.
 pub fn bare(id: &Value) -> String {
     untyped(id).as_str().unwrap().to_owned()
 }

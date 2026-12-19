@@ -9,12 +9,12 @@
 use kition_board_kdm::{End, file, schema};
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, ObjectId, Replica};
+use kition_kit::kdm::{ActorId, KdmState, ObjectId};
 use kition_kit::session::{__snapshot, KitSessionDocument, model};
 use serde_json::{Value, json};
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 fn view(doc: &BoardDocument) -> Value {
@@ -51,13 +51,13 @@ fn a_batch_that_leaves_something_to_repair_is_repaired_in_its_own_undo_step() {
     ] });
     model::session_batch(&mut doc, &request, false).unwrap();
 
-    let replica = doc.session().replica();
+    let kdm_state = doc.session().kdm_state();
     let (first, second) = if one < two { (&one, &two) } else { (&two, &one) };
-    assert_eq!(replica.get(&ObjectId::from_string(first), "key").unwrap(), json!("start"), "V8: the key stays on the smaller id");
-    assert_eq!(replica.get(&ObjectId::from_string(second), "key").unwrap(), Value::Null);
-    let start = End::parse(&replica.get(&ObjectId::from_string(&connector), "start").unwrap()).unwrap();
+    assert_eq!(kdm_state.get(&ObjectId::from_string(first), "key").unwrap(), json!("start"), "V8: the key stays on the smaller id");
+    assert_eq!(kdm_state.get(&ObjectId::from_string(second), "key").unwrap(), Value::Null);
+    let start = End::parse(&kdm_state.get(&ObjectId::from_string(&connector), "start").unwrap()).unwrap();
     assert_eq!(start.binding.map(|binding| binding.anchor), Some([1.0, 0.0]), "V7: the anchor is clamped");
-    let mut again = Replica::load(schema(), &__snapshot(&doc).unwrap(), ActorId::random()).unwrap();
+    let mut again = KdmState::load(schema(), &__snapshot(&doc).unwrap(), ActorId::random()).unwrap();
     assert!(!file::repair_once(&mut again).unwrap(), "the batch left nothing to repair");
     let (repaired_state, repaired_view) = (state(&doc), view(&doc));
 

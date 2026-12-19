@@ -87,7 +87,7 @@ fn a_bound_end_follows_a_fixed_width_text_as_it_grows() {
         created(&run(&mut doc, "connector.add", json!({ "start": { "element": text, "anchor": [0.5, 1] }, "end": { "point": [80, 800] } })))[0]
             .clone();
     let start = |doc: &BoardDocument| {
-        let stored = End::parse(&doc.session().replica().get(&ObjectId::from_string(&connector), "start").unwrap()).unwrap().point;
+        let stored = End::parse(&doc.session().kdm_state().get(&ObjectId::from_string(&connector), "start").unwrap()).unwrap().point;
         let element = doc.model().element(&ObjectId::from_string(&connector)).unwrap().clone();
         (stored, doc.model().end_point(&element.id, element.start.as_ref().unwrap()))
     };

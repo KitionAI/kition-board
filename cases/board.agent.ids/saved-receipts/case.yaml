@@ -1,7 +1,7 @@
 format: 1
 id: board.agent.ids/saved-receipts
 feature: board.agent.ids
-intent: The native replica, engine view and derived facts after representative commands on every fixture exactly equal what saving and reopening holds.
+intent: The native KDM state, engine view and derived facts after representative commands on every fixture exactly equal what saving and reopening holds.
 layer: gate
 source: {kind: synthetic, from: bindings/wasm/tests/saved.rs, license: Apache-2.0}
 input: []

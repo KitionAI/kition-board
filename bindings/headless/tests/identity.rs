@@ -1,8 +1,8 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
-//! through the real `kition-board` process: a `.kboard` embeds its replica as the document's
+//! through the real `kition-board` process: a `.kboard` embeds its KDM state as the document's
 //! content (`content.json`, the document's state with no history, design note 2.1), so a byte copy of
 //! a file is the same document. A host reads the identity a file carries without parsing the
-//! board, and forks a file into a new document: a new docId (in the replica and in `meta.json`'s
+//! board, and forks a file into a new document: a new docId (in the KDM state and in `meta.json`'s
 //! copy), the same pages, elements, ids and text, no history, and everything else in the file as
 //! it was.
 
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use kition_board_kit::BoardDocument;
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, Replica};
+use kition_kit::kdm::{ActorId, KdmState};
 use kition_kit::session::KitSessionDocument;
 use kition_kit_host::{ClientError, HeadlessKit, LaunchOptions};
 use serde_json::{Value, json};
@@ -113,7 +113,7 @@ async fn a_board_tells_its_identity_and_forks_into_a_new_document_without_histor
     assert_eq!(kit.identity("Plan.kboard", LIMIT).await.unwrap().doc_id.as_deref(), Some(source_id.as_str()), "the source is unchanged");
     assert_eq!(objects(&kit, "Fork.kboard").await, objects(&kit, "Plan.kboard").await, "the same objects, ids and values");
 
-    // The fork's replica travels as a whole (an agent's draft of it: `model.export`, then
+    // The fork's KDM state travels as a whole (an agent's draft of it: `model.export`, then
     // `model.open`), though it starts at the fork and has no earlier changes.
     let state = kit.open("Fork.kboard", true, LIMIT).await.unwrap();
     let exported = kit.request("model.export", json!({ "documentId": state["documentId"] }), LIMIT).await.unwrap();
@@ -125,7 +125,7 @@ async fn a_board_tells_its_identity_and_forks_into_a_new_document_without_histor
     let (source_bytes, fork_bytes) = (std::fs::read(dir.join("Plan.kboard")).unwrap(), std::fs::read(dir.join("Fork.kboard")).unwrap());
     let (source, forked) = (kition_board_kboard::read(&source_bytes).unwrap(), kition_board_kboard::read(&fork_bytes).unwrap());
     assert_eq!(forked.meta.doc_id, fork_id, "meta.json's copy of the docId is the fork's");
-    let content = Replica::load(kition_board_kdm::schema(), &forked.content, ActorId::random()).unwrap();
+    let content = KdmState::load(kition_board_kdm::schema(), &forked.content, ActorId::random()).unwrap();
     assert_eq!(content.doc_id().to_string(), fork_id, "the fork's content is the new document");
     assert_eq!((forked.meta.kit.as_str(), forked.meta.schema_version), (source.meta.kit.as_str(), source.meta.schema_version));
     assert!(!fork_bytes.windows(6).any(|window| window == b"blobs/"), "the fork holds no picture bytes");
@@ -144,8 +144,8 @@ async fn a_board_tells_its_identity_and_forks_into_a_new_document_without_histor
     let reopened = BoardDocument::open("Fork.kboard", &edited).unwrap();
     assert_eq!((reopened.doc_id(), reopened.model().element_count()), (fork_id.clone(), opened.model().element_count()));
     assert_eq!(
-        reopened.session().replica().state_json().unwrap(),
-        opened.session().replica().state_json().unwrap(),
+        reopened.session().kdm_state().state_json().unwrap(),
+        opened.session().kdm_state().state_json().unwrap(),
         "reopened: the same objects under the same ids"
     );
 
@@ -181,12 +181,12 @@ async fn a_board_tells_its_identity_and_forks_into_a_new_document_without_histor
 async fn an_unsaved_board_has_no_identity_and_bytes_that_are_no_board_are_refused() {
     let dir = workspace("plain");
     let kit = launch(&dir).await;
-    // An empty `.kboard` (a file made for the kit before it saved one) holds no replica.
+    // An empty `.kboard` (a file made for the kit before it saved one) holds no KDM state.
     std::fs::write(dir.join("New.kboard"), b"").unwrap();
     assert_eq!(kit.identity("New.kboard", LIMIT).await.unwrap().doc_id, None);
     let fork = kit.fork("New.kboard", "NewCopy.kboard", LIMIT).await.unwrap();
     assert_eq!(fork.doc_id, None);
-    assert_eq!(std::fs::read(dir.join("NewCopy.kboard")).unwrap(), b"", "a file without a replica forks unchanged");
+    assert_eq!(std::fs::read(dir.join("NewCopy.kboard")).unwrap(), b"", "a file without a KDM state forks unchanged");
 
     // Bytes that are not a board are refused, never answered with no identity.
     std::fs::write(dir.join("Text.kboard"), b"words a person wrote elsewhere").unwrap();

@@ -3,7 +3,7 @@
 //! healthy board writes nothing.
 //!
 //! Every rule depends only on the state, never on arrival order or actor, and every choice between
-//! equals goes by id order, so two replicas that see the same state write the same repair (M4).
+//! equals goes by id order, so two KDM states that see the same state write the same repair (M4).
 //!
 //! | Rule | State | Repair |
 //! | --- | --- | --- |

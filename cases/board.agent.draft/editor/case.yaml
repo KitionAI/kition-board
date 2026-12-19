@@ -8,7 +8,7 @@ intent: >-
   renames the new page meanwhile; the person accepts the draft (`draft/merge`, the agent's origin):
   the canvas draws the shape and the tab keeps the new name. One click of Undo takes back the shape
   only, Redo brings it back. A checkpoint recorded with a label at a save, a page added after it,
-  the checkpoint restored (`replica/restore`): the board has the checkpoint's pages, and one Undo
+  the checkpoint restored (`kdmState/restore`): the board has the checkpoint's pages, and one Undo
   brings the later page back.
 layer: gate
 dimension: function

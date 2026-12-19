@@ -2,7 +2,7 @@
 //! rule M16b; feature `board.file.content-only`): the content entry holds the state and none of the
 //! deleted or overwritten content, and no version or origin; an unchanged board saves to the same
 //! bytes; a file opened without a store is the same document and edits; undo after a save takes
-//! back the last edit; and a file opens on top of a stored replica, as it is when both hold the
+//! back the last edit; and a file opens on top of a stored KDM state, as it is when both hold the
 //! same state, else by the file's state written by object id, and goes on on the stored line of
 //! changes, whose log (the host's history) keeps what the file does not.
 //!
@@ -84,7 +84,7 @@ fn element_ids(doc: &BoardDocument) -> Vec<Vec<ObjectId>> {
 }
 
 fn state(doc: &BoardDocument) -> Value {
-    doc.session().replica().state_json().unwrap()
+    doc.session().kdm_state().state_json().unwrap()
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn an_unchanged_board_saves_to_the_same_bytes_and_its_content_holds_no_history()
     );
     assert!(!content.contains("\"version\"") && !content.contains("person:test") && !content.contains("lineage"), "{content}");
     assert_eq!(host_save(&mut doc), first, "two saves with nothing between");
-    assert_eq!(doc.version(), version, "a save writes nothing into the replica");
+    assert_eq!(doc.version(), version, "a save writes nothing into the KDM state");
     doc.mark_saved();
     assert_eq!(host_save(&mut doc), first, "and after the host stored the first");
     let mut opened = BoardDocument::open(FILE, &first).unwrap();
@@ -165,13 +165,13 @@ fn undo_after_a_save_takes_back_the_last_edit() {
 }
 
 #[test]
-fn a_file_opens_on_the_stored_replica_that_holds_its_state() {
+fn a_file_opens_on_the_stored_kdm_state_that_holds_its_state() {
     let (mut doc, kept, made_at) = board_with_history();
     let bytes = host_save(&mut doc);
     doc.mark_saved();
     let stored = __snapshot(&doc).unwrap();
-    let mut opened = BoardDocument::open_with_replica(FILE, &bytes, &stored, &doc.blobs_bundle()).unwrap();
-    assert_eq!(opened.version(), doc.version(), "the stored replica, as it was");
+    let mut opened = BoardDocument::open_with_kdm_state(FILE, &bytes, &stored, &doc.blobs_bundle()).unwrap();
+    assert_eq!(opened.version(), doc.version(), "the stored KDM state, as it was");
     assert_eq!(state(&opened), state(&doc));
     assert_eq!(host_save(&mut opened), bytes, "and saves the document it opened to the same bytes");
     // The history stays the host's and goes on (what "the history keeps" checked when the file
@@ -180,7 +180,7 @@ fn a_file_opens_on_the_stored_replica_that_holds_its_state() {
     continues_the_stored_history(&mut doc, &opened, &made_at);
 }
 
-/// `opened` (a file opened on the replica `store` holds) continues `store`'s line of changes: its
+/// `opened` (a file opened on the KDM state `store` holds) continues `store`'s line of changes: its
 /// changes since `store`'s version are changes on that line, not a snapshot of a new one, and
 /// `store` (the host's history) takes them as its next ones, reaching `opened`'s version and
 /// state while its change log still holds what the board deleted and overwrote. The file holds
@@ -200,7 +200,7 @@ fn continues_the_stored_history(store: &mut BoardDocument, opened: &BoardDocumen
 }
 
 #[test]
-fn a_file_saved_elsewhere_opens_on_the_stored_replica_by_its_state() {
+fn a_file_saved_elsewhere_opens_on_the_stored_kdm_state_by_its_state() {
     let (mut doc, kept, made_at) = board_with_history();
     let stored = __snapshot(&doc).unwrap();
     let stored_version = doc.version();
@@ -216,11 +216,11 @@ fn a_file_saved_elsewhere_opens_on_the_stored_replica_by_its_state() {
         )
         .unwrap();
     let edited = host_save(&mut elsewhere);
-    let opened = BoardDocument::open_with_replica(FILE, &edited, &stored, &[]).unwrap();
+    let opened = BoardDocument::open_with_kdm_state(FILE, &edited, &stored, &[]).unwrap();
     assert_eq!(opened.doc_id(), doc.doc_id());
     assert_eq!(state(&opened), state(&elsewhere), "the file's state, by object id");
     assert_eq!(element_ids(&opened), element_ids(&elsewhere));
-    assert!(opened.version().includes(&stored_version), "on top of the stored replica, on its line of changes");
+    assert!(opened.version().includes(&stored_version), "on top of the stored KDM state, on its line of changes");
     assert_ne!(opened.version(), stored_version, "with the file's state as a change");
     // The stored history (here `doc`, at the stored version) takes that change as its next one.
     continues_the_stored_history(&mut doc, &opened, &made_at);

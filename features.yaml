@@ -38,13 +38,13 @@ features:
     cases: [board.agent.recover/disconnected-flow, regressions/issue-unknown-params, regressions/issue-refused-forms]
     since: "2026-11-17"
   - id: board.agent.draft
-    title: "An agent's draft of a board is a replica of it, pictures included (draft: true; board_draft_ready, board_draft_reopen)"
+    title: "An agent's draft of a board is a KDM state of it, pictures included (draft: true; board_draft_ready, board_draft_reopen)"
     dimension: [ai, collab]
     priority: P1
     status: has
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/drafts.rs, web/tests/drafts.mjs]
     requirements: [AX13]
-    cases: [regressions/issue-draft-replica-blobs, regressions/issue-merge-stale-views, regressions/issue-merge-cancelled-by-repair, board.agent.draft/editor]
+    cases: [regressions/issue-draft-kdm-state-blobs, regressions/issue-merge-stale-views, regressions/issue-merge-cancelled-by-repair, board.agent.draft/editor]
     since: "2026-11-17"
   - id: board.agent.preview
     title: "An agent's preview of a board is drawn by the engine with the fonts the kit ships (board_inspect preview: true)"
@@ -141,10 +141,10 @@ features:
     priority: P1
     status: has
     paths: [bindings/headless/src/lib.rs, bindings/headless/src/main.rs, bindings/wasm/src/collab.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
-    cases: [board.platform.document-identity/fork, board.platform.document-identity/no-replica]
+    cases: [board.platform.document-identity/fork, board.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
   - id: board.file.content-only
-    title: "A .kboard holds the board's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) with pictures as asset references and no picture bytes, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored replica"
+    title: "A .kboard holds the board's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) with pictures as asset references and no picture bytes, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored KDM state"
     dimension: [platform, data-safety]
     priority: P0
     status: has

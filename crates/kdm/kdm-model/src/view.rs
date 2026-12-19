@@ -17,7 +17,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use kition_kit::kdm::{ObjectId, Replica};
+use kition_kit::kdm::{KdmState, ObjectId};
 use kition_kit::session::Result;
 use serde_json::Value;
 
@@ -86,32 +86,32 @@ fn targets(element: &Element) -> impl Iterator<Item = &ObjectId> {
 }
 
 impl BoardModel {
-    /// The whole view of `replica`.
-    pub fn read(replica: &Replica) -> Result<Self> {
+    /// The whole view of `kdm_state`.
+    pub fn read(kdm_state: &KdmState) -> Result<Self> {
         let mut model = Self::default();
-        model.rebuild(replica, None)?;
+        model.rebuild(kdm_state, None)?;
         Ok(model)
     }
 
     /// Brings the view up to date after the objects in `changed` changed: re-reads the root and
     /// the pages' lists, and only the elements that changed or were not shown before.
-    pub fn refresh(&mut self, replica: &Replica, changed: &BTreeSet<ObjectId>) -> Result<()> {
-        if self.patch(replica, changed)? {
+    pub fn refresh(&mut self, kdm_state: &KdmState, changed: &BTreeSet<ObjectId>) -> Result<()> {
+        if self.patch(kdm_state, changed)? {
             return Ok(());
         }
-        self.rebuild(replica, Some(changed))
+        self.rebuild(kdm_state, Some(changed))
     }
 
     /// Re-reads `changed` in place when every one is a shown element that is still live: the
     /// pages' lists did not change (their owners are not in `changed`), so placement and order
     /// stay. Answers false, having changed nothing, when the lists must be re-read.
-    fn patch(&mut self, replica: &Replica, changed: &BTreeSet<ObjectId>) -> Result<bool> {
+    fn patch(&mut self, kdm_state: &KdmState, changed: &BTreeSet<ObjectId>) -> Result<bool> {
         let mut fresh = Vec::with_capacity(changed.len());
         for id in changed {
             if !self.elements.contains_key(id) {
                 return Ok(false);
             }
-            match Element::read(replica, id)? {
+            match Element::read(kdm_state, id)? {
                 Some(element) => fresh.push(element),
                 None => return Ok(false),
             }
@@ -146,7 +146,7 @@ impl BoardModel {
         }
     }
 
-    fn rebuild(&mut self, replica: &Replica, changed: Option<&BTreeSet<ObjectId>>) -> Result<()> {
+    fn rebuild(&mut self, kdm_state: &KdmState, changed: Option<&BTreeSet<ObjectId>>) -> Result<()> {
         let root = root_id();
         let mut old = std::mem::take(&mut self.elements);
         self.placement.clear();
@@ -154,29 +154,29 @@ impl BoardModel {
         self.children.clear();
         self.bound.clear();
         self.pages.clear();
-        self.title = if replica.exists(&root) { replica.get(&root, "title")?.as_str().unwrap_or_default().to_owned() } else { String::new() };
-        self.size = if replica.exists(&root) {
-            Size::parse(&replica.get(&root, "size")?).filter(|size| size.w.is_finite() && size.h.is_finite() && size.w > 0.0 && size.h > 0.0)
+        self.title = if kdm_state.exists(&root) { kdm_state.get(&root, "title")?.as_str().unwrap_or_default().to_owned() } else { String::new() };
+        self.size = if kdm_state.exists(&root) {
+            Size::parse(&kdm_state.get(&root, "size")?).filter(|size| size.w.is_finite() && size.h.is_finite() && size.w > 0.0 && size.h > 0.0)
         } else {
             None
         };
-        let page_ids = if replica.exists(&root) { replica.list(&root, "pages")? } else { Vec::new() };
+        let page_ids = if kdm_state.exists(&root) { kdm_state.list(&root, "pages")? } else { Vec::new() };
         let mut seen_pages = HashSet::new();
         for page in page_ids {
-            if !seen_pages.insert(page.clone()) || !replica.exists(&page) || replica.object_type(&page)? != PAGE {
+            if !seen_pages.insert(page.clone()) || !kdm_state.exists(&page) || kdm_state.object_type(&page)? != PAGE {
                 continue;
             }
-            let name = replica.get(&page, "name")?.as_str().unwrap_or_default().to_owned();
+            let name = kdm_state.get(&page, "name")?.as_str().unwrap_or_default().to_owned();
             let index = self.pages.len();
             let mut shown = Vec::new();
-            for id in replica.list(&page, "elements")? {
+            for id in kdm_state.list(&page, "elements")? {
                 if self.placement.contains_key(&id) {
                     continue;
                 }
                 let unchanged = changed.is_some_and(|changed| !changed.contains(&id));
                 let element = match old.remove(&id) {
                     Some(element) if unchanged => Some(element),
-                    _ => Element::read(replica, &id)?,
+                    _ => Element::read(kdm_state, &id)?,
                 };
                 if let Some(element) = element {
                     self.placement.insert(id.clone(), index);

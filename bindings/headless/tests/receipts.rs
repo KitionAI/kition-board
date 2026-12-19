@@ -61,7 +61,7 @@ async fn property_move_parent_and_uniform_offset_receipt_sizes() {
     f.shutdown().await;
 }
 
-/// Every string in `value` that is a bare replica id (a UUID with no `shape:` or `page:`), with
+/// Every string in `value` that is a bare KDM state id (a UUID with no `shape:` or `page:`), with
 /// where it is.
 fn bare_ids(value: &Value, at: &str, out: &mut Vec<String>) {
     match value {
@@ -82,7 +82,7 @@ fn is_uuid(text: &str) -> bool {
 }
 
 /// A receipt names every object by the typed id an agent reads, also inside the derived values it
-/// shows (a frame's order, `~frameOrder`): never a bare replica id.
+/// shows (a frame's order, `~frameOrder`): never a bare KDM state id.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_receipt_names_every_object_by_its_typed_id_also_in_derived_values() {
     let f = Fixture::new();

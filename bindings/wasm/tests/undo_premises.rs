@@ -5,7 +5,7 @@
 //! else should not.
 //!
 //! The declaration holds the objects and fields the next undo or redo step of the scope wrote, as
-//! the SDK answers them (`Replica::undo_touches_in` / `redo_touches_in`, call-context.md
+//! the SDK answers them (`KdmState::undo_touches_in` / `redo_touches_in`, call-context.md
 //! "Isolated Planning And Raw Batches"). In the headless file path an agent's history does not
 //! outlive its call (a run saves and the next call reads the file again: `canUndo` is false), so
 //! this is the live document's. The test kept the name it had while it waited for that SDK answer.

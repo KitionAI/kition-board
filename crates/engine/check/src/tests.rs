@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kdm::pictures::PictureCache;
-use kition_board_kdm::{BoardModel, create_replica};
+use kition_board_kdm::{BoardModel, create_kdm_state};
 use kition_kit::diagnostics::{Diagnostic, Severity};
 use kition_kit::kdm::{ActorId, ObjectId, Origin};
 use kition_kit::session::KitSession;
@@ -15,8 +15,8 @@ struct Board {
 
 impl Board {
     fn new() -> Self {
-        let replica = create_replica("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
-        let session = KitSession::from_replica(replica, Box::new(PictureCache::default())).unwrap();
+        let kdm_state = create_kdm_state("Plan", None, ActorId::random(), &Origin::system("create")).unwrap();
+        let session = KitSession::from_kdm_state(kdm_state, Box::new(PictureCache::default())).unwrap();
         Self { session }
     }
 
