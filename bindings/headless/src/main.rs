@@ -18,7 +18,10 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     };
+    // `kition mcp` and `kition serve` keep the comments part (a mirror of the board's) in `.kition/data/<fileId>/`:
+    // it is brought into the document opened from the file and written with each save.
     let backend = Headless::<kition_board_kit::BoardDocument>::with_kdm_state_port(kit.clone())
-        .with_file_identity(FileIdentity::Embedded(Arc::new(kition_board::BoardFiles)));
+        .with_file_identity(FileIdentity::Embedded(Arc::new(kition_board::BoardFiles)))
+        .with_document_data();
     kition_headless::serve_backend(&kit, backend)
 }
