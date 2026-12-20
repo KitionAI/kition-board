@@ -1,7 +1,7 @@
-//! The kit's own agent check is an allow-list (kition-plan `standards/agent-interface.md`,
-//! section 4): every engine command is in exactly one of the agent's set below, the shared list
-//! (commands kition-sdk gives every kit or keeps from agents itself), or `agent.editorOnly` in
-//! `kit.json`; a new command fails here until it is placed.
+//! The kit's own agent check is an allow-list (the agent interface standard, kition-sdk
+//! `docs/standards/agent-interface.md`, T8): every engine command is in exactly one of the
+//! agent's set below, the shared list (commands kition-sdk gives every kit or keeps from agents
+//! itself), or `agent.editorOnly` in `kit.json`; a new command fails here until it is placed.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::collections::BTreeSet;
