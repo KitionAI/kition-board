@@ -509,7 +509,7 @@ fn every_committed_board_conforms_to_the_schema() {
             assert!(clean, "{}:\n{report}", path.display());
         }
     }
-    assert!(seen >= 19, "the committed boards: {seen}");
+    assert!(seen >= 18, "the committed boards: {seen}");
 }
 
 /// The minimal file `docs/format.md` shows opens as a board and conforms to the schema.

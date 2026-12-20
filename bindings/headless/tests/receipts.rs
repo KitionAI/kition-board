@@ -61,14 +61,14 @@ async fn property_move_parent_and_uniform_offset_receipt_sizes() {
     f.shutdown().await;
 }
 
-/// Every string in `value` that is a bare KDM state id (a UUID with no `shape:` or `page:`), with
+/// Every string in `value` that is a bare KDM state id (an id the KDM mints, with no `shape:` or `page:`), with
 /// where it is.
 fn bare_ids(value: &Value, at: &str, out: &mut Vec<String>) {
     match value {
-        Value::String(text) if is_uuid(text) => out.push(format!("{at}: {text}")),
+        Value::String(text) if is_bare_id(text) => out.push(format!("{at}: {text}")),
         Value::Array(items) => items.iter().enumerate().for_each(|(index, item)| bare_ids(item, &format!("{at}[{index}]"), out)),
         Value::Object(members) => members.iter().for_each(|(name, member)| {
-            if is_uuid(name) {
+            if is_bare_id(name) {
                 out.push(format!("{at}: key {name}"));
             }
             bare_ids(member, &format!("{at}.{name}"), out);
@@ -77,8 +77,8 @@ fn bare_ids(value: &Value, at: &str, out: &mut Vec<String>) {
     }
 }
 
-fn is_uuid(text: &str) -> bool {
-    text.len() == 36 && text.chars().enumerate().all(|(at, c)| if [8, 13, 18, 23].contains(&at) { c == '-' } else { c.is_ascii_hexdigit() })
+fn is_bare_id(text: &str) -> bool {
+    kition_kit::kdm::ObjectId::is_minted_form(text)
 }
 
 /// A receipt names every object by the typed id an agent reads, also inside the derived values it

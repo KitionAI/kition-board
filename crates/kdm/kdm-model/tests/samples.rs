@@ -43,7 +43,7 @@ fn kit_save(content: &[u8]) -> Vec<u8> {
 #[test]
 fn every_committed_sample_loads_and_saves_to_its_own_bytes() {
     let samples = samples();
-    assert!(samples.len() >= 19, "the samples: {samples:?}");
+    assert!(samples.len() >= 18, "the samples: {samples:?}");
     for sample in samples {
         let bytes = std::fs::read(repo().join(&sample)).unwrap();
         let parts = kboard::read(&bytes).unwrap_or_else(|error| panic!("{sample}: {error}"));

@@ -5,7 +5,9 @@
 // `identities` reads an answer's ids back as identities, so a test's checks compare like with like.
 // Comment threads and comments (`thread:…`, `comment:…`) pass as they are.
 
-const IDENTITY = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+// A KDM object id: 22 base-62 digits as the KDM mints it since 2026-12-17 (kition-sdk ids-1217), or a
+// lowercase hyphenated UUID as it minted them before (older files keep theirs).
+const IDENTITY = '(?:[0-9A-Za-z]{22}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
 const BARE = new RegExp(`^${IDENTITY}$`)
 const TYPED = new RegExp(`^(?:shape|page):(${IDENTITY})$`)
 

@@ -41,7 +41,7 @@ fn a_box_is_one_frame_and_a_point_is_a_pair() {
 
     // A point is [x, y]; { x, y } is refused naming [x, y].
     let made: Value = doc.execute("element.add", json!({ "elements": [{ "kind": "stroke", "points": [[0, 0], [10, 10]] }] })).unwrap();
-    assert!(made.to_string().contains('-'), "{made}");
+    assert!(made["ids"][0].as_str().is_some_and(kition_kit::kdm::ObjectId::is_minted_form), "{made}");
     let error = doc.execute("element.add", json!({ "elements": [{ "kind": "stroke", "points": [{ "x": 0, "y": 0 }, [10, 10]] }] })).unwrap_err();
     assert!(error.contains("[x, y]"), "{error}");
 }
