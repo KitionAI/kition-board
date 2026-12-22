@@ -383,17 +383,12 @@ fn a_shape_a_connector_and_a_mind_map_branch_as_they_are_in_the_file() {
     );
 }
 
-/// The values the schema leaves undescribed: a comment thread's `anchor`, which keeps the reserved
-/// definition `kition_kdm::comment::COMMENT_THREAD_TYPE_JSON` gives it (`{"kind": "json"}`), not
-/// yet `kdm.CommentAnchor`.
-const UNDESCRIBED: &[&str] = &["CommentThread.anchor"];
-
 /// What the conformance check reports of `kdm_state` (`KitModel` M31), and whether it is clean: the
-/// schema describes every value but [`UNDESCRIBED`], every type it names resolves, and the content
+/// schema describes every value, every type it names resolves, and the content
 /// holds what it describes.
 fn conforms(kdm_state: &kition_kit::kdm::KdmState) -> (bool, kition_kit::kdm::conformance::Conformance) {
     let report = kition_kit::kdm::testing::conformance(kdm_state).unwrap_or_else(|error| panic!("conformance: {error}"));
-    let clean = report.undescribed == UNDESCRIBED && report.unresolved.is_empty() && report.violations.is_empty();
+    let clean = report.undescribed.is_empty() && report.unresolved.is_empty() && report.violations.is_empty();
     (clean, report)
 }
 
