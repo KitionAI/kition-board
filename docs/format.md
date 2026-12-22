@@ -169,7 +169,7 @@ tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `anchor` | json | **not described** |  |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) |  |
 | `comments` | list | `Comment` |  |
 | `resolved` | boolean |  | optional |
 
@@ -190,7 +190,7 @@ tool id `shape:` + `$id`.
 | `fillColor` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The fill colour, as strokeColor. |
 | `fillStyle` | string |  | optional |
 | `fontFamily` | enum | one of `sans`, `serif`, `mono` | optional |
-| `fontSize` | number |  | optional, ≥ 1, ≤ 1000, The text size in board units. |
+| `fontSize` | number | pixels | optional, ≥ 1, ≤ 1000, The text size in board units. |
 | `image` | json | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref); members `mime`, `size`, `pixelWidth`, `pixelHeight` | optional, A picture: the asset reference of its bytes, which the host keeps, with the picture's pixel size beside it. |
 | `key` | string |  | optional |
 | `kind` | enum | one of `shape`, `text`, `stroke`, `connector`, `image`, `card`, `frame`, `group` | read-only |
@@ -200,11 +200,11 @@ tool id `shape:` + `$id`.
 | `mindMapBranchSide` | string |  | optional |
 | `mindMapCollapsed` | boolean |  | optional, "collapsed" |
 | `mindMapDirection` | string |  | optional |
-| `opacity` | number |  | optional, ≥ 0, ≤ 1, A fraction, 1 being opaque. |
+| `opacity` | number | fraction | optional, ≥ 0, ≤ 1, A fraction, 1 being opaque. |
 | `parent` | ref | `Element` | optional, position |
 | `points` | json | array of [`Point`](#point) | optional, A stroke's points in drawing order, at least two. |
 | `position` | json | members `x`, `y` | optional, position, The top-left corner of the unrotated box, in world coordinates (not relative to the parent). Absent on strokes, connectors and groups. |
-| `rotation` | number |  | optional, ≥ -3600, ≤ 3600, Degrees, clockwise on the screen, about the box's centre. |
+| `rotation` | number | degrees | optional, ≥ -3600, ≤ 3600, Degrees, clockwise on the screen, about the box's centre. |
 | `roundness` | number |  | optional, ≥ 0, ≤ 100000, The corner radius in board units; absent means the shape's default. |
 | `shapeKind` | string |  | optional |
 | `shapeStyle` | string |  | optional |
@@ -315,13 +315,12 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
+- [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 
 ## Not yet described
 
-The schema does not yet describe 1 values (KitModel M31); their shape is the kit's code:
-
-- `CommentThread.anchor`
+The schema describes every value.
 
 <!-- kition-format:end -->
 

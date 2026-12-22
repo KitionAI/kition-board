@@ -72,7 +72,7 @@
           },
           "description": "The unrotated box's size. On a text, absent for an auto-width text and present for a fixed width. Absent on strokes, connectors and groups."
         },
-        "rotation": { "kind": "number", "optional": true, "minimum": -3600, "maximum": 3600, "description": "Degrees, clockwise on the screen, about the box's centre." },
+        "rotation": { "kind": "number", "unit": "deg", "optional": true, "minimum": -3600, "maximum": 3600, "description": "Degrees, clockwise on the screen, about the box's centre." },
         "locked": { "kind": "boolean", "optional": true, "label": "locked" },
         "parent": { "kind": "ref", "of": "Element", "optional": true, "position": true },
         "key": { "kind": "string", "optional": true, "sample": false },
@@ -83,7 +83,7 @@
         "fillStyle": { "kind": "string", "optional": true },
         "dashStyle": { "kind": "string", "optional": true },
         "strokeSize": { "kind": "string", "optional": true },
-        "opacity": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1, "description": "A fraction, 1 being opaque." },
+        "opacity": { "kind": "number", "unit": "ratio", "optional": true, "minimum": 0, "maximum": 1, "description": "A fraction, 1 being opaque." },
         "roundness": { "kind": "number", "optional": true, "minimum": 0, "maximum": 100000, "description": "The corner radius in board units; absent means the shape's default." },
         "text": {
           "kind": "text",
@@ -98,7 +98,7 @@
           }
         },
         "textFormat": { "kind": "enum", "values": ["plain", "markdown"], "optional": true },
-        "fontSize": { "kind": "number", "optional": true, "minimum": 1, "maximum": 1000, "description": "The text size in board units." },
+        "fontSize": { "kind": "number", "unit": "px", "optional": true, "minimum": 1, "maximum": 1000, "description": "The text size in board units." },
         "fontFamily": { "kind": "enum", "values": ["sans", "serif", "mono"], "optional": true },
         "align": { "kind": "enum", "values": ["left", "center", "right"], "optional": true },
         "points": { "kind": "json", "optional": true, "items": { "type": "Point" }, "description": "A stroke's points in drawing order, at least two." },
@@ -141,7 +141,7 @@
         }
       }
     },
-    "CommentThread": { "toolId": { "field": "$id", "prefix": "thread:" }, "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
+    "CommentThread": { "toolId": { "field": "$id", "prefix": "thread:" }, "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json", "type": "kdm.CommentAnchor" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
     "Comment": { "toolId": { "field": "$id", "prefix": "comment:" }, "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string", "optional": true }, "mentions": { "kind": "json", "type": "kdm.CommentMentions", "optional": true } } }
   },
   "definitions": {
