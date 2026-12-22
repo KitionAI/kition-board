@@ -27,7 +27,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [board.agent.act/ship-step, regressions/issue-deterministic-save]
+    cases: [board.agent.act/ship-step, regressions/issue-deterministic-save, regressions/issue-conformance-edit-frame]
     since: "2026-11-17"
   - id: board.agent.recover
     title: An agent fixes what the check reports
@@ -54,7 +54,7 @@ features:
     commands: [file.render]
     paths: [bindings/headless/build.rs, bindings/headless/src/lib.rs, bindings/headless/src/main.rs, bindings/wasm/src/render.rs, crates/render/scene/src/**]
     requirements: [AX13]
-    cases: [board.agent.preview/render-explicit-view, board.agent.preview/render-named-view, regressions/issue-expected-preview, regressions/issue-headless-shipped-fonts, regressions/issue-check-target-preview]
+    cases: [board.agent.preview/render-explicit-view, board.agent.preview/render-named-view, regressions/issue-expected-preview, regressions/issue-headless-shipped-fonts, regressions/issue-check-target-preview, regressions/issue-host-check-target]
     since: "2026-11-17"
   - id: board.agent.context
     title: No agent call depends on or leaves behind the page the editor shows; commands say what they read and the parameter on fills

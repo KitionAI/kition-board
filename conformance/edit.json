@@ -3,18 +3,17 @@
     {
       "command": "element.add",
       "params": {
+        "page": "page:01a18a90-f63c-76bf-bdef-245dd84b017f",
         "elements": [
           {
             "kind": "shape",
             "shapeStyle": "sticky",
-            "position": [
-              60,
-              240
-            ],
-            "size": [
-              160,
-              60
-            ],
+            "frame": {
+              "x": 60,
+              "y": 240,
+              "width": 160,
+              "height": 60
+            },
             "text": "Ship on Friday"
           }
         ]

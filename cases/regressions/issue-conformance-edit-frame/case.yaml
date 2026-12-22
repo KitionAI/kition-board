@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-conformance-edit-frame
+feature: board.agent.act
+intent: >-
+  The conformance fixtures pass kition-sdk's in-process Agent-ready phases: conformance/edit.json
+  runs with the parameters the commands take, changes basic.kboard and survives a save and a
+  reopen, every catalogue fixture yields its code, the preview is a real one, and creating and
+  exporting work. Before, edit.json named an element's box by members element.add no longer has.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (edit.json refused with invalid parameters)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board, test: agent_ready }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

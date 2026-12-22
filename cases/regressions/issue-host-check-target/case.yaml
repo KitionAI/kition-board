@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-host-check-target
+feature: board.agent.preview
+intent: >-
+  A host that previews a diagnostic's target gives file.render the element's id as board_check
+  answered it to the agent (`shape:…`): it draws the same picture as the bare id, alone, on its
+  page and as a frame, and an id that names nothing is refused with the id as given.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (board_inspect with preview true and a board_check target answered not-found)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: render, filter: a_host_draws_a_typed_element_as_its_bare_id }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

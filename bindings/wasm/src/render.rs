@@ -7,9 +7,10 @@
 //!   same page as `id` names it (`page:…`), as a `board_check` diagnostic's target gives it, so the
 //!   check's target `{objectId, part}` draws as it is.
 //! - at most one of `target.frame` (a frame's id: its box), `target.objectId` (an element's id: its
-//!   bounds with a margin of [`OBJECT_MARGIN`] units) and `target.area` (`[x0, y0, x1, y1]` in board
-//!   units); without them the page's **document area**, the `area` `board_inspect` lists for the
-//!   page (the board's size from the origin, grown where content goes past it).
+//!   bounds with a margin of [`OBJECT_MARGIN`] units; either id is `shape:…`, as a check's target
+//!   gives it, or bare) and `target.area` (`[x0, y0, x1, y1]` in board units); without them the
+//!   page's **document area**, the `area` `board_inspect` lists for the page (the board's size from
+//!   the origin, grown where content goes past it).
 //! - `scale`: pixels per board unit, more than 0 and at most [`MAX_SCALE`], default 1; brought
 //!   down so the longest side is at most `maxSize` (16 to 8192) and the renderer's largest side.
 //!
@@ -75,7 +76,9 @@ impl BoardDocument {
     ) -> Result<(&'a kition_board_kdm::Element, &'a PageView), String> {
         let model = self.model();
         let id = value.as_str().ok_or_else(|| invalid(format!("`target.{member}` is {value}: an element's id")))?;
-        let element = model.element(&ObjectId::from_string(id)).ok_or_else(|| not_found(format!("no element `{id}`: {LISTED}")))?;
+        // `shape:…` is how a check's target and the agent's tools name it, the bare id how the editor does.
+        let identity = id.strip_prefix(kition_board_model::ids::SHAPE).unwrap_or(id);
+        let element = model.element(&ObjectId::from_string(identity)).ok_or_else(|| not_found(format!("no element `{id}`: {LISTED}")))?;
         let on = model.page_of(&element.id).ok_or_else(|| not_found(format!("no element `{id}`: {LISTED}")))?;
         if let Some(page) = page
             && page.id != on.id

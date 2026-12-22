@@ -198,6 +198,22 @@ fn a_checks_target_draws_what_it_names() {
     assert!(drawn.len() >= 10, "the fixtures' checks drew {drawn:?}");
 }
 
+/// A host previews a check's target through the kit's render command as `board_check` answered it
+/// to the agent: the element as `shape:…`, on its page or alone, and a frame the same way.
+#[test]
+fn a_host_draws_a_typed_element_as_its_bare_id() {
+    let Fixture { mut doc, plan, frame, shape, .. } = fixture();
+    let bare = render(&mut doc, json!({ "target": { "objectId": shape } }));
+    let on_page = json!({ "target": { "objectId": format!("shape:{shape}"), "part": format!("page:{plan}") } });
+    for typed in [json!({ "target": { "objectId": format!("shape:{shape}") } }), on_page] {
+        assert_eq!(render(&mut doc, typed.clone())["png"], bare["png"], "{typed}");
+    }
+    let framed = render(&mut doc, json!({ "target": { "frame": format!("shape:{frame}") } }));
+    assert_eq!(framed["png"], render(&mut doc, json!({ "target": { "frame": frame } }))["png"]);
+    let error = doc.execute("file.render", json!({ "target": { "objectId": "shape:nothing" } })).unwrap_err();
+    assert!(error.starts_with("not-found") && error.contains("no element `shape:nothing`"), "{error}");
+}
+
 /// A check's `part` names a page; one that names nothing, or another page than the element's, or
 /// a page named twice, is refused naming the member.
 #[test]
