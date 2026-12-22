@@ -8,7 +8,7 @@ mod common;
 
 use common::*;
 use kition_board_kboard as kboard;
-use kition_board_kdm::file::{FileBase, SavedFile, open_file, save_file};
+use kition_board_kdm::file::{FileBase, SavedFile, embedded_kdm_state, open_file, replace_kdm_state, save_file};
 use kition_kit::kdm::{ActorId, KdmState};
 use kition_kit::session::take_file;
 use serde_json::json;
@@ -193,4 +193,23 @@ fn refuses_files_that_are_not_boards_or_are_damaged() {
     let mut parts = kboard::read(&bytes).unwrap();
     parts.content = b"not a snapshot".to_vec();
     assert!(error(&kboard::write(&parts).unwrap()).starts_with("damaged"));
+}
+
+/// A file holds content, never a host's snapshot (data model 7.4, C10): a `.kboard` whose
+/// `content.json` has a `version` is refused as damaged, opened or asked for its document.
+#[test]
+fn a_file_holding_a_hosts_snapshot_is_refused() {
+    let mut a = board();
+    let bytes = save(&mut a, None).bytes;
+    open_file(&bytes, ActorId::random()).unwrap();
+    let mut parts = kboard::read(&bytes).unwrap();
+    parts.content = a.snapshot().unwrap();
+    let held = kboard::write(&parts).unwrap();
+    for refused in [open_file(&held, ActorId::random()).err(), embedded_kdm_state(&held).err()] {
+        let said = refused.expect("a snapshot is no file").to_string();
+        assert!(said.starts_with("damaged") && said.contains("version"), "{said}");
+    }
+    // A fork takes a host's snapshot as what it writes.
+    let forked = replace_kdm_state(&bytes, &a.snapshot().unwrap()).unwrap();
+    open_file(&forked, ActorId::random()).unwrap();
 }

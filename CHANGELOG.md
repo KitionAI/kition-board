@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A `.kboard` whose content is a host's snapshot (it has a `version`) is refused as damaged.
+
 ## 0.2.7
 
 - A card's target names the host's `fileId` (a hint within that host; the path decides), not the target's `docId`: `CardTarget.docId` is now `fileId`, with no alias, and `card.add` stores no document id of a board it points at. The `board.card-target-changed` check and its fixture are gone, since nothing is left to compare.

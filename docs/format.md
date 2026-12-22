@@ -27,7 +27,8 @@ A reader refuses a file, opening nothing, with one of three codes: `not-a-board`
 `mimetype` first entry naming the board's media type, or a `meta.json` that names another format),
 `newer-version` (a newer `formatVersion`, or a minimum schema version newer than the kit's) and
 `damaged` (a missing entry, an unsafe or repeated entry name, encryption, ZIP64, a size or count
-over the limits, a `meta.json` whose `docId` is not the content's).
+over the limits, a `meta.json` whose `docId` is not the content's, a `content.json` with a
+`version`, which is a host's snapshot).
 
 A new board is a `.kboard` (`kit.json` `creates`, 1920 × 1080). PNG, SVG and PDF are exports
 (`file.export`); the kit opens no other file format.

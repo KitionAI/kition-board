@@ -65,10 +65,12 @@ fn damaged(error: impl std::fmt::Display) -> KitError {
     KitError::new(format!("damaged: {error}"))
 }
 
-/// The container's parts with the KDM state its content loads as, checked against `meta.json`.
+/// The container's parts with the KDM state its content loads as, checked against `meta.json`. A
+/// file holds content, never a host's snapshot (data model 7.4, C10): one with a `version` is
+/// `damaged`.
 fn read(bytes: &[u8], actor: ActorId) -> Result<(Container, KdmState)> {
     let parts = kboard::read(bytes).map_err(|error| KitError::new(error.to_string()))?;
-    let kdm_state = load(&parts.content, actor)?;
+    let kdm_state = KdmState::load_content(schema(), &parts.content, actor).map_err(refused)?;
     let doc_id = kdm_state.doc_id().to_string();
     if parts.meta.doc_id != doc_id {
         return Err(damaged(format!("meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
@@ -107,20 +109,20 @@ pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 /// earlier identity stays in the file. Entries this build does not know are kept.
 pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     let mut parts = kboard::read(bytes).map_err(|error| KitError::new(error.to_string()))?;
-    let kdm_state = load(snapshot, ActorId::random())?;
+    let kdm_state = KdmState::load(schema(), snapshot, ActorId::random()).map_err(refused)?;
     parts.meta.doc_id = kdm_state.doc_id().to_string();
     parts.content = kdm_state.content_snapshot()?;
     kboard::write(&parts).map_err(|error| KitError::new(error.to_string()))
 }
 
-/// A board snapshot loaded as a KDM state of `actor`: `newer-version: …`, `not-a-board: …` or
-/// `damaged: …` when it does not load.
-fn load(snapshot: &[u8], actor: ActorId) -> Result<KdmState> {
-    KdmState::load(schema(), snapshot, actor).map_err(|error| match error {
+/// Why a file's content or a board's snapshot does not load: `newer-version: …`,
+/// `not-a-board: …` or `damaged: …`.
+fn refused(error: KdmError) -> KitError {
+    match error {
         KdmError::NewerSchema { .. } => KitError::new(format!("newer-version: {error}")),
         KdmError::Schema(_) => KitError::new(format!("not-a-board: {error}")),
         other => damaged(other),
-    })
+    }
 }
 
 /// Runs `write` in one transaction of `kdm_state` with `origin`, keeping the kit's error.
