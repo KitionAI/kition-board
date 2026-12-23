@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-other-page-drawn
+feature: board.pages
+intent: >-
+  A change to an element of another page is not drawn on the page shown: an agent (or a colleague)
+  changes the text of an element on another page, and the canvas keeps showing the shown page's own
+  elements. Before, the changed element was drawn on the page shown, over it, and took the presses
+  there; a font that came late (Korean's, once a board's text wanted it) did so with every element
+  of the other pages.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/editing.mjs in the CI run 51308647808 (2026-12-23)
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/pages.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/pages.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-23"

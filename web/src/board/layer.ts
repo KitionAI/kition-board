@@ -131,7 +131,8 @@ export class ElementLayer {
 
   /**
    * After a pull: re-index and redraw `changed`. Only a change that re-read the page lists
-   * (`view.layout` moved) can reorder elements; a patch in place re-indexes just `changed`.
+   * (`view.layout` moved) can reorder elements; a patch in place re-indexes just `changed`, of
+   * which only the shown page's elements are drawn (`changed` names those of every page).
    */
   refresh(changed: ReadonlySet<string>) {
     const page = this.shownPage()
@@ -139,7 +140,7 @@ export class ElementLayer {
     if (!page) this.reindex()
     else if (view.layout === this.layout) {
       for (const id of changed) {
-        const box = view.placement.has(id) ? this.worldBox(id) : null
+        const box = view.pageOf(id) === page ? this.worldBox(id) : null
         if (box) this.index.upsert(id, box, this.index.order(id) ?? page.elements.indexOf(id))
         else this.index.remove(id)
       }

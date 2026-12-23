@@ -238,9 +238,22 @@ try {
   // page.add answers the new page's `{id}`; element.add names its page (decision D17).
   const run = await ai([{ command: 'page.add', params: { name: 'Agent' } }])
   const agentPage = run.completed?.[0]?.result?.id
-  await ai([{ command: 'element.add', params: { page: agentPage, elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 160, height: 100 }, text: 'by the agent' }] } }])
+  const added = await ai([{ command: 'element.add', params: { page: agentPage, elements: [{ kind: 'shape', frame: { x: 0, y: 0, width: 160, height: 100 }, text: 'by the agent' }] } }])
   await page.waitForTimeout(300)
   step("an agent's run does not move the person's page", Boolean(agentPage) && (await personPage()) === second && (await settled()) && (await tabs()).some((item) => item.id === agentPage && item.name === 'Agent'), JSON.stringify(run).slice(0, 300))
+  // A change to an element of another page is not drawn on the page shown (regressions/issue-other-page-drawn).
+  const elsewhere = added.completed?.[0]?.result?.ids?.[0]
+  const viewHere = await board(() => window.kitBoard.viewport())
+  await board(() => window.kitBoard.setViewport({ x: -100, y: -100, zoom: 1 }))
+  const ownShown = await board(() => window.kitBoard.shown())
+  const changed = await ai([{ command: 'element.setText', params: { id: elsewhere, text: 'changed by the agent' } }])
+  const drawnHere = await until(async () => (await board(() => window.kitBoard.shown())).includes(elsewhere), 15)
+  step(
+    "a change to another page's element is not drawn on the page shown",
+    Boolean(elsewhere) && Boolean(changed.completed?.length) && !ownShown.includes(elsewhere) && !drawnHere && JSON.stringify(await board(() => window.kitBoard.shown())) === JSON.stringify(ownShown),
+    `${ownShown.length} shown before, ${JSON.stringify(await board(() => window.kitBoard.shown()))} after a change to ${elsewhere}`,
+  )
+  await board((view) => window.kitBoard.setViewport(view), viewHere)
   // An agent deleting the person's page leaves them on its neighbour, not on nothing.
   await tab(agentPage).click()
   await until(async () => (await personPage()) === agentPage)
