@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.8
+
 - `kit.json` claims conformance level `agent-ready`: the expected preview in `conformance/expected/` is the one `board_inspect` answers.
 - A `.kboard` whose content is a host's snapshot (it has a `version`) is refused as damaged.
 - `board_check` and `board_inspect` tell a stored value the schema does not allow (`board.invalid-value`); a tool call with an argument the tool does not have is refused.
