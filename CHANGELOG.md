@@ -7,6 +7,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - `kit.json` claims conformance level `agent-ready`: the expected preview in `conformance/expected/` is the one `board_inspect` answers.
 - A `.kboard` whose content is a host's snapshot (it has a `version`) is refused as damaged.
 - `board_check` and `board_inspect` tell a stored value the schema does not allow (`board.invalid-value`); a tool call with an argument the tool does not have is refused.
+- A `fix` `board_check` gives runs as it is: two overlapping flow nodes or texts are put one after the other (`layout.stack`). A node with no connector, a label that does not fit, a card or picture whose file is gone and a connector that crosses a node have no `fix` any more, since what to do is the author's to choose: the message or the guide says it. Before, their fixes were commands without the parameters they need.
 
 ## 0.2.7
 

@@ -205,6 +205,73 @@ async fn every_example_in_the_guide_runs_as_written() {
     }
 }
 
+// The check's fixes.
+
+/// The codes whose `fix` leaves the agent a value to give: the label's `text`, and `to`, what the
+/// connector's end should reach.
+const LEAVES_A_VALUE: [&str; 2] = ["board.missing-label", "board.dangling-binding"];
+
+/// A `fix` is a step an agent runs as it is: on each board of `conformance/` that triggers a code,
+/// the fix `board_check` answers, unchanged, clears what it was given for. A code the check cannot
+/// write the whole step for has no `fix`; its message says what to do.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fix_the_check_gives_runs_as_it_is_and_clears_what_it_reports() {
+    let ws = Workspace::new("fixes");
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance");
+    let mut boards: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.starts_with("check-") && name.ends_with(".kboard"))
+        .collect();
+    boards.sort();
+    let (mut ran, mut failed) = (BTreeSet::new(), Vec::new());
+    for board in &boards {
+        ws.copy(board);
+        let found = ws.ok("board_check", json!({ "path": board })).await["diagnostics"].as_array().unwrap().clone();
+        assert!(!found.is_empty(), "{board} reports its code");
+        for diagnostic in &found {
+            let code = diagnostic["code"].as_str().unwrap();
+            let Some(fix) = diagnostic.get("fix").filter(|fix| !fix.is_null() && !LEAVES_A_VALUE.contains(&code)) else { continue };
+            ws.kits.shutdown().await;
+            ws.copy(board);
+            if let Err(error) = ws.call("board_run", &json!({ "path": board, "steps": [fix] })).await {
+                failed.push(format!("{code}: {fix} is refused: {}", error.message));
+                continue;
+            }
+            let left = ws.ok("board_check", json!({ "path": board })).await;
+            if left["diagnostics"].as_array().unwrap().iter().any(|left| left["code"] == code && left["target"] == diagnostic["target"]) {
+                failed.push(format!("{code}: {fix} ran and left it as it was"));
+            }
+            ran.insert(code.to_owned());
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+    assert_eq!(ran.iter().map(String::as_str).collect::<Vec<_>>(), ["board.outside-frame", "board.overlap", "board.overlapping-label"]);
+    ws.close().await;
+}
+
+/// `board_export` takes a frame by the id every read answers (`shape:…`), and only by it.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_export_takes_the_frame_by_the_id_the_reads_answer() {
+    let ws = Workspace::new("export-frame");
+    ws.copy("check-outside-frame.kboard");
+    let read = ws.ok("board_query", json!({ "path": "check-outside-frame.kboard", "follow": "pages.0.elements", "fields": ["kind"] })).await;
+    let frame =
+        read["objects"].as_array().unwrap().iter().find(|element| element["fields"]["kind"] == "frame").unwrap()["id"].as_str().unwrap().to_owned();
+    assert!(frame.starts_with("shape:"), "{read}");
+    let whole = json!({ "path": "check-outside-frame.kboard", "to": "Whole.svg" });
+    let one = json!({ "path": "check-outside-frame.kboard", "to": "Frame.svg", "options": { "frame": frame } });
+    ws.ok("board_export", whole).await;
+    ws.ok("board_export", one).await;
+    let text = |name: &str| std::fs::read_to_string(ws.dir.join(name)).unwrap();
+    assert_ne!(text("Whole.svg"), text("Frame.svg"), "the frame alone, not the whole page");
+    let bare = json!({ "path": "check-outside-frame.kboard", "to": "Bare.svg", "options": { "frame": frame.trim_start_matches("shape:") } });
+    let refusal = ws.refused("board_export", bare).await;
+    assert!(refusal.contains("shape:"), "a bare id is refused naming the one form: {refusal}");
+    assert!(!ws.dir.join("Bare.svg").exists());
+    ws.close().await;
+}
+
 // Closed commands.
 
 #[tokio::test(flavor = "multi_thread")]

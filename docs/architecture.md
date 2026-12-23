@@ -477,20 +477,22 @@ From the manifest's `agent: { prefix: "board", tools: "document" }`: `board_insp
 
 Each code has a synthetic trigger file in `conformance/` and an entry in the package's `agent/checks.json` (KHP-0004 A38, AX6); errors first (A21–A23).
 
-| Code | Severity | Target | Fix hint |
+| Code | Severity | Target | Fix |
 | --- | --- | --- | --- |
-| `board.card-target-missing` | error | card | `card.setTarget` |
-| `board.image-no-asset` | error | image | `image.insert` |
-| `board.dangling-binding` | error | connector | `connector.bind` |
-| `board.label-overflow` | warning | element | `element.resize` |
-| `board.overlapping-label` | warning | element | `element.move` |
-| `board.overlap` | warning | elements | `layout.distribute` |
-| `board.disconnected-node` | warning | element | `connector.add` |
-| `board.missing-label` | warning | element | `element.setText` |
+| `board.card-target-missing` | error | card | — |
+| `board.image-no-asset` | error | image | — |
+| `board.dangling-binding` | error | connector | `connector.bind`, without `to`: what the end should reach |
+| `board.label-overflow` | warning | element | — |
+| `board.overlapping-label` | warning | element | `layout.stack` |
+| `board.overlap` | warning | element | `layout.stack` |
+| `board.disconnected-node` | warning | element | — |
+| `board.missing-label` | warning | element | `element.setText`, without `text`: the label |
 | `board.outside-frame` | warning | element | `frame.fit` |
-| `board.connector-crosses-node` | info | connector | `connector.setWaypoints` |
+| `board.connector-crosses-node` | info | connector | — |
 | `board.empty-frame` | info | frame | — |
 | `board.invalid-value` | warning | element | — |
+
+A fix is a step to run as it is. Where the author has to choose (what a node connects to, which file a card shows), there is none, and the message or the guide says what to do; the two that leave a value to give are marked.
 
 `board.invalid-value` is the SDK's: a stored value the schema does not allow, on its object at the path of its field. `board.card-target-missing` follows 3.3 (only when the reader knows). `board.dangling-binding` reports the current state and the ends a file had dangling that opening detached.
 

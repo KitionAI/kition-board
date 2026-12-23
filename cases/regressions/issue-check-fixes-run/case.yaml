@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-check-fixes-run
+feature: board.agent.recover
+intent: >-
+  A fix board_check gives is a step an agent runs as it is: on each board of conformance/ the fix,
+  unchanged, clears the code it was given for (two overlapping nodes or texts are put one after
+  the other). Where the author has to choose (what a node connects to, which file a card shows,
+  how to shorten a label) there is no fix, and the message says what to do. board_export takes a
+  frame by the id the reads answer (shape:...). Before, the fix of a node with no connector had no
+  end, a text's transform had only ids, and distributing two nodes moved neither.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: conformance/check-*.kboard, each fix run as given (2026-12-22)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board, test: one_way, filter: a_fix_the_check_gives_runs_as_it_is_and_clears_what_it_reports }
+  - cargo-test: { package: kition-board, test: one_way, filter: an_export_takes_the_frame_by_the_id_the_reads_answer }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

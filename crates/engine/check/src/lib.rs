@@ -4,18 +4,21 @@
 //! Eleven codes, errors first. The catalogue with a trigger fixture per code is
 //! `agent/checks.json`; the fixtures are in `conformance/`.
 //!
+//! A fix is a step to run as it is. Where a person or the agent has to choose (what a node connects
+//! to, which file a card shows), there is none, and the message or `agent/guide.md` says what to do.
+//!
 //! | Code | Severity | Fix |
 //! | --- | --- | --- |
-//! | `board.card-target-missing` | error | `card.setTarget` |
-//! | `board.image-no-asset` | error | `image.insert` |
-//! | `board.dangling-binding` | error | `connector.bind` |
-//! | `board.label-overflow` | warning | `element.transform` |
-//! | `board.overlapping-label` | warning | `element.transform` |
-//! | `board.overlap` | warning | `arrange.distribute` |
-//! | `board.disconnected-node` | warning | `connector.add` |
-//! | `board.missing-label` | warning | `element.setText` |
+//! | `board.card-target-missing` | error | — |
+//! | `board.image-no-asset` | error | — |
+//! | `board.dangling-binding` | error | `connector.bind`, without `to`: what the end should reach |
+//! | `board.label-overflow` | warning | — |
+//! | `board.overlapping-label` | warning | `layout.stack` |
+//! | `board.overlap` | warning | `layout.stack` |
+//! | `board.disconnected-node` | warning | — |
+//! | `board.missing-label` | warning | `element.setText`, without `text`: the label |
 //! | `board.outside-frame` | warning | `frame.fit` |
-//! | `board.connector-crosses-node` | info | `connector.setWaypoints` |
+//! | `board.connector-crosses-node` | info | — |
 //! | `board.empty-frame` | info | — |
 //!
 //! A card's target is checked only when the host lends files (headless, or a host that answers
@@ -117,10 +120,10 @@ fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Dia
                     out.push(diagnostic(
                         "board.image-no-asset",
                         Severity::Error,
-                        "The picture names no asset (its `image` is not a kition-asset: reference), so it shows as a placeholder.".to_owned(),
+                        "The picture names no asset (its `image` is not a kition-asset: reference), so it shows as a placeholder: insert the picture again, or delete it.".to_owned(),
                         part,
                         id,
-                        Some(("image.insert", json!({ "page": page.id.as_str() }))),
+                        None,
                     ));
                 }
             }
@@ -148,8 +151,8 @@ fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Dia
                 format!("The flow-chart node {} has no connector.", label(element)),
                 part,
                 id,
-                // The page it is on: an agent's connector.add names its page.
-                Some(("connector.add", json!({ "page": page.id.as_str(), "start": { "element": id } }))),
+                // Which node it leads to is the author's to say.
+                None,
             ));
         }
         if let Some(parent) = element.parent.as_ref().and_then(|parent| model.element(parent)).filter(|parent| parent.kind == Kind::Frame)
@@ -245,10 +248,10 @@ fn card_target(element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
         out.push(diagnostic(
             "board.card-target-missing",
             Severity::Error,
-            format!("The card points at {path}, which does not exist."),
+            format!("The card points at {path}, which does not exist: point it at another file, or delete it."),
             part,
             element.id.as_str(),
-            Some(("card.setTarget", json!({ "id": element.id.as_str() }))),
+            None,
         ));
     }
 }
@@ -274,10 +277,10 @@ fn label_overflow(model: &BoardModel, element: &Element, part: &str, out: &mut V
         out.push(diagnostic(
             "board.label-overflow",
             Severity::Warning,
-            format!("The text of {} does not fit its box by {:.0} units.", label(element), overflow),
+            format!("The text of {} does not fit its box by {:.0} units: shorten it, or make the box larger.", label(element), overflow),
             part,
             element.id.as_str(),
-            Some(("element.transform", json!({ "ids": [element.id.as_str()] }))),
+            None,
         ));
     }
 }
@@ -345,7 +348,7 @@ fn pairs(model: &BoardModel, elements: &[&Element], part: &str, out: &mut Vec<Di
             format!("The texts {} and {} overlap.", label(a), label(b)),
             part,
             a.id.as_str(),
-            Some(("element.transform", json!({ "ids": [a.id.as_str()] }))),
+            Some(("layout.stack", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "vertical" }))),
         ));
     }
     let nodes = boxes(&|element| is_flow_node(element));
@@ -356,7 +359,7 @@ fn pairs(model: &BoardModel, elements: &[&Element], part: &str, out: &mut Vec<Di
             format!("The flow-chart nodes {} and {} overlap.", label(a), label(b)),
             part,
             a.id.as_str(),
-            Some(("arrange.distribute", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "horizontal" }))),
+            Some(("layout.stack", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "horizontal" }))),
         ));
     }
 }
@@ -402,10 +405,13 @@ fn crossings(model: &BoardModel, elements: &[&Element], part: &str, out: &mut Ve
             out.push(diagnostic(
                 "board.connector-crosses-node",
                 Severity::Info,
-                format!("A connector runs through {}, which it does not connect.", label(shape)),
+                format!(
+                    "A connector runs through {}, which it does not connect: move the shape, or give the connector waypoints around it.",
+                    label(shape)
+                ),
                 part,
                 connector.id.as_str(),
-                Some(("connector.setWaypoints", json!({ "id": connector.id.as_str() }))),
+                None,
             ));
         }
     }
