@@ -33,17 +33,17 @@ fn drawn(doc: &BoardDocument) -> Vec<u8> {
 #[test]
 fn korean_is_drawn_once_the_late_font_is_in() {
     assert_eq!(add_font(&font("inter/Inter-Variable.ttf")) + add_font(&font("droid-sans-fallback/DroidSansFallbackFull.ttf")), 2);
-    let (hangul, other, chinese) = (board("한국어"), board("가나다"), board("你好 Hello"));
+    let (hangul, other, chinese) = (board("한국어"), board("나라말"), board("你好 Hello"));
     let before = drawn(&chinese);
     let _ = wants_fonts();
     let _ = drawn(&board("你好 Hello"));
     assert!(!wants_fonts(), "Chinese and Latin have their faces");
-    assert_eq!(drawn(&hangul), drawn(&other), "no face has Hangul: every syllable is the same box");
+    assert!(drawn(&hangul) == drawn(&other), "no face has Hangul: every syllable is the same box");
     assert!(wants_fonts(), "the engine wants a face it does not have");
     assert!(!wants_fonts(), "asking clears it");
 
     assert_eq!(add_font(&font("nanum-gothic/NanumGothic-Regular.ttf")), 1);
-    assert_ne!(drawn(&hangul), drawn(&other), "two Korean words draw their own glyphs");
+    assert!(drawn(&hangul) != drawn(&other), "two Korean words draw their own glyphs");
     assert!(!wants_fonts(), "nothing is missing any more");
-    assert_eq!(drawn(&chinese), before, "Chinese keeps its face");
+    assert!(drawn(&chinese) == before, "Chinese keeps its face");
 }

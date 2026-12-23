@@ -37,7 +37,7 @@ async fn korean_exports_with_real_glyphs() {
     let kits = KitManager::new(Some(dir.clone()), vec![(kit, Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-board"))))]);
     let hangul = exported(&kits, &dir, "Hangul", "한국어").await;
     let again = exported(&kits, &dir, "Again", "한국어").await;
-    let other = exported(&kits, &dir, "Other", "가나다").await;
+    let other = exported(&kits, &dir, "Other", "나라말").await;
     kits.shutdown().await;
     let _ = std::fs::remove_dir_all(&dir);
     assert!(hangul == again, "one board exports the same picture twice");
