@@ -186,7 +186,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
         : null,
     [assets, doc],
   )
-  // Bumped when the engine took picture bytes, so what it draws (the minimap) is drawn again.
+  // Bumped when the engine took picture bytes or a font, so what it draws (the minimap) is drawn again.
   const [picturesGiven, setPicturesGiven] = useState(0)
   /** Keeps a picture in the host's store, refused with the person's notice where it keeps none; the engine gets the bytes at once. */
   const keepPicture = useCallback<KeepPicture>(
@@ -203,6 +203,16 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     if (!doc) return undefined
     let current = true
     let opened: BoardSync | null = null
+    // A font the engine got late (Korean's, once the board's text wants it) lays text out again:
+    // the fragments the page has, and the minimap. One that came before the page opened the board
+    // is caught up with then.
+    let late = false
+    const relay = (made: BoardSync) => void made.fontsCame().catch((error: unknown) => toast('error', t('syncFailed'), message(error)))
+    const stopFonts = doc.onFonts(() => {
+      late = true
+      if (opened) relay(opened)
+      setPicturesGiven((count) => count + 1)
+    })
     const engine: BoardEngine = {
       snapshot: () => doc.invoke<Uint8Array>('snapshot'),
       exportChanges: (since) => latest.current.kdmState.exportChanges(since),
@@ -218,10 +228,12 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
         opened = made
         board.current = made
         setSync(made)
+        if (late) relay(made)
       })
       .catch((error: unknown) => toast('error', t('openFailed'), message(error)))
     return () => {
       current = false
+      stopFonts()
       board.current = null
       opened?.close()
       setSync(null)
@@ -845,7 +857,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       const open = latest.current.doc
       return open ? open.invoke<Uint8Array>('renderScheme', scheme, x, y, scale, width, height) : Promise.resolve(new Uint8Array())
     },
-    // A new `render` draws the minimap again: the scheme changed, or the engine took picture bytes.
+    // A new `render` draws the minimap again: the scheme changed, or the engine took picture bytes or a font.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scheme, picturesGiven],
   )

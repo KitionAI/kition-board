@@ -41,7 +41,7 @@ mod render;
 mod scene;
 
 pub use context::EDITOR_STATE;
-pub use scene::add_font;
+pub use scene::{add_font, wants_fonts};
 
 /// The file extension a board opens and saves.
 pub const EXTENSION: &str = "kboard";

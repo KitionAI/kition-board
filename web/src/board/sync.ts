@@ -261,6 +261,19 @@ export class BoardSync {
     })
   }
 
+  /**
+   * The engine was given a font (`KitEngine.onFonts`): text it had no glyphs for is laid out
+   * again, so every fragment is asked for with its known revision, and the changed ones are shown.
+   */
+  fontsCame(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.closed) return
+      const changed = await this.fetchLods([...this.view.elements.keys()])
+      if (this.closed || !changed.size) return
+      for (const listener of this.listeners) listener(changed)
+    })
+  }
+
   /** Brings `ids` up to date at every level of detail the page holds, in one go. */
   private async fetchLods(ids: string[]): Promise<Set<string>> {
     const [full, low] = await Promise.all([this.fragments.fetch(ids, 'full'), this.lowLoaded ? this.fragments.fetch(ids, 'low') : Promise.resolve(new Set<string>())])

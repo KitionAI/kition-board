@@ -11,6 +11,7 @@ use kition_headless::{FileIdentity, Headless, KitInfo};
 
 fn main() -> std::process::ExitCode {
     kition_board::add_shipped_fonts();
+    kition_board::add_late_fonts();
     let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), kition_board_kit::SANDBOXED, kition_board_kit::EDITOR_STATE) {
         Ok(kit) => kit,
         Err(error) => {

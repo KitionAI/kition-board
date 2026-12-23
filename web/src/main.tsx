@@ -27,7 +27,8 @@ const KIT_UI = defineKitUi({
 /**
  * The faces the engine measures with (`engine.ts`), for the browser: the fragments name these
  * families, so the browser draws the advances the engine laid out. Loaded from the package's own
- * folder, wherever a host serves it.
+ * folder, wherever a host serves it: the first two now, Nanum Gothic when a fragment names it (the
+ * engine was given it, for a board with Korean text).
  */
 function loadFonts() {
   const faces = [
@@ -38,6 +39,7 @@ function loadFonts() {
     document.fonts.add(face)
     void face.load().catch(() => undefined)
   }
+  document.fonts.add(new FontFace('NanumGothic', `url(${new URL('./fonts/NanumGothic-Regular.ttf', document.baseURI).href})`))
 }
 
 loadFonts()

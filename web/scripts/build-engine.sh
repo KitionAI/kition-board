@@ -23,9 +23,10 @@ cd "$repo"
 wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "$web/public/engine"
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # The engine lays text out with the faces the page draws it in: Inter first (Droid Sans Fallback has
-# no Latin letters), then Droid Sans Fallback for Chinese and Japanese, both from the kition-fonts
-# checkout next to the repository (or KITION_FONTS_DIR). The editor hands them to the engine's
-# addFont and to the page's FontFace before the board opens.
+# no Latin letters), then Droid Sans Fallback for Chinese and Japanese, then Nanum Gothic for
+# Korean, from the kition-fonts checkout next to the repository (or KITION_FONTS_DIR). The editor
+# hands the first two to the engine's addFont before the board opens, and Nanum Gothic once the
+# board's text wants it; the page's FontFace names all three.
 fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
 rm -rf "$web/public/fonts"
 if [ -f "$fonts/inter/Inter-Variable.ttf" ] && [ -f "$fonts/droid-sans-fallback/DroidSansFallbackFull.ttf" ]; then
@@ -34,6 +35,8 @@ if [ -f "$fonts/inter/Inter-Variable.ttf" ] && [ -f "$fonts/droid-sans-fallback/
   cp "$fonts/inter/OFL.txt" "$web/public/fonts/Inter-OFL.txt"
   cp "$fonts/droid-sans-fallback/DroidSansFallbackFull.ttf" "$web/public/fonts/"
   cp "$fonts/droid-sans-fallback/NOTICE" "$web/public/fonts/DroidSansFallback-NOTICE.txt"
+  cp "$fonts/nanum-gothic/NanumGothic-Regular.ttf" "$web/public/fonts/"
+  cp "$fonts/nanum-gothic/OFL.txt" "$web/public/fonts/NanumGothic-OFL.txt"
 else
-  echo "warning: no kition-fonts checkout at $fonts; text is measured by estimate and Chinese shows as boxes" >&2
+  echo "warning: no kition-fonts checkout at $fonts; text is measured by estimate and Chinese and Korean show as boxes" >&2
 fi

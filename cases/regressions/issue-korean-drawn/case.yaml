@@ -1,0 +1,30 @@
+format: 1
+id: regressions/issue-korean-drawn
+feature: board.text
+intent: >-
+  Korean text is drawn with real glyphs, in the editor and in what the kit exports: the kit serves
+  Nanum Gothic beside Inter and Droid Sans Fallback, the engine takes it once a board's text has a
+  character those two lack (a board without Korean never loads it), text drawn before it came is
+  laid out and drawn again, and the headless kit has it built in. Chinese, Japanese and Latin text
+  keep their faces. Before, every Korean syllable exported as the same empty box.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: two Korean words of one length exported as PNG (2026-12-22)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: korean }
+  - cargo-test: { package: kition-board, test: korean }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/korean.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/korean.mjs, webkit]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+requires: [chromium, webkit]
+timeout_s: 120
+since: "2026-12-23"

@@ -2,12 +2,19 @@
 
 include!(concat!(env!("OUT_DIR"), "/shipped_fonts.rs"));
 
-/// Gives the engine the fonts the kit ships (the faces the in-page editor gives it: Inter, then
-/// Droid Sans Fallback for Chinese and Japanese), built into the executable (`build.rs`), so text
-/// is laid out and drawn with real glyphs with no font folder to find; answers how many faces it
-/// added.
+/// Gives the engine the fonts a board opens with (the faces the in-page editor gives it first:
+/// Inter, then Droid Sans Fallback for Chinese and Japanese), built into the executable
+/// (`build.rs`), so text is laid out and drawn with real glyphs with no font folder to find;
+/// answers how many faces it added.
 pub fn add_shipped_fonts() -> usize {
     SHIPPED.iter().map(|bytes| kition_board_kit::add_font(bytes)).sum()
+}
+
+/// Gives the engine, after [`add_shipped_fonts`], the fonts the in-page editor loads once a board's
+/// text wants them (Nanum Gothic for Korean), built in too, so an export draws what the page
+/// draws; answers how many faces it added.
+pub fn add_late_fonts() -> usize {
+    LATE.iter().map(|bytes| kition_board_kit::add_font(bytes)).sum()
 }
 
 /// Where a `.kboard` file keeps the board's KDM state (`file.identity` and `file.fork`, Kit

@@ -23,9 +23,16 @@ const PREVIEW_MARGIN: f64 = 32.0;
 pub const MAX_TEXTS: usize = 500;
 
 /// Registers a font file's faces for the engine's text (standard E9): the editor gives a Latin face
-/// first, then Droid Sans Fallback for Chinese and Japanese. Answers how many faces were added.
+/// first, then Droid Sans Fallback for Chinese and Japanese, and Nanum Gothic for Korean once text
+/// wants it ([`wants_fonts`]). Answers how many faces were added.
 pub fn add_font(bytes: &[u8]) -> usize {
     kition_board_text::add_font(bytes.to_vec())
+}
+
+/// Whether text laid out since the last call had a character no face covers (it is drawn as a
+/// box); the call clears it (engine contract E9a: the editor loads its `lazyFonts` then).
+pub fn wants_fonts() -> bool {
+    kition_board_text::take_wanted()
 }
 
 impl BoardDocument {
@@ -495,6 +502,13 @@ mod web {
     #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
     pub fn add_font(bytes: &[u8]) -> u32 {
         super::add_font(bytes) as u32
+    }
+
+    /// Whether laid-out text had a character no face covers since this was last asked (engine
+    /// contract E9a): the editor then gives the engine its `lazyFonts`.
+    #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
+    pub fn wants_fonts() -> bool {
+        super::wants_fonts()
     }
 
     #[wasm_bindgen(js_class = "BoardDocument", wasm_bindgen = kition_kit::wasm_bindgen)]

@@ -4,9 +4,9 @@
 //! **Fonts.** A web build has no system fonts: the host hands the engine font files (`addFont`,
 //! standard E9) before a document opens, and the page's `@font-face` names the same files. The
 //! editor gives a Latin face first (Inter) and then Droid Sans Fallback for Chinese and Japanese,
-//! because Droid Sans Fallback has no Latin letters. A character takes the first registered face
-//! that has a glyph for it, as the browser's font fallback does along the `font-family` list
-//! ([`css_family`]).
+//! because Droid Sans Fallback has no Latin letters; Nanum Gothic, for Korean, comes once a board's
+//! text wants it ([`take_wanted`]). A character takes the first registered face that has a glyph for
+//! it, as the browser's font fallback does along the `font-family` list ([`css_family`]).
 //!
 //! **Measurement.** A line is the sum of its characters' advances: no kerning, no ligatures, no
 //! shaping. The engine's SVG sets `font-kerning: none`, `font-variant-ligatures: none` and
@@ -28,7 +28,7 @@ mod rich;
 pub use rich::{BOLD, Paragraph, Piece, RichLine, Run, layout_rich, rich_block};
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 /// Line height, in em.
@@ -104,6 +104,8 @@ struct Font {
 
 static FONTS: RwLock<Vec<Arc<Font>>> = RwLock::new(Vec::new());
 static EPOCH: AtomicU64 = AtomicU64::new(0);
+/// Text laid out since [`take_wanted`] last asked had a character no registered face has.
+static WANTED: AtomicBool = AtomicBool::new(false);
 
 const WGHT: ttf_parser::Tag = ttf_parser::Tag::from_bytes(b"wght");
 
@@ -171,6 +173,12 @@ pub fn font_epoch() -> u64 {
     EPOCH.load(Ordering::SeqCst)
 }
 
+/// Whether text laid out since the last call had a character no registered face has (it is drawn as
+/// a box); the call clears it. The editor gives the engine its late fonts then.
+pub fn take_wanted() -> bool {
+    WANTED.swap(false, Ordering::Relaxed)
+}
+
 /// The registered families, in fallback order.
 pub fn families() -> Vec<String> {
     FONTS.read().map(|fonts| fonts.iter().map(|font| font.family.clone()).collect()).unwrap_or_default()
@@ -223,14 +231,12 @@ fn estimate(ch: char) -> f64 {
 
 /// A character's advance in em at `weight` in `family`.
 fn advance_em(fonts: &[Arc<Font>], ch: char, weight: u16, family: Family) -> f64 {
-    if family == Family::Sans {
-        for font in fonts {
-            if let Some(advance) = font.advance(ch, weight) {
-                return advance;
-            }
-        }
+    let measured = fonts.iter().find_map(|font| font.advance(ch, weight));
+    let estimated = estimate(ch);
+    if measured.is_none() && estimated > 0.0 {
+        WANTED.store(true, Ordering::Relaxed);
     }
-    estimate(ch)
+    if family == Family::Sans { measured.unwrap_or(estimated) } else { estimated }
 }
 
 fn registry() -> Vec<Arc<Font>> {
