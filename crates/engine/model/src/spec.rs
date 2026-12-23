@@ -549,7 +549,7 @@ pub fn schema(id: &str) -> Option<Value> {
         "file.export" => json!({
             "format": required(choice(&["png", "svg", "pdf"], "The file to write")),
             "pages": pages("The pages, by number from 1 in the board's order: \"2\", or a range such as \"1-3,5\" (one page for png and svg, any for pdf); the shown page when absent"),
-            "frame": text("One frame and what is in it, instead of the whole page; it must be on the page exported"),
+            "frame": text("One frame and what is in it, instead of the whole page, by the frame's id; it must be on the page exported"),
             "scale": { "type": "number", "minimum": 0.1, "maximum": 8.0, "default": 2.0, "description": "Formats: png. Pixels per board unit, 0.1 to 8 (2 by default)" },
             "background": {
                 "oneOf": [

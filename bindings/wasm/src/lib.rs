@@ -707,8 +707,10 @@ impl KitSessionDocument for BoardDocument {
             return Err(format!("not-allowed: `{command}` is the editor's, not an agent's command (agent.editorOnly): use {instead}"));
         }
         // An agent names elements `shape:…` and pages `page:…` (what it reads); the engine reads
-        // their identities.
-        let params = if agent && params.is_object() {
+        // their identities. The headless kit runs an agent's export as the person, with the options
+        // as the agent gave them (`kit.json` `agent.export`).
+        let typed = agent || (command == "file.export" && kition_kit::dispatch::role().is_some());
+        let params = if typed && params.is_object() {
             kition_board_model::ids::untyped(command, &params).map_err(|error| format!("invalid-params: {error}"))?
         } else {
             params
