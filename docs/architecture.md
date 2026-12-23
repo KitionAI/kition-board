@@ -490,8 +490,9 @@ Each code has a synthetic trigger file in `conformance/` and an entry in the pac
 | `board.outside-frame` | warning | element | `frame.fit` |
 | `board.connector-crosses-node` | info | connector | `connector.setWaypoints` |
 | `board.empty-frame` | info | frame | — |
+| `board.invalid-value` | warning | element | — |
 
-`board.card-target-missing` follows 3.3 (only when the reader knows). `board.dangling-binding` reports the current state and the ends a file had dangling that opening detached.
+`board.invalid-value` is the SDK's: a stored value the schema does not allow, on its object at the path of its field. `board.card-target-missing` follows 3.3 (only when the reader knows). `board.dangling-binding` reports the current state and the ends a file had dangling that opening detached.
 
 ## 6. Not in the kit
 

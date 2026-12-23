@@ -1,7 +1,9 @@
 //! `board_check` against its catalogue (`agent/checks.json`, KHP 202612 A38): every fixture in
 //! `conformance/` makes the check report its code, every code the fixtures make is catalogued, and
 //! the catalogue holds the twelve codes of the design note (5.3) but board.card-target-changed,
-//! removed when a card stopped storing its target's KDM docId (document-data-1218 item 7).
+//! removed when a card stopped storing its target's KDM docId (document-data-1218 item 7), and
+//! board.invalid-value, which kition-sdk reports itself: the kit's own check does not, and the
+//! headless tests (`bindings/headless/tests/agent_ready.rs`) see its fixture report it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::path::Path;
@@ -20,7 +22,8 @@ fn repo() -> &'static Path {
 #[test]
 fn every_fixture_reports_its_code() {
     let catalogue: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(repo().join("agent/checks.json")).unwrap()).unwrap();
-    assert_eq!(catalogue.len(), 11);
+    assert_eq!(catalogue.len(), 12);
+    assert_eq!(catalogue.iter().filter(|entry| entry["code"] == "board.invalid-value").count(), 1);
     let _lending = LENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let codes: Vec<&str> = catalogue.iter().map(|entry| entry["code"].as_str().unwrap()).collect();
     // A card's target is checked against the lent files: lend a folder holding only the fixtures.
@@ -38,6 +41,12 @@ fn every_fixture_reports_its_code() {
         std::fs::write(lent.join(fixture), &bytes).unwrap();
         let doc = BoardDocument::open(fixture, &bytes).unwrap();
         let found = doc.check();
+        if kition_kit::diagnostics::is_invalid_value(code) {
+            if found.iter().any(|diagnostic| diagnostic.code == code) {
+                failures.push(format!("the kit's own check reports {code}, which is kition-sdk's"));
+            }
+            continue;
+        }
         if !found.iter().any(|diagnostic| diagnostic.code == code && serde_json::to_value(diagnostic.severity).unwrap() == entry["severity"]) {
             failures.push(format!("{fixture} does not report {code}: {found:?}"));
         }

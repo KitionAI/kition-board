@@ -12,6 +12,12 @@
     "fixture": "check-image-no-asset.kboard"
   },
   {
+    "code": "board.invalid-value",
+    "severity": "warning",
+    "summary": "A stored value the board's schema does not allow: the file keeps it, but it may be read as absent or as the default.",
+    "fixture": "check-image-no-asset.kboard"
+  },
+  {
     "code": "board.dangling-binding",
     "severity": "error",
     "summary": "A connector end is attached to an element that is gone, on another page, or cannot take connectors (or was, in the file, until opening detached it).",
