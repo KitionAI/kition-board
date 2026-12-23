@@ -221,3 +221,25 @@ fn the_agents_commands_say_what_they_read_and_the_view_the_render_takes() {
     assert_eq!(view, ["area", "frame", "id", "objectId", "page", "part"]);
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// A preview's answer names what it drew as every read does (`page:…`, `shape:…`), whether the
+/// tools ask for it as the agent or, as the inspect tool's preview does, as the person.
+#[test]
+fn a_preview_names_what_it_drew_by_the_ids_the_reads_answer() {
+    let (mut kit, id, root) = open("preview-ids");
+    let plan = page_id(&mut kit, &id, "Plan");
+    let elements = json!([
+        { "kind": "frame", "frame": { "x": 300, "y": 0, "width": 200, "height": 200 }, "text": "Box" },
+        { "kind": "shape", "frame": { "x": 600, "y": 0, "width": 160, "height": 100 }, "text": "Next" }
+    ]);
+    let made = run(&mut kit, &id, "element.add", json!({ "page": plan, "elements": elements }), Origin::Agent);
+    let (frame, shape) = (made["ids"][0].clone(), made["ids"][1].clone());
+    for origin in [Origin::Agent, Origin::User] {
+        let framed = run(&mut kit, &id, "file.render", json!({ "target": { "frame": frame } }), origin);
+        assert_eq!((framed["page"].clone(), framed["frame"].clone()), (json!(plan), frame.clone()));
+        let drawn = run(&mut kit, &id, "file.render", json!({ "target": { "objectId": shape } }), origin);
+        assert_eq!((drawn["page"].clone(), drawn["objectId"].clone()), (json!(plan), shape.clone()));
+    }
+    assert!(frame.as_str().is_some_and(|id| id.starts_with("shape:")) && plan.starts_with("page:"), "{frame} {plan}");
+    let _ = std::fs::remove_dir_all(root);
+}

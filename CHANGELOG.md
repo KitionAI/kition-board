@@ -9,6 +9,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - `board_check` and `board_inspect` tell a stored value the schema does not allow (`board.invalid-value`); a tool call with an argument the tool does not have is refused.
 - A `fix` `board_check` gives runs as it is: two overlapping flow nodes or texts are put one after the other (`layout.stack`). A node with no connector, a label that does not fit, a card or picture whose file is gone and a connector that crosses a node have no `fix` any more, since what to do is the author's to choose: the message or the guide says it. Before, their fixes were commands without the parameters they need.
 - `board_export` takes `options.frame` as the reads answer it (`shape:…`), and only so; it took the id without its type.
+- What `file.render` answers to the agent tools names what it drew as the reads do (`page:…`, `shape:…`); the types were missing.
 - A change to an element of another page is no longer drawn on the page shown.
 - Korean text is drawn with real glyphs, in the editor and in exports and previews: the kit carries Nanum Gothic, given to the engine once a board's text has a character Inter and Droid Sans Fallback lack. Every syllable was an empty box in an export.
 

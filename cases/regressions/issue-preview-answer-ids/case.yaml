@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-preview-answer-ids
+feature: board.agent.preview
+intent: >-
+  What file.render answers names what it drew by the ids every read answers (page:..., shape:...),
+  whether the tools ask as the agent or, as the inspect tool's preview does, as the person. Before,
+  page, frame and objectId came without their type.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: file.render through the headless kit (2026-12-23)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board, test: context, filter: a_preview_names_what_it_drew_by_the_ids_the_reads_answer }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

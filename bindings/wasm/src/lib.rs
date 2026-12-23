@@ -340,6 +340,17 @@ impl BoardDocument {
         }
     }
 
+    /// What `file.render` drew (`page`, `frame`, `objectId`) as an agent reads it.
+    fn typed_view(&self, result: &mut Result<Value, String>) {
+        if let Ok(Value::Object(answer)) = result {
+            for key in ["page", "frame", "objectId"] {
+                if let Some(id) = answer.get_mut(key) {
+                    self.typed(id);
+                }
+            }
+        }
+    }
+
     /// The version the session is at, encoded (for tests and hosts).
     pub fn version(&self) -> Version {
         self.session.version()
@@ -716,12 +727,21 @@ impl KitSessionDocument for BoardDocument {
             params
         };
         if !agent || context::moves_the_editor(command, &params) {
-            return self.run_command(command, params, origin);
+            let mut result = self.run_command(command, params, origin);
+            // The headless kit draws an agent's preview as the person: what it drew is named as
+            // the reads name it, too.
+            if command == "file.render" && kition_kit::dispatch::role().is_some() {
+                self.typed_view(&mut result);
+            }
+            return result;
         }
         let kept = self.active_page.clone();
         let mut result = self.run_command(command, params, origin);
         self.active_page = kept;
         self.settle();
+        if command == "file.render" {
+            self.typed_view(&mut result);
+        }
         // The answer names objects as the agent reads them (`shape:…`, `page:…`): what a create
         // made (`id`, `ids`), which a later step of the run takes by `as`, also in the guard's
         // premise plan, and what a delete removed (gone, so typed as the elements they were).

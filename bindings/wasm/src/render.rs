@@ -90,7 +90,7 @@ impl BoardDocument {
 
     /// `file.render {target?: {id? | part? | page?, frame?, objectId?, area?}, scale?, maxSize?}` →
     /// `{png, mimeType, width, height, scale, page, pageName, area, frame?, objectId?}` (module
-    /// docs).
+    /// docs), with the editor's ids: `BoardDocument::typed_view` types them for the tools.
     pub(crate) fn render_view(&self, params: &Value) -> Result<Value, String> {
         let model = self.model();
         let target: Map<String, Value> = match params.get("target") {
