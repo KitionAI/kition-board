@@ -85,13 +85,13 @@ pub struct TextFrame {
 
 impl TextFrame {
     /// As the editor reads it: `{ area, size, weight, family, lineHeight, align, valign, wrap, color }`,
-    /// `family` the CSS `font-family` list the SVG names.
+    /// `family` the CSS `font-family` list text typed there is drawn with.
     pub fn to_json(&self) -> Value {
         serde_json::json!({
             "area": [self.area.x0, self.area.y0, self.area.x1, self.area.y1],
             "size": self.style.size,
             "weight": self.style.weight,
-            "family": kition_board_text::css_family(self.style.family),
+            "family": kition_board_text::css_family_to_type(self.style.family),
             "lineHeight": self.style.line_height(),
             "align": self.align,
             "valign": if self.middle { "middle" } else { "top" },

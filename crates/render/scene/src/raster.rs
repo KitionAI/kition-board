@@ -1,5 +1,5 @@
 //! The page as pixels: the same fragments the editor draws, put together into one SVG (literal
-//! colours, pictures inline) and rasterised with resvg on the faces registered with `addFont`.
+//! colours, pictures inline) and rasterised with resvg on the engine's faces.
 //! This serves the contract's `render` and `render_area` (minimap, agent previews, thumbnails).
 //!
 //! **The document frame.** Document pixel (0, 0) is world point (`x`, `y`) of [`Area`], and one

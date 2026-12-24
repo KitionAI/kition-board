@@ -27,19 +27,16 @@ const KIT_UI = defineKitUi({
 /**
  * The faces the engine measures with (`engine.ts`), for the browser: the fragments name these
  * families, so the browser draws the advances the engine laid out. Loaded from the package's own
- * folder, wherever a host serves it: the first two now, Nanum Gothic when a fragment names it (the
- * engine was given it, for a board with Korean text).
+ * folder, wherever a host serves it: Inter now, the others when text on the page names them (the
+ * engine was given the file for a board with such text, or a person is typing some).
  */
 function loadFonts() {
-  const faces = [
-    new FontFace('Inter', `url(${new URL('./fonts/Inter-Variable.ttf', document.baseURI).href})`, { weight: '100 900' }),
-    new FontFace('Droid Sans Fallback', `url(${new URL('./fonts/DroidSansFallbackFull.ttf', document.baseURI).href})`),
-  ]
-  for (const face of faces) {
-    document.fonts.add(face)
-    void face.load().catch(() => undefined)
-  }
-  document.fonts.add(new FontFace('NanumGothic', `url(${new URL('./fonts/NanumGothic-Regular.ttf', document.baseURI).href})`))
+  const url = (file: string) => `url(${new URL(`./fonts/${file}`, document.baseURI).href})`
+  const inter = new FontFace('Inter', url('Inter-Variable.ttf'), { weight: '100 900' })
+  document.fonts.add(inter)
+  void inter.load().catch(() => undefined)
+  document.fonts.add(new FontFace('Droid Sans Fallback', url('DroidSansFallbackFull.ttf')))
+  document.fonts.add(new FontFace('NanumGothic', url('NanumGothic-Regular.ttf')))
 }
 
 loadFonts()

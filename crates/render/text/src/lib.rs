@@ -1,12 +1,12 @@
 //! `kition-board-text`: how wide the Board engine's text is, so labels it lays out line up with
 //! what a browser draws.
 //!
-//! **Fonts.** A web build has no system fonts: the host hands the engine font files (`addFont`,
-//! standard E9) before a document opens, and the page's `@font-face` names the same files. The
-//! editor gives a Latin face first (Inter) and then Droid Sans Fallback for Chinese and Japanese,
-//! because Droid Sans Fallback has no Latin letters; Nanum Gothic, for Korean, comes once a board's
-//! text wants it ([`take_wanted`]). A character takes the first registered face that has a glyph for
-//! it, as the browser's font fallback does along the `font-family` list ([`css_family`]).
+//! **Fonts.** A web build has no system fonts: its faces are files of the kit's package, read once a
+//! board's text needs one ([`package`]), and the page's `@font-face` names the same files. The
+//! executable has the same faces built in ([`add_font`]). A Latin face is first (Inter), then Droid
+//! Sans Fallback for Chinese and Japanese, because Droid Sans Fallback has no Latin letters, then
+//! Nanum Gothic for Korean. A character takes the first face that has a glyph for it, as the
+//! browser's font fallback does along the `font-family` list ([`css_family`]).
 //!
 //! **Measurement.** A line is the sum of its characters' advances: no kerning, no ligatures, no
 //! shaping. The engine's SVG sets `font-kerning: none`, `font-variant-ligatures: none` and
@@ -23,13 +23,14 @@
 //! the monospace family, headings larger), wrapped as one flow.
 
 pub mod markdown;
+pub mod package;
 mod rich;
 
 pub use rich::{BOLD, Paragraph, Piece, RichLine, Run, layout_rich, rich_block};
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 /// Line height, in em.
 pub const LINE_HEIGHT: f64 = 1.25;
@@ -95,23 +96,67 @@ pub struct Line {
 /// A registered face.
 struct Font {
     family: String,
-    data: Arc<Vec<u8>>,
-    index: u32,
-    weight_axis: Option<(f32, f32)>,
+    glyphs: Glyphs,
     /// Advances in em by (character, weight); `None` when the face has no glyph.
     advances: Mutex<HashMap<(char, u16), Option<f64>>>,
 }
 
-static FONTS: RwLock<Vec<Arc<Font>>> = RwLock::new(Vec::new());
+/// What a face is read from.
+enum Glyphs {
+    File {
+        data: Arc<Vec<u8>>,
+        index: u32,
+        weight_axis: Option<(f32, f32)>,
+    },
+    /// The file at this place of [`package`] is still to come.
+    ToCome(usize),
+}
+
+/// In fallback order. A page has the package's from the start, whichever files came.
+static FONTS: LazyLock<RwLock<Vec<Arc<Font>>>> =
+    LazyLock::new(|| RwLock::new(if cfg!(target_arch = "wasm32") { package::to_come() } else { Vec::new() }));
 static EPOCH: AtomicU64 = AtomicU64::new(0);
-/// Text laid out since [`take_wanted`] last asked had a character no registered face has.
-static WANTED: AtomicBool = AtomicBool::new(false);
 
 const WGHT: ttf_parser::Tag = ttf_parser::Tag::from_bytes(b"wght");
 
 impl Font {
+    /// The face at `index` of a font file; `None` when it is not a font.
+    fn read(family: String, data: &Arc<Vec<u8>>, index: u32) -> Option<Self> {
+        let face = ttf_parser::Face::parse(data, index).ok()?;
+        let weight_axis = face.variation_axes().into_iter().find(|axis| axis.tag == WGHT).map(|axis| (axis.min_value, axis.max_value));
+        let glyphs = Glyphs::File { data: data.clone(), index, weight_axis };
+        Some(Self { family, glyphs, advances: Mutex::new(HashMap::new()) })
+    }
+
+    fn to_come(family: &str, at: usize) -> Self {
+        Self { family: family.to_owned(), glyphs: Glyphs::ToCome(at), advances: Mutex::new(HashMap::new()) }
+    }
+
+    /// Its place in [`package`] while its file is still to come.
+    fn place_to_come(&self) -> Option<usize> {
+        if let Glyphs::ToCome(at) = self.glyphs { Some(at) } else { None }
+    }
+
+    /// Whether the face has a glyph for `ch`.
+    fn has(&self, ch: char) -> bool {
+        match self.glyphs {
+            Glyphs::ToCome(at) => package::covers(at, ch),
+            Glyphs::File { .. } => self.advance(ch, REGULAR).is_some(),
+        }
+    }
+
+    /// The advance of `ch`; a guess when the file that has it is still to come, which asks for it.
     fn advance(&self, ch: char, weight: u16) -> Option<f64> {
-        let key = (ch, if self.weight_axis.is_some() { weight } else { REGULAR });
+        let weight_axis = match &self.glyphs {
+            Glyphs::File { weight_axis, .. } => weight_axis,
+            Glyphs::ToCome(at) => {
+                return package::covers(*at, ch).then(|| {
+                    package::want(*at);
+                    estimate(ch)
+                });
+            }
+        };
+        let key = (ch, if weight_axis.is_some() { weight } else { REGULAR });
         if let Ok(cache) = self.advances.lock()
             && let Some(known) = cache.get(&key)
         {
@@ -125,9 +170,10 @@ impl Font {
     }
 
     fn measure(&self, ch: char, weight: u16) -> Option<f64> {
-        let mut face = ttf_parser::Face::parse(&self.data, self.index).ok()?;
+        let Glyphs::File { data, index, weight_axis } = &self.glyphs else { return None };
+        let mut face = ttf_parser::Face::parse(data, *index).ok()?;
         let glyph = face.glyph_index(ch)?;
-        if let Some((min, max)) = self.weight_axis {
+        if let Some((min, max)) = *weight_axis {
             face.set_variation(WGHT, f32::from(weight).clamp(min, max));
         }
         let units = f64::from(face.units_per_em());
@@ -153,13 +199,12 @@ pub fn add_font(bytes: Vec<u8>) -> usize {
     let Ok(mut fonts) = FONTS.write() else { return 0 };
     let mut added = 0;
     for index in 0..count.min(64) {
-        let Ok(face) = ttf_parser::Face::parse(&data, index) else { continue };
-        let Some(family) = family_name(&face) else { continue };
+        let Some(family) = ttf_parser::Face::parse(&data, index).ok().and_then(|face| family_name(&face)) else { continue };
         if fonts.iter().any(|font| font.family == family) {
             continue;
         }
-        let weight_axis = face.variation_axes().into_iter().find(|axis| axis.tag == WGHT).map(|axis| (axis.min_value, axis.max_value));
-        fonts.push(Arc::new(Font { family, data: data.clone(), index, weight_axis, advances: Mutex::new(HashMap::new()) }));
+        let Some(font) = Font::read(family, &data, index) else { continue };
+        fonts.push(Arc::new(font));
         added += 1;
     }
     if added > 0 {
@@ -173,13 +218,7 @@ pub fn font_epoch() -> u64 {
     EPOCH.load(Ordering::SeqCst)
 }
 
-/// Whether text laid out since the last call had a character no registered face has (it is drawn as
-/// a box); the call clears it. The editor gives the engine its late fonts then.
-pub fn take_wanted() -> bool {
-    WANTED.swap(false, Ordering::Relaxed)
-}
-
-/// The registered families, in fallback order.
+/// The registered families, in fallback order, those whose file is still to come among them.
 pub fn families() -> Vec<String> {
     FONTS.read().map(|fonts| fonts.iter().map(|font| font.family.clone()).collect()).unwrap_or_default()
 }
@@ -189,8 +228,10 @@ pub fn families() -> Vec<String> {
 pub fn font_files() -> Vec<Arc<Vec<u8>>> {
     let mut out: Vec<Arc<Vec<u8>>> = Vec::new();
     for font in registry() {
-        if !out.iter().any(|data| Arc::ptr_eq(data, &font.data)) {
-            out.push(font.data.clone());
+        if let Glyphs::File { data, .. } = &font.glyphs
+            && !out.iter().any(|known| Arc::ptr_eq(known, data))
+        {
+            out.push(data.clone());
         }
     }
     out
@@ -201,12 +242,23 @@ fn quoted(family: &str) -> String {
     format!("'{clean}'")
 }
 
-/// The CSS `font-family` list for `family`: the registered faces in order, then the generic family
-/// (sans), or the generic family with the CJK face behind it (serif, mono).
+/// The CSS `font-family` list a drawing names for `family`: the registered faces the engine has, in
+/// order, then the generic family (sans), or the generic family with the CJK face behind it (serif,
+/// mono). A browser so loads only the files the engine asked for.
 pub fn css_family(family: Family) -> String {
-    let registered = families();
+    let fonts = registry();
+    css_list(family, fonts.iter().filter(|font| font.place_to_come().is_none()).map(|font| font.family.as_str()))
+}
+
+/// The CSS `font-family` list for text a person is typing: [`css_family`] with the faces whose file
+/// is still to come, so the browser draws the next word in the face the engine will.
+pub fn css_family_to_type(family: Family) -> String {
+    css_list(family, families().iter().map(String::as_str))
+}
+
+fn css_list<'a>(family: Family, faces: impl Iterator<Item = &'a str>) -> String {
     match family {
-        Family::Sans => registered.iter().map(|name| quoted(name)).chain(std::iter::once("sans-serif".to_owned())).collect::<Vec<_>>().join(", "),
+        Family::Sans => faces.map(quoted).chain(std::iter::once("sans-serif".to_owned())).collect::<Vec<_>>().join(", "),
         Family::Serif => "serif".to_owned(),
         Family::Mono => "monospace".to_owned(),
     }
@@ -233,9 +285,6 @@ fn estimate(ch: char) -> f64 {
 fn advance_em(fonts: &[Arc<Font>], ch: char, weight: u16, family: Family) -> f64 {
     let measured = fonts.iter().find_map(|font| font.advance(ch, weight));
     let estimated = estimate(ch);
-    if measured.is_none() && estimated > 0.0 {
-        WANTED.store(true, Ordering::Relaxed);
-    }
     if family == Family::Sans { measured.unwrap_or(estimated) } else { estimated }
 }
 

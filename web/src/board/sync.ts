@@ -69,7 +69,7 @@ export type TextFrame = {
   area: Rect
   size: number
   weight: number
-  /** The CSS `font-family` list the engine's SVG names. */
+  /** The CSS `font-family` list text typed there is drawn with. */
   family: string
   lineHeight: number
   align: 'left' | 'center' | 'right'

@@ -20,7 +20,8 @@ headless `kition-board` executable.
 
 Fonts come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) (per-file author,
 source and SHA-256 in its ATTRIBUTION.md), not from this repository. `web/scripts/build-engine.sh`
-copies them, each with its license file, into the package's `fonts/`, and
+copies them, each with its license file, into the package's `fonts/`, where the editor reads the
+ones a board's text needs, and
 `bindings/headless/build.rs` compiles them into the `kition-board` executable. The WebAssembly
 module embeds none. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
 
@@ -28,7 +29,7 @@ module embeds none. [NOTICE](../NOTICE) carries their copyright lines and the OF
 |---|---|---|
 | Inter (`Inter-Variable.ttf`) | OFL-1.1 | Latin text, measured and drawn |
 | Droid Sans Fallback (`DroidSansFallbackFull.ttf`) | Apache-2.0 | Chinese and Japanese text |
-| Nanum Gothic (`NanumGothic-Regular.ttf`) | OFL-1.1 | Korean text, given to the engine once a board has some |
+| Nanum Gothic (`NanumGothic-Regular.ttf`) | OFL-1.1 | Korean text |
 
 The full dependency list with versions is `Cargo.lock`; `cargo tree -e normal` shows which crate
 brings in which. When a dependency is added, add its row here in the same change.

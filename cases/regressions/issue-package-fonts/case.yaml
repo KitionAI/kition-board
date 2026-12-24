@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-package-fonts
+feature: board.text
+intent: >-
+  A page reads a font file of the kit's package once a board's text needs it, and measures and draws
+  as if it had every font from the start. A board in Latin letters reads Inter alone, one with
+  Chinese text Droid Sans Fallback too, before it is drawn. The boxes of a diagram and a mind map
+  are stored as wide as their labels, so such a command names its labels' font before it runs. Text
+  another person wrote is looked through when it comes, and a file that could not be read is not
+  asked for again.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: a flowchart with Chinese and Korean labels
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: package_fonts }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+timeout_s: 120
+since: "2026-12-24"

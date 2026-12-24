@@ -457,9 +457,9 @@ features:
     priority: P0
     status: has
     commands: [text.mark, element.setText]
-    paths: [crates/kdm/kdm-model/src/geometry.rs, crates/kdm/kdm-model/src/view.rs, crates/engine/model/src/edit.rs, crates/render/scene/src/fragment.rs, bindings/wasm/src/scene.rs, bindings/wasm/tests/text_width.rs]
+    paths: [crates/kdm/kdm-model/src/geometry.rs, crates/kdm/kdm-model/src/view.rs, crates/engine/model/src/edit.rs, crates/render/scene/src/fragment.rs, bindings/wasm/src/scene.rs, bindings/wasm/src/fonts.rs, crates/render/text/src/package.rs, web/src/engine.ts, bindings/wasm/tests/text_width.rs]
     target: "Miro"
-    cases: [board.text/fixed-width, board.text/save-reopen, board.text/text-frame, regressions/issue-2, regressions/issue-korean-drawn]
+    cases: [board.text/fixed-width, board.text/save-reopen, board.text/text-frame, regressions/issue-2, regressions/issue-korean-drawn, regressions/issue-package-fonts]
     since: "2026-11-17"
   - id: board.frames
     title: "Frames that hold and fit elements"

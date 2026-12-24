@@ -3,7 +3,7 @@ id: regressions/issue-korean-drawn
 feature: board.text
 intent: >-
   Korean text is drawn with real glyphs, in the editor and in what the kit exports: the kit serves
-  Nanum Gothic beside Inter and Droid Sans Fallback, the engine takes it once a board's text has a
+  Nanum Gothic beside Inter and Droid Sans Fallback, the engine asks for it once a board's text has a
   character those two lack (a board without Korean never loads it), text drawn before it came is
   laid out and drawn again, and the headless kit has it built in. Chinese, Japanese and Latin text
   keep their faces. Before, every Korean syllable exported as the same empty box.

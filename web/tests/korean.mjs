@@ -1,5 +1,5 @@
 // Korean on a board in a real browser, through the development host: node tests/korean.mjs [chromium|webkit]
-// The editor serves Nanum Gothic and gives it to the engine once a board's text has a character
+// The editor serves Nanum Gothic and the engine asks for it once a board's text has a character
 // Inter and Droid Sans Fallback lack: a board without Korean never loads it; the text drawn before
 // it came is drawn again in it, at the width the engine laid it out. Needs the engine and fonts
 // built into public/ (pnpm run engine). Run it with no HTTP proxy set.

@@ -37,11 +37,12 @@ fn editor_only(command: &str) -> Option<&'static str> {
 mod collab;
 mod context;
 mod files;
+mod fonts;
 mod render;
 mod scene;
 
 pub use context::EDITOR_STATE;
-pub use scene::{add_font, wants_fonts};
+pub use scene::add_font;
 
 /// The file extension a board opens and saves.
 pub const EXTENSION: &str = "kboard";
@@ -99,6 +100,9 @@ pub struct BoardDocument {
     /// The document frame of the shown page, kept like the raster (`inspect`, `width` and `height`
     /// each ask for it after every command).
     area: Mutex<Option<(RasterKey, kition_board_scene::Area)>>,
+    /// Whether the board's text was looked through for the package's fonts it needs (`fonts.rs`)
+    /// since it opened or a change came from outside.
+    fonts_looked: std::cell::Cell<bool>,
 }
 
 /// What a cached raster was drawn from.
@@ -156,6 +160,7 @@ impl BoardDocument {
             raster: Mutex::new(None),
             dark_raster: Mutex::new(None),
             area: Mutex::new(None),
+            fonts_looked: std::cell::Cell::new(false),
         }
     }
 
@@ -633,6 +638,19 @@ impl KitDocument for BoardDocument {
         self.export_bytes(&Value::Object(params)).map(|(_, exported)| exported.bytes)
     }
 
+    fn package_fonts(&self) -> Vec<String> {
+        self.fonts_needed()
+    }
+
+    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+        kition_board_text::package::add(file, bytes)
+    }
+
+    /// Only fonts of the package, in a page: a command may store what it measured its text with.
+    fn command_fonts(&self, _command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
+        Self::want_command_fonts(params).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
     fn exports() -> Vec<&'static str> {
         EXPORTS.to_vec()
     }
@@ -668,6 +686,7 @@ impl KitDocument for BoardDocument {
             let schema = kition_board_kdm::schema();
             let ((), damage) =
                 self.session.execute(&Origin::system("import"), |_, tx| kition_kit::session::write_state(tx, &schema, &before, &after))?;
+            self.fonts_looked.set(false);
             self.changed(&damage);
         }
         self.base.clone_from(&fresh.base);
@@ -779,6 +798,7 @@ impl KitSessionDocument for BoardDocument {
 
     fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
         let damage = self.session.import_changes(bytes)?;
+        self.fonts_looked.set(false);
         self.changed(&damage);
         Ok(damage)
     }
@@ -787,6 +807,7 @@ impl KitSessionDocument for BoardDocument {
     /// cached raster and frame, the page shown) follow it as they follow an import.
     fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<UndoScope>, Damage), String> {
         let (scope, damage) = self.session.merge_changes(bytes, origin)?;
+        self.fonts_looked.set(false);
         self.changed(&damage);
         Ok((scope, damage))
     }
@@ -794,6 +815,7 @@ impl KitSessionDocument for BoardDocument {
     /// An earlier state written over the board (one undo step of `origin`): the views follow it.
     fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage, String> {
         let damage = self.session.restore_state(snapshot, origin)?;
+        self.fonts_looked.set(false);
         self.changed(&damage);
         Ok(damage)
     }

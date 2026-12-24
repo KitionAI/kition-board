@@ -24,9 +24,9 @@ wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # The engine lays text out with the faces the page draws it in: Inter first (Droid Sans Fallback has
 # no Latin letters), then Droid Sans Fallback for Chinese and Japanese, then Nanum Gothic for
-# Korean, from the kition-fonts checkout next to the repository (or KITION_FONTS_DIR). The editor
-# hands the first two to the engine's addFont before the board opens, and Nanum Gothic once the
-# board's text wants it; the page's FontFace names all three.
+# Korean, from the kition-fonts checkout next to the repository (or KITION_FONTS_DIR). The engine
+# names the files a board's text needs and the editor reads those (web/src/engine.ts); the page's
+# FontFace names all three.
 fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
 rm -rf "$web/public/fonts"
 if [ -f "$fonts/inter/Inter-Variable.ttf" ] && [ -f "$fonts/droid-sans-fallback/DroidSansFallbackFull.ttf" ]; then

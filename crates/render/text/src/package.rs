@@ -1,0 +1,96 @@
+//! The fonts that are files of the kit's package in a page (Kition platform E9c): Inter, Droid Sans
+//! Fallback for Chinese and Japanese, and Nanum Gothic for Korean, 6.7 MB together. The engine knows
+//! which characters each has before it has any of them, picks a face as if it had them all, and asks
+//! for the file of the one a text needs ([`wanted`]). Until it came the text takes a guessed room.
+//!
+//! A diagram's and a mind map's boxes are as wide as their labels, so what is stored must not be
+//! measured with a guess: [`want_for`] finds what a command's text needs before it runs.
+
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use kition_fontbook::kition_fonts::{DROID_SANS_FALLBACK_FULL, INTER_VARIABLE, NANUM_GOTHIC_REGULAR};
+use kition_fontbook::{Package, PackagedFont};
+
+use crate::{EPOCH, FONTS, Font, Ordering, registry};
+
+/// In fallback order: Droid Sans Fallback has no Latin letters, and Nanum Gothic draws what it lacks.
+static PACKAGE: [&PackagedFont; 3] = [&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR];
+static FILES: Mutex<Package> = Mutex::new(Package::new(&PACKAGE));
+
+fn files() -> MutexGuard<'static, Package> {
+    FILES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The package's fonts, their files still to come.
+pub(crate) fn to_come() -> Vec<Arc<Font>> {
+    PACKAGE.iter().enumerate().map(|(at, font)| Arc::new(Font::to_come(font.family, at))).collect()
+}
+
+/// Whether the package's font at `at` has `ch`.
+pub(crate) fn covers(at: usize, ch: char) -> bool {
+    PACKAGE.get(at).is_some_and(|font| font.covers(ch))
+}
+
+/// A text is measured with the font at `at`, whose file is still to come.
+pub(crate) fn want(at: usize) {
+    files().want(at);
+}
+
+/// The files of the package that text needs and that have not come, by name.
+pub fn wanted() -> Vec<String> {
+    files().wanted().into_iter().map(str::to_owned).collect()
+}
+
+/// Asks for the font of the board's Latin text: every board has it, for the words written next.
+pub fn want_first() {
+    want_each([0]);
+}
+
+/// Asks for the files the characters of `texts` are drawn with, for each the first face that has it.
+/// Answers the families of those that have not come; cheap for text that needs none.
+pub fn want_for<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<&'static str> {
+    let fonts = registry();
+    if fonts.iter().all(|font| font.place_to_come().is_none()) {
+        return Vec::new();
+    }
+    let characters: BTreeSet<char> = texts.into_iter().flat_map(str::chars).filter(|ch| !ch.is_control()).collect();
+    let places: BTreeSet<usize> = characters.into_iter().filter_map(|ch| fonts.iter().find(|font| font.has(ch))?.place_to_come()).collect();
+    want_each(places)
+}
+
+/// Asks for the files of the fonts at `places` that have not come; answers their families.
+fn want_each(places: impl IntoIterator<Item = usize>) -> Vec<&'static str> {
+    let fonts = registry();
+    let mut files = files();
+    let to_come = places.into_iter().filter(|at| fonts.iter().any(|font| font.place_to_come() == Some(*at)));
+    to_come
+        .filter_map(|at| {
+            files.want(at);
+            Some(PACKAGE.get(at)?.family)
+        })
+        .collect()
+}
+
+/// Adds a file of the package; `bytes` is empty when it could not be read, and the engine does
+/// without it then. Answers how many faces it added.
+pub fn add(file: &str, bytes: Vec<u8>) -> usize {
+    let Some(at) = files().settle(file) else { return 0 };
+    let came = PACKAGE.get(at).and_then(|font| Font::read(font.family.to_owned(), &Arc::new(bytes), 0));
+    let added = usize::from(came.is_some());
+    let mut fonts = FONTS.write().unwrap_or_else(PoisonError::into_inner);
+    if let Some(place) = fonts.iter().position(|font| font.place_to_come() == Some(at)) {
+        fonts.splice(place..=place, came.map(Arc::new));
+        EPOCH.fetch_add(1, Ordering::SeqCst);
+    }
+    added
+}
+
+/// Has this process use the fonts a page has: the package's, as files still to come. For the tests,
+/// before anything is laid out.
+#[doc(hidden)]
+pub fn as_in_a_page() {
+    *files() = Package::new(&PACKAGE);
+    *FONTS.write().unwrap_or_else(PoisonError::into_inner) = to_come();
+    EPOCH.fetch_add(1, Ordering::SeqCst);
+}

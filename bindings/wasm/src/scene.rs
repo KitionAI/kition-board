@@ -1,8 +1,8 @@
 //! How the board looks to its editor and its previews (design note 4.2): the extras `elementSvg`
 //! (fragments by appearance revision), `textMetrics` (the engine's line layout, for the editor's
 //! text box and for checking it against the browser), `wantedPictures` and `addPicture` (the
-//! editor hands the engine the bytes of the pictures it draws, read from the host's asset store)
-//! and `addFont`, and the raster behind `render`/`renderArea`.
+//! editor hands the engine the bytes of the pictures it draws, read from the host's asset store),
+//! and the raster behind `render`/`renderArea`.
 
 use std::sync::Arc;
 
@@ -22,17 +22,11 @@ const PREVIEW_MARGIN: f64 = 32.0;
 /// The most texts one `textMetrics` request may measure.
 pub const MAX_TEXTS: usize = 500;
 
-/// Registers a font file's faces for the engine's text (standard E9): the editor gives a Latin face
-/// first, then Droid Sans Fallback for Chinese and Japanese, and Nanum Gothic for Korean once text
-/// wants it ([`wants_fonts`]). Answers how many faces were added.
+/// Registers a font file's faces for the engine's text, for a process with its own (`kition-board`):
+/// a Latin face first, then Droid Sans Fallback for Chinese and Japanese, then Nanum Gothic for
+/// Korean. Answers how many faces were added.
 pub fn add_font(bytes: &[u8]) -> usize {
     kition_board_text::add_font(bytes.to_vec())
-}
-
-/// Whether text laid out since the last call had a character no face covers (it is drawn as a
-/// box); the call clears it (engine contract E9a: the editor loads its `lazyFonts` then).
-pub fn wants_fonts() -> bool {
-    kition_board_text::take_wanted()
 }
 
 impl BoardDocument {
@@ -116,8 +110,8 @@ impl BoardDocument {
 
     /// `textMetrics({ texts: [{ text, size?, weight?, family?, maxWidth? }] })` →
     /// `{ results: [{ lines: [{ text, width }], width, height, lineHeight, css }], fontEpoch }`: the
-    /// engine's layout, in board units; `css` is the `font-family` list the engine's SVG names for
-    /// that family (the editor's box for a new text uses it).
+    /// engine's layout, in board units; `css` is the `font-family` list text typed in that family
+    /// is drawn with (the editor's box for a new text uses it).
     pub fn text_metrics(&self, request: &str) -> Result<String, String> {
         let request: Value = serde_json::from_str(request).map_err(|error| format!("invalid-params: the request is not JSON: {error}"))?;
         let texts = request.get("texts").and_then(Value::as_array).ok_or("invalid-params: `texts` must be a list")?;
@@ -140,7 +134,7 @@ impl BoardDocument {
                 "width": width,
                 "height": lines.len().max(1) as f64 * style.line_height(),
                 "lineHeight": style.line_height(),
-                "css": kition_board_text::css_family(style.family),
+                "css": kition_board_text::css_family_to_type(style.family),
             }));
         }
         Ok(json!({ "results": results, "fontEpoch": kition_board_text::font_epoch() }).to_string())
@@ -497,19 +491,6 @@ mod web {
     use kition_kit::wasm_bindgen::prelude::*;
 
     use crate::__kition_kit_export::WebDocument;
-
-    /// Adds a font file's faces for the engine's text; answers how many.
-    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn add_font(bytes: &[u8]) -> u32 {
-        super::add_font(bytes) as u32
-    }
-
-    /// Whether laid-out text had a character no face covers since this was last asked (engine
-    /// contract E9a): the editor then gives the engine its `lazyFonts`.
-    #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn wants_fonts() -> bool {
-        super::wants_fonts()
-    }
 
     #[wasm_bindgen(js_class = "BoardDocument", wasm_bindgen = kition_kit::wasm_bindgen)]
     impl WebDocument {
