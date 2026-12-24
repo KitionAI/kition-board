@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-summary-is-a-size
+feature: board.agent.observe
+intent: >-
+  The one line `board_inspect` sums a board up with says what is in it (`2 pages, 14 elements`, `empty` for
+  a new one). It was the size of the picture (`1920 × 1080`).
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that writes into open and closed files through the gateway", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: host_steps, filter: a_board_is_summed_up_by_what_is_on_it }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 900

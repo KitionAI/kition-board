@@ -566,6 +566,15 @@ impl KitDocument for BoardDocument {
         }))
     }
 
+    /// What is on the board: its pages and elements, `empty` with no element.
+    fn summary(&self) -> String {
+        let count = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
+        match self.session.model().element_count() {
+            0 => "empty".to_owned(),
+            elements => format!("{}, {}", count(self.session.model().pages().len(), "page"), count(elements, "element")),
+        }
+    }
+
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands: Vec<kition_kit::KitCommand> = { kition_board_model::spec::list(self.can_step(true), self.can_step(false)) };
         kition_kit::files::declare(&mut commands, files::FILES);
@@ -706,27 +715,31 @@ impl KitSessionDocument for BoardDocument {
         &mut self.session
     }
 
-    /// Runs `command`. An agent's command leaves the page the editor shows as it was, also when it
-    /// fails; only the commands whose work is moving the editor (`page.activate`, `page.add`
+    /// Runs `command`. An agent's command, or a host's through the tools, leaves the page the editor
+    /// shows as it was, also when it fails; only the commands whose work is moving the editor (`page.activate`, `page.add`
     /// with `activate`) keep their effect. A person's commands run as they always did.
     fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         // For an agent whether it comes through the agents' tools (the dispatch role, headless) or
         // as an agent's origin (the editor's `ai/run`, which sets no dispatch role).
         let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || origin.kind == kition_kit::kdm::OriginKind::Agent;
+        let instead = editor_only(command);
         // The editor's own commands are refused to an agent, as the headless kit's gate refuses them.
-        if agent && let Some(instead) = editor_only(command) {
+        if agent && let Some(instead) = instead {
             return Err(format!("not-allowed: `{command}` is the editor's, not an agent's command (agent.editorOnly): use {instead}"));
         }
-        // An agent names elements `shape:…` and pages `page:…` (what it reads); the engine reads
+        // A command `board_commands` lists, called by an agent or by a host through the tools: in
+        // the form it is listed in. The editor's own commands have the editor's form alone.
+        let listed = instead.is_none() && kition_kit::dispatch::takes_listed_form(origin.kind);
+        // That form names elements `shape:…` and pages `page:…` (as the reads do); the engine reads
         // their identities. The headless kit runs an agent's export as the person, with the options
         // as the agent gave them (`kit.json` `agent.export`).
-        let typed = agent || (command == "file.export" && kition_kit::dispatch::role().is_some());
+        let typed = listed || (command == "file.export" && kition_kit::dispatch::role().is_some());
         let params = if typed && params.is_object() {
             kition_board_model::ids::untyped(command, &params).map_err(|error| format!("invalid-params: {error}"))?
         } else {
             params
         };
-        if !agent || context::moves_the_editor(command, &params) {
+        if !listed || context::moves_the_editor(command, &params) {
             let mut result = self.run_command(command, params, origin);
             // The headless kit draws an agent's preview as the person: what it drew is named as
             // the reads name it, too.
@@ -854,12 +867,11 @@ impl BoardDocument {
             _ if !kition_board_model::mutates(command) => Ok(kition_board_model::read(self.session.model(), command, &params)?),
             _ => {
                 let doc_id = self.doc_id();
-                // An agent names the page in the command's own `page` (decision D17): the page the
-                // editor shows is the person's, never where an agent's command works, whether it
-                // comes through the agents' tools (the dispatch role) or as an agent's origin.
-                let agent =
-                    kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || origin.kind == kition_kit::kdm::OriginKind::Agent;
-                let active = if agent { None } else { self.active_page().map(|page| page.id.clone()) };
+                // A caller of the tools names the page in the command's own `page` (decision D17): the
+                // page the editor shows is the person's, never where an agent's or a host's command
+                // works, whether it comes through the tools or as an agent's origin.
+                let named = kition_kit::dispatch::takes_listed_form(origin.kind);
+                let active = if named { None } else { self.active_page().map(|page| page.id.clone()) };
                 let (value, damage) = self.session.execute(origin, |model, tx| {
                     let mut ctx = kition_board_model::Ctx { doc_id: &doc_id, active_page: active.as_ref() };
                     kition_board_model::run(model, tx, &mut ctx, command, &params)

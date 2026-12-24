@@ -19,7 +19,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [board.agent.observe/frame-title]
+    cases: [board.agent.observe/frame-title, regressions/issue-summary-is-a-size]
     since: "2026-11-17"
   - id: board.agent.act
     title: An agent extends a flow chart (make, then connect)
@@ -27,7 +27,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [board.agent.act/ship-step, regressions/issue-deterministic-save, regressions/issue-conformance-edit-frame]
+    cases: [board.agent.act/ship-step, regressions/issue-deterministic-save, regressions/issue-conformance-edit-frame, regressions/issue-host-steps-refused]
     since: "2026-11-17"
   - id: board.agent.recover
     title: An agent fixes what the check reports
