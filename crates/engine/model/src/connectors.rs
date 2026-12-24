@@ -358,8 +358,8 @@ fn plan_one(model: &BoardModel, entry: &Value, moved: &std::collections::HashSet
         let point = if carried && end.binding.is_none() { end.point.offset(delta.x, delta.y) } else { end.point };
         (End { point, binding: end.binding.clone() }, None)
     };
-    let start = element.start.as_ref().map(&place);
-    let end = element.end.as_ref().map(&place);
+    let start = element.start.as_ref().map(place);
+    let end = element.end.as_ref().map(place);
     let waypoints: Vec<Point> =
         if carried { element.waypoints.iter().map(|p| p.offset(delta.x, delta.y)).collect() } else { element.waypoints.clone() };
     let mut route = Vec::with_capacity(waypoints.len() + 2);
