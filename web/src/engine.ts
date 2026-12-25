@@ -14,7 +14,6 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_board_kit',
     documentClass: 'BoardDocument',
-    locked: true,
     commentCommands: COMMENT_COMMANDS,
     // The comment commands are kition-sdk's shared ones (kit.json `collaboration.comments.shared`):
     // the editor names a comment by its own `comment:…` id.
