@@ -137,6 +137,8 @@ try {
     { text: 'WAVE Typography AVATAR', size: 24, weight: 400 },
   ]
   const widths = await board(async (texts) => {
+    // The page reads a face's file when a text first uses it: measure once these texts' faces are in.
+    await Promise.all(texts.map(({ text, size, weight }) => document.fonts.load(`${weight} ${size}px 'Inter', 'Droid Sans Fallback'`, text)))
     const engine = JSON.parse(await window.kitBoard.textMetrics(JSON.stringify({ texts })))
     const ns = 'http://www.w3.org/2000/svg'
     const svg = document.createElementNS(ns, 'svg')
