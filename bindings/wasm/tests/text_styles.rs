@@ -11,11 +11,11 @@ use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
 fn inter() {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
     let path = dir.join("fonts/inter/Inter-Variable.ttf");
-    let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error} (needs the kition-fonts checkout)", path.display()));
+    let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error} (needs the kition-resources checkout)", path.display()));
     add_font(&bytes);
 }
 

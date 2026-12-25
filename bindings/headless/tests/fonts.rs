@@ -1,6 +1,6 @@
 //! `kition-board` draws with the fonts the kit brings (KHP A39), wherever it runs: its previews and
 //! exports lay text out with the faces its editor gives the engine, with no environment variable
-//! naming a font folder. Before, the executable read them only from `KITION_FONTS_DIR`, so a kits
+//! naming a font folder. Before, the executable read them only from `KITION_RESOURCES_DIR`, so a kits
 //! server that did not set it got previews with no text. They are files the kit's lock lists, beside
 //! the executable or in the machine's folder for all kits, and the executable holds none of them.
 

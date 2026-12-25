@@ -39,9 +39,9 @@ const CHINESE: &str = "\u{5b63}\u{5ea6}\u{8ba1}\u{5212}: iiii\u{5b63}\u{5ea6}\u{
 const KOREAN: &str = "\u{c548}\u{b155}\u{d558}\u{c138}\u{c694} \u{c548}\u{b155}\u{d558}\u{c138}\u{c694}";
 
 fn read(file: &str) -> Vec<u8> {
-    let fonts = std::env::var_os("KITION_FONTS_DIR")
-        .map_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts"), std::path::PathBuf::from);
-    std::fs::read(fonts.join("fonts").join(file)).unwrap_or_else(|_| panic!("{file} (needs the kition-fonts checkout)"))
+    let fonts = std::env::var_os("KITION_RESOURCES_DIR")
+        .map_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources"), std::path::PathBuf::from);
+    std::fs::read(fonts.join("fonts").join(file)).unwrap_or_else(|_| panic!("{file} (needs the kition-resources checkout)"))
 }
 
 fn give(file: &str) {

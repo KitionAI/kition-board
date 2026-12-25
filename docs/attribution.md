@@ -18,7 +18,7 @@ headless `kition-board` executable.
 | krilla, krilla-svg | MIT OR Apache-2.0 | direct (the PDF export) |
 | base64 | MIT OR Apache-2.0 | direct (exported files in command answers) |
 
-Fonts come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) (per-file author,
+Fonts come from [KitionAI/kition-resources](https://github.com/KitionAI/kition-resources) (per-file author,
 source and SHA-256 in its ATTRIBUTION.md), not from this repository. Neither the WebAssembly module nor
 the `kition-board` executable has one compiled in, and neither package holds one: `resources.lock.json`
 lists them, each with its SHA-256, its license file and the npm package it comes in, and the host lends

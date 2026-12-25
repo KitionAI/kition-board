@@ -1,10 +1,10 @@
 use super::*;
 
-/// The kition-fonts checkout (`KITION_FONTS_DIR`, or `kition-fonts` beside this repository).
+/// The kition-resources checkout (`KITION_RESOURCES_DIR`, or `kition-resources` beside this repository).
 pub fn fonts_dir() -> Option<std::path::PathBuf> {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-fonts"));
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-resources"));
     dir.join("fonts/inter/Inter-Variable.ttf").is_file().then_some(dir)
 }
 
@@ -52,7 +52,7 @@ fn hostile_widths_do_not_loop_or_panic() {
 #[test]
 fn registered_faces_measure_real_advances() {
     let Some(dir) = fonts_dir() else {
-        eprintln!("skipped: no kition-fonts checkout (KITION_FONTS_DIR)");
+        eprintln!("skipped: no kition-resources checkout (KITION_RESOURCES_DIR)");
         return;
     };
     let inter = std::fs::read(dir.join("fonts/inter/Inter-Variable.ttf")).unwrap();

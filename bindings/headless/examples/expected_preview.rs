@@ -3,8 +3,8 @@
 //! `spec/conformance.md`): drawn by the kit's own engine with the fonts the kit ships, through the
 //! same `file.render` at scale 1 (`agent.render`) a kits server asks the headless kit for.
 //!
-//! `cargo run -p kition-board --example expected_preview` (with kition-fonts beside the repository or
-//! `KITION_FONTS_DIR` set, as for the executable). Review the picture before committing it.
+//! `cargo run -p kition-board --example expected_preview` (with kition-resources beside the repository or
+//! `KITION_RESOURCES_DIR` set, as for the executable). Review the picture before committing it.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 

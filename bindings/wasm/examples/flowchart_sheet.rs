@@ -4,7 +4,7 @@
 //! readable. It then prints what `board_check` reports on the board (nothing, for a clean chart).
 //!
 //! `cargo run -p kition-board-kit --example flowchart_sheet -- /tmp/board-flowchart.png` (with
-//! kition-fonts beside the repository or `KITION_FONTS_DIR` set, for the labels' glyphs).
+//! kition-resources beside the repository or `KITION_RESOURCES_DIR` set, for the labels' glyphs).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
@@ -40,9 +40,9 @@ fn main() {
         eprintln!("usage: flowchart_sheet <out.png>");
         std::process::exit(2);
     };
-    let fonts = std::env::var_os("KITION_FONTS_DIR")
+    let fonts = std::env::var_os("KITION_RESOURCES_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts"));
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources"));
     let mut faces = 0;
     for font in FONTS {
         match std::fs::read(fonts.join(font)) {
@@ -51,7 +51,7 @@ fn main() {
         }
     }
     if faces == 0 {
-        eprintln!("no fonts (KITION_FONTS_DIR, or kition-fonts beside the repository): the labels have no glyphs");
+        eprintln!("no fonts (KITION_RESOURCES_DIR, or kition-resources beside the repository): the labels have no glyphs");
     }
 
     let mut doc = BoardDocument::create("Orders.kboard", BOARD.0, BOARD.1).unwrap();
