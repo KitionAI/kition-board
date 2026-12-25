@@ -18,8 +18,9 @@ fn kit() -> Headless<BoardDocument> {
 
 #[test]
 fn passes_the_shared_agent_ready_check() {
-    kition_board::add_shipped_fonts();
     let repo = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    kition_board_kit::fonts_from_package();
+    kition_headless::give_resources::<BoardDocument>(repo).unwrap();
     if let Err(failures) = kition_headless::agent_ready::check(MANIFEST, repo, kit) {
         panic!("{failures:#?}");
     }

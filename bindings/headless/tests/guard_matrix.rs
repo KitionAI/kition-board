@@ -8,6 +8,7 @@ use kition_board_kit::BoardDocument;
 use kition_kit::{KitDocument, session::KitSessionDocument};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use std::path::Path;
 use support::*;
 
 struct Board {
@@ -19,7 +20,8 @@ impl Board {
     fn new() -> Self {
         static FONTS: std::sync::Once = std::sync::Once::new();
         FONTS.call_once(|| {
-            kition_board::add_shipped_fonts();
+            kition_board_kit::fonts_from_package();
+            kition_headless::give_resources::<BoardDocument>(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
         });
         let f = Fixture::new();
         let mut doc = f.doc();

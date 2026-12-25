@@ -1,8 +1,7 @@
-//! The fonts that are files of the kit's package in a page (Kition platform E9c,
+//! The fonts that are files the kit brings (Kition platform E9c,
 //! [`kition_board_text::package`]): which of them the board's text needs. A diagram's and a mind
 //! map's boxes are stored as wide as their labels, so a command's text is looked through before it
-//! runs, and all of the board's once it is open. `kition-board` has every font built in, and all of
-//! this answers nothing there.
+//! runs, and all of the board's once it is open.
 
 use kition_board_text::package;
 use serde_json::Value;

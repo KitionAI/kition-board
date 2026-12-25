@@ -1,4 +1,4 @@
-//! The fonts that are files of the kit's package in a page (Kition platform E9c): Inter, Droid Sans
+//! The fonts that are files the kit brings (Kition platform E9c): Inter, Droid Sans
 //! Fallback for Chinese and Japanese, and Nanum Gothic for Korean, 6.7 MB together. The engine knows
 //! which characters each has before it has any of them, picks a face as if it had them all, and asks
 //! for the file of the one a text needs ([`wanted`]). Until it came the text takes a guessed room.
@@ -30,6 +30,13 @@ pub(crate) fn to_come() -> Vec<Arc<Font>> {
 /// Whether the package's font at `at` has `ch`.
 pub(crate) fn covers(at: usize, ch: char) -> bool {
     PACKAGE.get(at).is_some_and(|font| font.covers(ch))
+}
+
+/// The room, in ems, `ch` takes in the font at `at` before its file came, for a character as wide as
+/// its square; `None` for another.
+pub(crate) fn room(at: usize, ch: char) -> Option<f64> {
+    let font = PACKAGE.get(at)?;
+    font.full_width.filter(|_| crate::is_wide(ch)).map(|_| f64::from(font.room_for(u32::from(ch))) / 1000.0)
 }
 
 /// A text is measured with the font at `at`, whose file is still to come.
@@ -86,10 +93,10 @@ pub fn add(file: &str, bytes: Vec<u8>) -> usize {
     added
 }
 
-/// Has this process use the fonts a page has: the package's, as files still to come. For the tests,
-/// before anything is laid out.
-#[doc(hidden)]
-pub fn as_in_a_page() {
+/// Has this process draw with the kit's fonts, their files still to come: what a page does from the
+/// start, and `kition-board` before it serves. Without it a process has the faces it is given
+/// ([`crate::add_font`]).
+pub fn fonts_from_package() {
     *files() = Package::new(&PACKAGE);
     *FONTS.write().unwrap_or_else(PoisonError::into_inner) = to_come();
     EPOCH.fetch_add(1, Ordering::SeqCst);

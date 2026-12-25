@@ -11,7 +11,7 @@ use kition_board_text::package;
 use kition_kit::KitDocument;
 use serde_json::json;
 
-const NANUM: &str = "NanumGothic-Regular.ttf";
+const NANUM: &str = "nanum-gothic/NanumGothic-Regular.ttf";
 
 /// The font files a document needs of the kit's package, by name.
 trait FontsWanted {
@@ -55,9 +55,9 @@ fn drawn(doc: &BoardDocument) -> Vec<u8> {
 
 #[test]
 fn korean_is_drawn_once_the_late_font_is_in() {
-    package::as_in_a_page();
-    assert!(give_font("Inter-Variable.ttf", font("inter/Inter-Variable.ttf")));
-    assert!(give_font("DroidSansFallbackFull.ttf", font("droid-sans-fallback/DroidSansFallbackFull.ttf")));
+    package::fonts_from_package();
+    assert!(give_font("inter/Inter-Variable.ttf", font("inter/Inter-Variable.ttf")));
+    assert!(give_font("droid-sans-fallback/DroidSansFallbackFull.ttf", font("droid-sans-fallback/DroidSansFallbackFull.ttf")));
     let (hangul, other, chinese) = (board("한국어"), board("나라말"), board("你好 Hello"));
     let before = drawn(&chinese);
     let nothing: [&str; 0] = [];

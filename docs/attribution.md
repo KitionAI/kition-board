@@ -19,11 +19,10 @@ headless `kition-board` executable.
 | base64 | MIT OR Apache-2.0 | direct (exported files in command answers) |
 
 Fonts come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) (per-file author,
-source and SHA-256 in its ATTRIBUTION.md), not from this repository. `web/scripts/build-engine.sh`
-copies them, each with its license file, into the package's `resources/fonts/`, where the editor reads the
-ones a board's text needs, and
-`bindings/headless/build.rs` compiles them into the `kition-board` executable. The WebAssembly
-module embeds none. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
+source and SHA-256 in its ATTRIBUTION.md), not from this repository. Neither the WebAssembly module nor
+the `kition-board` executable has one compiled in, and neither package holds one: `resources.lock.json`
+lists them, each with its SHA-256, its license file and the npm package it comes in, and the host lends
+the ones a board's text needs. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
 
 | Font | License | Use |
 |---|---|---|

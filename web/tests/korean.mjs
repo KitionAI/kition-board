@@ -6,8 +6,10 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { hostRun, pageIdentities } from './agent-ids.mjs'
+import { readFileSync } from 'node:fs'
 
 const which = process.argv[2] ?? 'chromium'
+const NANUM = JSON.parse(readFileSync(new URL('../../resources.lock.json', import.meta.url), 'utf8')).files.find((file) => file.path.endsWith('/NanumGothic-Regular.ttf'))
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`
@@ -19,7 +21,7 @@ let failures = 0
 const served = []
 page.on('pageerror', (error) => errors.push(error.message))
 page.context().on('response', (response) => {
-  if (response.url().includes('/resources/fonts/NanumGothic-Regular.ttf')) served.push(response.status())
+  if (response.url().endsWith(`/resources/${NANUM.sha256}.ttf`)) served.push(response.status())
 })
 const step = (name, ok, detail = '') => {
   if (!ok) failures += 1

@@ -18,7 +18,11 @@ kition-headless = { workspace = true }
 kition-kit = { workspace = true }
 kition-kit-server = { workspace = true }
 
+[build-dependencies]
+kition-resources = { workspace = true }
+
 [dev-dependencies]
+kition-resources = { workspace = true }
 # The headless tests drive the kit as a host does (KitBackend, from the dependencies) and read
 # what it answers.
 serde_json = { workspace = true }

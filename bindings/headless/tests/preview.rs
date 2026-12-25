@@ -29,7 +29,8 @@ fn decode(png: &[u8]) -> image::RgbaImage {
 
 #[test]
 fn the_preview_of_basic_is_the_expected_preview_within_the_stated_tolerance() {
-    assert_eq!(kition_board::add_shipped_fonts(), 2, "the shipped fonts are built in");
+    kition_board_kit::fonts_from_package();
+    assert_eq!(kition_headless::give_resources::<BoardDocument>(&repo()), Ok(3), "Inter, Droid Sans Fallback and Nanum Gothic");
     let root = std::env::temp_dir().join(format!("kition-board-preview-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();

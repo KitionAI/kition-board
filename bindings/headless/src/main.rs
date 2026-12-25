@@ -10,9 +10,11 @@ use std::sync::Arc;
 use kition_headless::{FileIdentity, Headless, KitInfo};
 
 fn main() -> std::process::ExitCode {
-    kition_board::add_shipped_fonts();
-    kition_board::add_late_fonts();
-    let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), kition_board_kit::SANDBOXED, kition_board_kit::EDITOR_STATE) {
+    // Its fonts are files the kit brings, asked of the host once a board's text needs one.
+    kition_board_kit::fonts_from_package();
+    let kit = KitInfo::from_manifest(include_str!("../../../kit.json"), kition_board_kit::SANDBOXED, kition_board_kit::EDITOR_STATE)
+        .and_then(|kit| kit.with_resources(include_str!("../../../resources.lock.json")));
+    let kit = match kit {
         Ok(kit) => kit,
         Err(error) => {
             eprintln!("kit: {error}");

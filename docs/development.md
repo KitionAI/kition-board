@@ -96,7 +96,7 @@ The editor (`web/`) and its development host:
 
 ```sh
 cd web && pnpm install
-sh scripts/build-engine.sh   # the engine as WebAssembly into public/engine, the fonts into public/resources/fonts
+sh scripts/build-engine.sh   # the engine as WebAssembly into public/engine, the fonts into public/resources
 pnpm dev                     # dev.html opens public/sample/Sample.kboard
 pnpm test:flow               # tests/flow.mjs in Chromium and WebKit (proxy variables unset)
 ```
@@ -106,8 +106,12 @@ machine. On a slower machine, `KITION_BUDGET_SCALE=<n>` (a number ≥ 1) multipl
 it; it is 1 by default and 2 on GitHub's hosted runners (`GITHUB_ACTIONS=true`), whose 4 shared
 vCPUs measured a 22 ms median. The pan budgets are paced by the display and are not scaled.
 
-The engine build (`web/scripts/build-engine.sh`) copies its fonts from a kition-fonts checkout
-beside this repository (or `KITION_FONTS_DIR`). On machines where Apple's toolchain cannot archive
+Neither the engine nor the executable holds a font. `kit.json` names the groups the kit draws with
+(`resources`), and `resources.lock.json` lists their files with their SHA-256, license and npm package;
+kition-sdk's `tools/resources.mjs lock --kit .` writes it from a kition-fonts checkout beside this
+repository (or `KITION_FONTS_DIR`). The engine build (`web/scripts/build-engine.sh`) copies them into
+`web/public/resources/`, and `bindings/headless/build.rs` beside the executable it builds, each named by
+its SHA-256; the packages have the list and not the fonts, which the host lends. On machines where Apple's toolchain cannot archive
 WebAssembly, set `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` to an LLVM `clang`
 and `llvm-ar` for the engine build.
 

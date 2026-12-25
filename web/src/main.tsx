@@ -1,9 +1,10 @@
 import { createRoot } from 'react-dom/client'
-import { connectHost, createKitStrings, defineKitUi } from '@kition/sdk/editor'
+import { connectHost, createKitStrings, defineKitUi, pageFonts } from '@kition/sdk/editor'
 import '@kition/sdk/editor/styles.css'
 import './app.css'
 import { App } from './App'
 import './commandIcons'
+import { engineManifest, FONTS } from './engine'
 import { boardMenus } from './menus'
 import { CATALOGS, phrasesFor } from './strings'
 import { TOOLS } from './tools'
@@ -24,22 +25,6 @@ const KIT_UI = defineKitUi({
   controls: [],
 })
 
-/**
- * The faces the engine measures with (`engine.ts`), for the browser: the fragments name these
- * families, so the browser draws the advances the engine laid out. Loaded from the package's own
- * folder, wherever a host serves it: Inter now, the others when text on the page names them (the
- * engine was given the file for a board with such text, or a person is typing some).
- */
-function loadFonts() {
-  const url = (file: string) => `url(${new URL(`./resources/fonts/${file}`, document.baseURI).href})`
-  const inter = new FontFace('Inter', url('Inter-Variable.ttf'), { weight: '100 900' })
-  document.fonts.add(inter)
-  void inter.load().catch(() => undefined)
-  document.fonts.add(new FontFace('Droid Sans Fallback', url('DroidSansFallbackFull.ttf')))
-  document.fonts.add(new FontFace('NanumGothic', url('NanumGothic-Regular.ttf')))
-}
-
-loadFonts()
 const root = createRoot(document.getElementById('root')!)
 
 // Opened outside a host, the page says where it belongs instead of waiting forever.
@@ -63,6 +48,7 @@ void connectHost({
   agent: manifest.agent,
 }).then((host) => {
   window.clearTimeout(alone)
+  pageFonts(engineManifest(), FONTS)
   // No StrictMode: its doubled effects would open the document twice, in two engine workers.
   root.render(<App host={host} phrase={phrasesFor(host.init.locale)} />)
 })

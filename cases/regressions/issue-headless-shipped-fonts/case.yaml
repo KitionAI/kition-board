@@ -3,9 +3,9 @@ id: regressions/issue-headless-shipped-fonts
 feature: board.agent.preview
 intent: >-
   `kition-board` draws text with the fonts the kit ships (KHP A39) with no environment variable:
-  Inter and Droid Sans Fallback, the faces the editor gives the engine, are built into the
-  executable from the kition-fonts checkout the web build copies them from. Before, it read them
-  only from `KITION_FONTS_DIR` at run time, so a kits server that did not set it got previews and
+  Inter, Droid Sans Fallback and Nanum Gothic, the faces the editor gives the engine, are files the
+  kit's lock lists, which it reads beside itself or in the machine's folder for all kits; none is
+  compiled into it. Before, it read them only from `KITION_FONTS_DIR` at run time, so a kits server that did not set it got previews and
   exports with no text.
 layer: gate
 source:

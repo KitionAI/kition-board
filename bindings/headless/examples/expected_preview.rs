@@ -18,7 +18,8 @@ use kition_kit_server::{KitBackend, OpenRequest};
 
 fn main() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    assert_eq!(kition_board::add_shipped_fonts(), 2, "the build found no kition-fonts checkout: the preview would have no text");
+    kition_board_kit::fonts_from_package();
+    assert_eq!(kition_headless::give_resources::<BoardDocument>(&repo), Ok(3), "Inter, Droid Sans Fallback and Nanum Gothic");
     let root = std::env::temp_dir().join(format!("kition-board-expected-preview-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();

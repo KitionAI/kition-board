@@ -10,9 +10,9 @@ use kition_kit::KitDocument;
 use kition_kit::session::KitSessionDocument;
 use serde_json::{Value, json};
 
-const INTER: &str = "Inter-Variable.ttf";
-const DROID: &str = "DroidSansFallbackFull.ttf";
-const NANUM: &str = "NanumGothic-Regular.ttf";
+const INTER: &str = "inter/Inter-Variable.ttf";
+const DROID: &str = "droid-sans-fallback/DroidSansFallbackFull.ttf";
+const NANUM: &str = "nanum-gothic/NanumGothic-Regular.ttf";
 
 /// The font files a document needs of the kit's package, by name.
 trait FontsWanted {
@@ -41,8 +41,7 @@ const KOREAN: &str = "\u{c548}\u{b155}\u{d558}\u{c138}\u{c694} \u{c548}\u{b155}\
 fn read(file: &str) -> Vec<u8> {
     let fonts = std::env::var_os("KITION_FONTS_DIR")
         .map_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts"), std::path::PathBuf::from);
-    let paths = ["inter", "droid-sans-fallback", "nanum-gothic"].map(|folder| fonts.join("fonts").join(folder).join(file));
-    paths.iter().find_map(|path| std::fs::read(path).ok()).unwrap_or_else(|| panic!("{file} (needs the kition-fonts checkout)"))
+    std::fs::read(fonts.join("fonts").join(file)).unwrap_or_else(|_| panic!("{file} (needs the kition-fonts checkout)"))
 }
 
 fn give(file: &str) {
@@ -83,7 +82,7 @@ fn write() -> (BoardDocument, [Vec<String>; 3]) {
 fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
     let nothing: [&str; 0] = [];
     // What an engine with every font from the start makes.
-    package::as_in_a_page();
+    package::fonts_from_package();
     [INTER, DROID, NANUM].into_iter().for_each(give);
     let (every, asked) = write();
     assert!(asked.iter().all(Vec::is_empty));
@@ -92,15 +91,15 @@ fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
 
     // Every board has Inter; Chinese and Korean labels bring their files, each its own, before the
     // boxes are measured.
-    package::as_in_a_page();
+    package::fonts_from_package();
     assert_eq!(BoardDocument::create("Empty.kboard", 1600, 1000).unwrap().fonts_wanted(), [INTER]);
-    package::as_in_a_page();
+    package::fonts_from_package();
     let (doc, asked) = write();
     assert_eq!(asked, [vec![], vec![DROID.to_owned()], vec![NANUM.to_owned()]]);
     assert_eq!(stored_and_drawn(&doc), every_font);
 
     // The file asks for all of them once it is open, before it is drawn.
-    package::as_in_a_page();
+    package::fonts_from_package();
     let opened = BoardDocument::open("Plan.kboard", &file).unwrap();
     assert_eq!(opened.fonts_wanted(), [INTER, DROID, NANUM]);
     let without = stored_and_drawn(&opened);
@@ -111,7 +110,7 @@ fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
     assert_eq!(stored_and_drawn(&opened), every_font, "whichever file came first");
 
     // A drawing names the fonts the engine has, text being typed those to come as well.
-    package::as_in_a_page();
+    package::fonts_from_package();
     give(INTER);
     let asked = BoardDocument::create("Empty.kboard", 1600, 1000).unwrap().text_metrics(r#"{ "texts": [{ "text": "a" }] }"#).unwrap();
     let asked: Value = serde_json::from_str(&asked).unwrap();
@@ -127,7 +126,7 @@ fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
     let mut theirs = BoardDocument::open("Shared.kboard", &shared).unwrap();
     theirs.execute("diagram.add", flowchart([KOREAN, "Report"])).unwrap();
     let change = theirs.session().export_changes(&version).unwrap();
-    package::as_in_a_page();
+    package::fonts_from_package();
     give(INTER);
     KitSessionDocument::import_changes(&mut mine, &change).unwrap();
     assert_eq!(mine.fonts_wanted(), [NANUM]);

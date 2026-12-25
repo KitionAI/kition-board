@@ -3,7 +3,7 @@
 //!
 //! **Fonts.** A web build has no system fonts: its faces are files of the kit's package, read once a
 //! board's text needs one ([`package`]), and the page's `@font-face` names the same files. The
-//! executable has the same faces built in ([`add_font`]). A Latin face is first (Inter), then Droid
+//! executable the same ([`package::fonts_from_package`]). A Latin face is first (Inter), then Droid
 //! Sans Fallback for Chinese and Japanese, because Droid Sans Fallback has no Latin letters, then
 //! Nanum Gothic for Korean. A character takes the first face that has a glyph for it, as the
 //! browser's font fallback does along the `font-family` list ([`css_family`]).
@@ -152,7 +152,7 @@ impl Font {
             Glyphs::ToCome(at) => {
                 return package::covers(*at, ch).then(|| {
                     package::want(*at);
-                    estimate(ch)
+                    package::room(*at, ch).unwrap_or_else(|| estimate(ch))
                 });
             }
         };

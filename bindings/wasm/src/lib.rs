@@ -42,6 +42,7 @@ mod render;
 mod scene;
 
 pub use context::EDITOR_STATE;
+pub use kition_board_text::package::fonts_from_package;
 pub use scene::add_font;
 
 /// The file extension a board opens and saves.

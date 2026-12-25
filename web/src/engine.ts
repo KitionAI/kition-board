@@ -1,13 +1,12 @@
-import type { KitModuleManifest } from '@kition/sdk/editor'
+import type { KitModuleManifest, PageFont } from '@kition/sdk/editor'
 
 /** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
 export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'] as const
 
 /**
- * The engine, from this package's own folder. Its fonts are the page's, files of the package's
- * `resources/fonts/` folder (`scripts/build-engine.sh` copies them from kition-fonts): the engine names the
- * ones a board's text needs, and measures it with the faces the browser draws it in (`main.tsx`
- * names the same files). A board without Chinese or Korean loads Inter alone.
+ * The engine, from this package's own folder. Its fonts are the page's, files the kit brings
+ * (`resources.lock.json`): the engine names the ones a board's text needs, and measures it with the
+ * faces the browser draws it in (`FONTS`). A board without Chinese or Korean reads Inter alone.
  */
 export function engineManifest(): KitModuleManifest {
   return {
@@ -15,9 +14,17 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_board_kit',
     documentClass: 'BoardDocument',
+    locked: true,
     commentCommands: COMMENT_COMMANDS,
     // The comment commands are kition-sdk's shared ones (kit.json `collaboration.comments.shared`):
     // the editor names a comment by its own `comment:…` id.
     sharedComments: true,
   }
 }
+
+/** The faces the engine measures with, for the browser: the fragments name these families, so it draws the advances the engine laid out. */
+export const FONTS: PageFont[] = [
+  { path: 'fonts/inter/Inter-Variable.ttf', fontFamily: 'Inter', descriptors: { weight: '100 900' } },
+  { path: 'fonts/droid-sans-fallback/DroidSansFallbackFull.ttf', fontFamily: 'Droid Sans Fallback' },
+  { path: 'fonts/nanum-gothic/NanumGothic-Regular.ttf', fontFamily: 'NanumGothic' },
+]
