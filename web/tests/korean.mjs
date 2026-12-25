@@ -21,7 +21,7 @@ let failures = 0
 const served = []
 page.on('pageerror', (error) => errors.push(error.message))
 page.context().on('response', (response) => {
-  if (response.url().endsWith(`/resources/${NANUM.sha256}.ttf`)) served.push(response.status())
+  if (response.url().endsWith(`/resources/fonts/${NANUM.sha256}.ttf`)) served.push(response.status())
 })
 const step = (name, ok, detail = '') => {
   if (!ok) failures += 1
