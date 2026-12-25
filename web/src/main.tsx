@@ -31,7 +31,7 @@ const KIT_UI = defineKitUi({
  * engine was given the file for a board with such text, or a person is typing some).
  */
 function loadFonts() {
-  const url = (file: string) => `url(${new URL(`./fonts/${file}`, document.baseURI).href})`
+  const url = (file: string) => `url(${new URL(`./resources/fonts/${file}`, document.baseURI).href})`
   const inter = new FontFace('Inter', url('Inter-Variable.ttf'), { weight: '100 900' })
   document.fonts.add(inter)
   void inter.load().catch(() => undefined)

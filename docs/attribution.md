@@ -20,7 +20,7 @@ headless `kition-board` executable.
 
 Fonts come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) (per-file author,
 source and SHA-256 in its ATTRIBUTION.md), not from this repository. `web/scripts/build-engine.sh`
-copies them, each with its license file, into the package's `fonts/`, where the editor reads the
+copies them, each with its license file, into the package's `resources/fonts/`, where the editor reads the
 ones a board's text needs, and
 `bindings/headless/build.rs` compiles them into the `kition-board` executable. The WebAssembly
 module embeds none. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.

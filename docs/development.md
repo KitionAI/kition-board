@@ -96,7 +96,7 @@ The editor (`web/`) and its development host:
 
 ```sh
 cd web && pnpm install
-sh scripts/build-engine.sh   # the engine as WebAssembly into public/engine, the fonts into public/fonts
+sh scripts/build-engine.sh   # the engine as WebAssembly into public/engine, the fonts into public/resources/fonts
 pnpm dev                     # dev.html opens public/sample/Sample.kboard
 pnpm test:flow               # tests/flow.mjs in Chromium and WebKit (proxy variables unset)
 ```

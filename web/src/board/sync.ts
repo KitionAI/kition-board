@@ -262,7 +262,7 @@ export class BoardSync {
   }
 
   /**
-   * The engine was given a font (`KitEngine.onFonts`): text it had no glyphs for is laid out
+   * The engine was given a font (`KitEngine.onResources`): text it had no glyphs for is laid out
    * again, so every fragment is asked for with its known revision, and the changed ones are shown.
    */
   fontsCame(): Promise<void> {

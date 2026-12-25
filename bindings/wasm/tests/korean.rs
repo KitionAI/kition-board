@@ -13,6 +13,26 @@ use serde_json::json;
 
 const NANUM: &str = "NanumGothic-Regular.ttf";
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for BoardDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    BoardDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 fn font(file: &str) -> Vec<u8> {
     let dir = std::env::var_os("KITION_FONTS_DIR")
         .map(PathBuf::from)
@@ -36,18 +56,18 @@ fn drawn(doc: &BoardDocument) -> Vec<u8> {
 #[test]
 fn korean_is_drawn_once_the_late_font_is_in() {
     package::as_in_a_page();
-    assert_eq!(BoardDocument::add_package_font("Inter-Variable.ttf", font("inter/Inter-Variable.ttf")), 1);
-    assert_eq!(BoardDocument::add_package_font("DroidSansFallbackFull.ttf", font("droid-sans-fallback/DroidSansFallbackFull.ttf")), 1);
+    assert!(give_font("Inter-Variable.ttf", font("inter/Inter-Variable.ttf")));
+    assert!(give_font("DroidSansFallbackFull.ttf", font("droid-sans-fallback/DroidSansFallbackFull.ttf")));
     let (hangul, other, chinese) = (board("한국어"), board("나라말"), board("你好 Hello"));
     let before = drawn(&chinese);
     let nothing: [&str; 0] = [];
-    assert_eq!(chinese.package_fonts(), nothing, "Chinese and Latin have their faces");
+    assert_eq!(chinese.fonts_wanted(), nothing, "Chinese and Latin have their faces");
     assert!(drawn(&hangul) == drawn(&other), "no face has Hangul: every syllable is the same box");
-    assert_eq!(hangul.package_fonts(), [NANUM], "the engine wants a face it does not have");
-    assert_eq!(hangul.package_fonts(), [NANUM], "until it came");
+    assert_eq!(hangul.fonts_wanted(), [NANUM], "the engine wants a face it does not have");
+    assert_eq!(hangul.fonts_wanted(), [NANUM], "until it came");
 
-    assert_eq!(BoardDocument::add_package_font(NANUM, font("nanum-gothic/NanumGothic-Regular.ttf")), 1);
+    assert!(give_font(NANUM, font("nanum-gothic/NanumGothic-Regular.ttf")));
     assert!(drawn(&hangul) != drawn(&other), "two Korean words draw their own glyphs");
-    assert_eq!(hangul.package_fonts(), nothing, "nothing is missing any more");
+    assert_eq!(hangul.fonts_wanted(), nothing, "nothing is missing any more");
     assert!(drawn(&chinese) == before, "Chinese keeps its face");
 }

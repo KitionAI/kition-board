@@ -13,6 +13,27 @@ use serde_json::{Value, json};
 const INTER: &str = "Inter-Variable.ttf";
 const DROID: &str = "DroidSansFallbackFull.ttf";
 const NANUM: &str = "NanumGothic-Regular.ttf";
+
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for BoardDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    BoardDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 /// "Plan of the quarter" and "Hello".
 const CHINESE: &str = "\u{5b63}\u{5ea6}\u{8ba1}\u{5212}: iiii\u{5b63}\u{5ea6}\u{8ba1}\u{5212}";
 const KOREAN: &str = "\u{c548}\u{b155}\u{d558}\u{c138}\u{c694} \u{c548}\u{b155}\u{d558}\u{c138}\u{c694}";
@@ -25,13 +46,13 @@ fn read(file: &str) -> Vec<u8> {
 }
 
 fn give(file: &str) {
-    assert_eq!(BoardDocument::add_package_font(file, read(file)), 1, "{file}");
+    assert!(give_font(file, read(file)), "{file}");
 }
 
 /// Runs a command as the page's worker does: the fonts it names are read before it runs. Answers them.
 fn run(doc: &mut BoardDocument, command: &str, params: Value) -> Vec<String> {
     let families = doc.command_fonts(command, &params);
-    let files = doc.package_fonts();
+    let files = doc.fonts_wanted();
     assert_eq!(families.len(), files.len(), "{command} waits for each of them");
     files.iter().for_each(|file| give(file));
     doc.execute(command, params).unwrap_or_else(|error| panic!("{command}: {error}"));
@@ -52,7 +73,7 @@ fn flowchart(labels: [&str; 2]) -> Value {
 
 fn write() -> (BoardDocument, [Vec<String>; 3]) {
     let mut doc = BoardDocument::create("Plan.kboard", 1600, 1000).unwrap();
-    doc.package_fonts().iter().for_each(|file| give(file));
+    doc.fonts_wanted().iter().for_each(|file| give(file));
     let read = [["Report", "Caf\u{e9} \u{2014} \u{201C}x\u{201D}"], ["Report", CHINESE], [KOREAN, "Report"]];
     let read = read.map(|labels| run(&mut doc, "diagram.add", flowchart(labels)));
     (doc, read)
@@ -72,7 +93,7 @@ fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
     // Every board has Inter; Chinese and Korean labels bring their files, each its own, before the
     // boxes are measured.
     package::as_in_a_page();
-    assert_eq!(BoardDocument::create("Empty.kboard", 1600, 1000).unwrap().package_fonts(), [INTER]);
+    assert_eq!(BoardDocument::create("Empty.kboard", 1600, 1000).unwrap().fonts_wanted(), [INTER]);
     package::as_in_a_page();
     let (doc, asked) = write();
     assert_eq!(asked, [vec![], vec![DROID.to_owned()], vec![NANUM.to_owned()]]);
@@ -81,12 +102,12 @@ fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
     // The file asks for all of them once it is open, before it is drawn.
     package::as_in_a_page();
     let opened = BoardDocument::open("Plan.kboard", &file).unwrap();
-    assert_eq!(opened.package_fonts(), [INTER, DROID, NANUM]);
+    assert_eq!(opened.fonts_wanted(), [INTER, DROID, NANUM]);
     let without = stored_and_drawn(&opened);
     assert_eq!(without.0, every_font.0, "the boxes are the file's");
     assert!(without.1 != every_font.1);
     [NANUM, INTER, DROID].into_iter().for_each(give);
-    assert_eq!(opened.package_fonts(), nothing);
+    assert_eq!(opened.fonts_wanted(), nothing);
     assert_eq!(stored_and_drawn(&opened), every_font, "whichever file came first");
 
     // A drawing names the fonts the engine has, text being typed those to come as well.
@@ -101,7 +122,7 @@ fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
     let plain = BoardDocument::create("Shared.kboard", 1600, 1000).unwrap();
     let shared = plain.save(None).unwrap();
     let mut mine = BoardDocument::open("Shared.kboard", &shared).unwrap();
-    assert_eq!(mine.package_fonts(), nothing);
+    assert_eq!(mine.fonts_wanted(), nothing);
     let version = mine.version();
     let mut theirs = BoardDocument::open("Shared.kboard", &shared).unwrap();
     theirs.execute("diagram.add", flowchart([KOREAN, "Report"])).unwrap();
@@ -109,10 +130,10 @@ fn a_board_asks_for_the_fonts_its_text_needs_before_it_measures_it() {
     package::as_in_a_page();
     give(INTER);
     KitSessionDocument::import_changes(&mut mine, &change).unwrap();
-    assert_eq!(mine.package_fonts(), [NANUM]);
+    assert_eq!(mine.fonts_wanted(), [NANUM]);
 
     // A file that could not be read is not asked for again, and its text is a box.
-    assert_eq!(BoardDocument::add_package_font(NANUM, Vec::new()), 0);
-    assert_eq!(mine.package_fonts(), nothing);
+    assert!(!give_font(NANUM, Vec::new()));
+    assert_eq!(mine.fonts_wanted(), nothing);
     assert!(mine.command_fonts("element.setText", &json!({ "text": KOREAN })).is_empty());
 }

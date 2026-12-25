@@ -638,12 +638,12 @@ impl KitDocument for BoardDocument {
         self.export_bytes(&Value::Object(params)).map(|(_, exported)| exported.bytes)
     }
 
-    fn package_fonts(&self) -> Vec<String> {
-        self.fonts_needed()
+    fn package_resources(&self) -> Vec<String> {
+        kition_kit::resources::paths(kition_kit::resources::FONTS, self.fonts_needed())
     }
 
-    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
-        kition_board_text::package::add(file, bytes)
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| kition_board_text::package::add(file, bytes) > 0)
     }
 
     /// Only fonts of the package, in a page: a command may store what it measured its text with.

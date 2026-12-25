@@ -19,7 +19,7 @@ let failures = 0
 const served = []
 page.on('pageerror', (error) => errors.push(error.message))
 page.context().on('response', (response) => {
-  if (response.url().includes('/fonts/NanumGothic-Regular.ttf')) served.push(response.status())
+  if (response.url().includes('/resources/fonts/NanumGothic-Regular.ttf')) served.push(response.status())
 })
 const step = (name, ok, detail = '') => {
   if (!ok) failures += 1

@@ -208,7 +208,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     // is caught up with then.
     let late = false
     const relay = (made: BoardSync) => void made.fontsCame().catch((error: unknown) => toast('error', t('syncFailed'), message(error)))
-    const stopFonts = doc.onFonts(() => {
+    const stopFonts = doc.onResources(() => {
       late = true
       if (opened) relay(opened)
       setPicturesGiven((count) => count + 1)
