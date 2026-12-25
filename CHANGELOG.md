@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122601
+
 - The editor loads only the fonts a board's text needs: Inter for a board in Latin letters, and Droid Sans Fallback and Nanum Gothic once a board has Chinese, Japanese or Korean text. Every board loaded Droid Sans Fallback (3.8 MB) before. A diagram or a mind map waits for the font of its labels, so its boxes are as wide as they are drawn.
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `board_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `element.add`.
 - The summary of a board says what is in it (`2 pages, 14 elements`, or `empty`). It was the size of the picture.
