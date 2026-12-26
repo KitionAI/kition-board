@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-serif-mono-drawn
+feature: board.text
+intent: >-
+  Text set in serif or in monospace, and code in a Markdown text, is drawn in a face of its own that the
+  kit brings, Lora and JetBrains Mono: the engine measures it, the browser draws it and an export draws it
+  with the same file, so what is drawn is as wide as its box, and the three families give three different
+  pictures. Letters stay letters: no `fi` or `->` in one glyph. The file is asked for once a text is set in
+  the family (a command that sets one waits for it), and a board without one never loads it; a file that
+  cannot be read leaves the text in the next face. A character only the monospace face has is still missing
+  in other text. Before, the two families were measured by a guess, shown in whatever the browser had, and
+  not drawn at all in a preview or an export.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/serif_and_mono.rs, web/tests/families.mjs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: serif_and_mono }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, tests/families.mjs, chromium] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, tests/families.mjs, webkit] }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+requires: [chromium, webkit]
+timeout_s: 120
+since: "2026-12-26"

@@ -6,7 +6,8 @@ export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit',
 /**
  * The engine, from this package's own folder. Its fonts are the page's, files the kit brings
  * (`resources.lock.json`): the engine names the ones a board's text needs, and measures it with the
- * faces the browser draws it in (`FONTS`). A board without Chinese or Korean reads Inter alone.
+ * faces the browser draws it in (`FONTS`). A board without Chinese, Korean, serif or monospace text
+ * reads Inter alone.
  */
 export function engineManifest(): KitModuleManifest {
   return {
@@ -26,4 +27,6 @@ export const FONTS: PageFont[] = [
   { path: 'fonts/inter/Inter-Variable.ttf', fontFamily: 'Inter', descriptors: { weight: '100 900' } },
   { path: 'fonts/droid-sans-fallback/DroidSansFallbackFull.ttf', fontFamily: 'Droid Sans Fallback' },
   { path: 'fonts/nanum-gothic/NanumGothic-Regular.ttf', fontFamily: 'NanumGothic' },
+  { path: 'fonts/lora/Lora-Variable.ttf', fontFamily: 'Lora', descriptors: { weight: '400 700' } },
+  { path: 'fonts/jetbrains-mono/JetBrainsMono-Variable.ttf', fontFamily: 'JetBrains Mono', descriptors: { weight: '100 800' } },
 ]

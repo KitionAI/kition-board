@@ -29,6 +29,8 @@ the ones a board's text needs. [NOTICE](../NOTICE) carries their copyright lines
 | Inter (`Inter-Variable.ttf`) | OFL-1.1 | Latin text, measured and drawn |
 | Droid Sans Fallback (`DroidSansFallbackFull.ttf`) | Apache-2.0 | Chinese and Japanese text |
 | Nanum Gothic (`NanumGothic-Regular.ttf`) | OFL-1.1 | Korean text |
+| Lora (`Lora-Variable.ttf`) | OFL-1.1 | Text set in serif |
+| JetBrains Mono (`JetBrainsMono-Variable.ttf`) | OFL-1.1 | Text set in monospace, and code in Markdown |
 
 The full dependency list with versions is `Cargo.lock`; `cargo tree -e normal` shows which crate
 brings in which. When a dependency is added, add its row here in the same change.

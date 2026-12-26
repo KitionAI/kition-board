@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- Text set in serif or in monospace, and code in a Markdown text, is drawn in a font the kit brings, Lora and JetBrains Mono, in the editor, a preview and an export alike, and its box is as wide as its letters. The box was guessed at 0.6 of the size a letter, the editor showed whatever font the browser had, and a preview or an export left the text out. The fonts are read once a board has such text.
+- A preview or an export draws letters one by one, as the editor does: `->` was drawn as an arrow.
 - A connector's label typed while others are on the board is written. It was dropped when the box closed. When someone else changed the label meanwhile, theirs stays and the editor says so.
 - A paste places what is on the clipboard. After a copy on the board, words copied elsewhere brought the older elements back.
 - A file card pasted on a board in another folder still names its file. A card of the board it is pasted on is left out.

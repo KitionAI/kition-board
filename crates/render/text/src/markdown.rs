@@ -40,6 +40,11 @@ pub fn parse(text: &str) -> Vec<Paragraph> {
     out
 }
 
+/// Whether `text` has code, which is drawn in the monospace face.
+pub fn has_code(text: &str) -> bool {
+    text.contains(['`', '~']) && parse(text).iter().flatten().any(|run| run.mono)
+}
+
 /// `text` after its first `n` bytes (empty when there are fewer, or `n` is inside a character).
 fn after(text: &str, n: usize) -> &str {
     text.get(n..).unwrap_or_default()

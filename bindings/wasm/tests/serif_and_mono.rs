@@ -1,0 +1,160 @@
+//! Text set in serif or in monospace is drawn in a face of its own, Lora and JetBrains Mono, files the kit
+//! brings as it brings the others (regressions/issue-serif-mono-drawn): the engine measures with the file the
+//! browser and an export draw with, and asks for it once a text needs it. A test binary of its own: the fonts
+//! are the process's, so the tests take turns.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use kition_board_kit::BoardDocument;
+use kition_board_text::{Family, css_family, package};
+use kition_kit::KitDocument;
+use serde_json::{Value, json};
+
+const INTER: &str = "inter/Inter-Variable.ttf";
+const DROID: &str = "droid-sans-fallback/DroidSansFallbackFull.ttf";
+const NANUM: &str = "nanum-gothic/NanumGothic-Regular.ttf";
+const LORA: &str = "lora/Lora-Variable.ttf";
+const JETBRAINS: &str = "jetbrains-mono/JetBrainsMono-Variable.ttf";
+const FAMILIES: [&str; 3] = ["sans", "serif", "mono"];
+
+/// The process's fonts, none of their files read yet.
+fn fonts() -> MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    package::fonts_from_package();
+    turn
+}
+
+fn give(file: &str) {
+    let folder = std::env::var_os("KITION_RESOURCES_DIR")
+        .map_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources"), std::path::PathBuf::from);
+    let bytes = std::fs::read(folder.join("fonts").join(file)).unwrap_or_else(|_| panic!("{file} (needs the kition-resources checkout)"));
+    assert!(take(file, bytes), "{file}");
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn take(file: &str, bytes: Vec<u8>) -> bool {
+    BoardDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
+fn wanted(doc: &BoardDocument) -> Vec<String> {
+    let paths = doc.package_resources();
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).unwrap().to_owned()).collect()
+}
+
+fn board() -> BoardDocument {
+    BoardDocument::create("Words.kboard", 1600, 1000).unwrap()
+}
+
+/// A text at the board's corner, in letters 100 units high.
+fn text(words: &str, family: &str) -> Value {
+    json!({ "elements": [{ "kind": "text", "frame": { "x": 0, "y": 0 }, "text": words, "fontFamily": family, "fontSize": 100 }] })
+}
+
+fn written(words: &str, family: &str) -> BoardDocument {
+    let mut doc = board();
+    doc.execute("element.add", text(words, family)).unwrap();
+    doc
+}
+
+const SIDE: (u32, u32) = (1600, 160);
+
+fn drawn(doc: &BoardDocument) -> Vec<u8> {
+    doc.render(0.0, 0.0, 1.0, SIDE.0, SIDE.1).unwrap()
+}
+
+/// Where the ink of the picture ends on the right.
+fn ink_ends(picture: &[u8]) -> f64 {
+    let dark = picture.chunks(4).enumerate().filter(|(_, pixel)| pixel[0] < 128 && pixel[1] < 128);
+    f64::from(dark.map(|(at, _)| at as u32 % SIDE.0).max().expect("the text is drawn") + 1)
+}
+
+fn box_width(doc: &BoardDocument) -> f64 {
+    let model = doc.model();
+    let element = model.pages().iter().flat_map(|page| model.elements_of(page)).next().unwrap();
+    model.rect(element).unwrap().width()
+}
+
+#[test]
+fn a_text_is_drawn_as_wide_as_its_box_in_the_face_of_its_family() {
+    let _turn = fonts();
+    [INTER, DROID, NANUM, LORA, JETBRAINS].into_iter().for_each(give);
+
+    // The box of "...H" is wider than that of "H" by the words before it, and so is what is drawn: letters a
+    // font would draw as one (`fi`, `->`) and a Chinese one among them.
+    for words in ["Report 12", "office ", "a -> b ", "Plan \u{5b63}"] {
+        for family in FAMILIES {
+            let (alone, whole) = (written("H", family), written(&format!("{words}H"), family));
+            let boxes = box_width(&whole) - box_width(&alone);
+            let ink = ink_ends(&drawn(&whole)) - ink_ends(&drawn(&alone));
+            assert!((boxes - ink).abs() <= 1.5, "{family} {words:?}: the box has {boxes} for it, the picture {ink}");
+        }
+    }
+
+    let pictures = FAMILIES.map(|family| drawn(&written("Report 12", family)));
+    assert!(pictures[0] != pictures[1] && pictures[0] != pictures[2] && pictures[1] != pictures[2], "each family has its own letters");
+    assert_eq!(css_family(Family::Sans), "'Inter', 'Droid Sans Fallback', 'NanumGothic', sans-serif");
+    assert_eq!(css_family(Family::Serif), "'Lora', 'Inter', 'Droid Sans Fallback', 'NanumGothic', serif");
+    assert_eq!(css_family(Family::Mono), "'JetBrains Mono', 'Inter', 'Droid Sans Fallback', 'NanumGothic', monospace");
+
+    // A character only the monospace face has is drawn in monospace text and is missing in any other.
+    let corner = "\u{2554}";
+    let missing = |family: &str| written(corner, family).check().iter().any(|found| found.code == "board.missing-glyphs");
+    assert_eq!(FAMILIES.map(missing), [true, true, false]);
+    let another = |family: &str| drawn(&written(corner, family)) != drawn(&written("\u{2557}", family));
+    assert_eq!(FAMILIES.map(another), [false, false, true], "an empty box where it is missing");
+}
+
+#[test]
+fn a_board_asks_for_the_face_of_a_family_once_a_text_is_set_in_it() {
+    let _turn = fonts();
+    let nothing: [&str; 0] = [];
+    let asked = |doc: &BoardDocument, command: &str, params: Value| -> Vec<String> {
+        doc.command_fonts(command, &params).into_iter().map(|font| font.font_family).collect()
+    };
+    let mut doc = board();
+    assert_eq!(wanted(&doc), [INTER]);
+    give(INTER);
+    doc.execute("element.add", text("Report", "sans")).unwrap();
+    drawn(&doc);
+    assert_eq!(wanted(&doc), nothing);
+
+    // A command is waited for, so it measures with the file.
+    assert_eq!(asked(&doc, "element.add", text("Report", "serif")), ["Lora"]);
+    assert_eq!(wanted(&doc), [LORA]);
+    give(LORA);
+    assert_eq!(asked(&doc, "element.add", text("Report", "serif")), nothing);
+    doc.execute("element.add", text("Report", "serif")).unwrap();
+    let code = json!({ "elements": [{ "kind": "text", "frame": { "x": 0, "y": 120 }, "text": "Run `make`", "textFormat": "markdown" }] });
+    assert_eq!(asked(&doc, "element.add", code.clone()), ["JetBrains Mono"]);
+    give(JETBRAINS);
+    doc.execute("element.add", code).unwrap();
+    drawn(&doc);
+    assert_eq!(wanted(&doc), nothing);
+    let file = doc.save(None).unwrap();
+    let every_font = drawn(&doc);
+
+    // The file asks for them once it is open, and is drawn alike.
+    package::fonts_from_package();
+    let opened = BoardDocument::open("Words.kboard", &file).unwrap();
+    assert_eq!(wanted(&opened), [INTER, LORA, JETBRAINS]);
+    let typed = opened.text_metrics(r#"{ "texts": [{ "text": "a", "family": "serif" }] }"#).unwrap();
+    let typed: Value = serde_json::from_str(&typed).unwrap();
+    assert_eq!(
+        typed["results"][0]["css"], "'Lora', 'Inter', 'Droid Sans Fallback', 'NanumGothic', serif",
+        "text being typed names the faces to come"
+    );
+    [JETBRAINS, INTER, LORA].into_iter().for_each(give);
+    assert!(drawn(&opened) == every_font, "whichever file came first");
+}
+
+#[test]
+fn a_face_that_could_not_be_read_leaves_its_text_in_the_next() {
+    let _turn = fonts();
+    [INTER, DROID, NANUM].into_iter().for_each(give);
+    assert!(!take(LORA, Vec::new()));
+    let (serif, sans) = (written("Report 12", "serif"), written("Report 12", "sans"));
+    assert!((box_width(&serif) - box_width(&sans)).abs() < 1e-9);
+    assert!(drawn(&serif) == drawn(&sans));
+}

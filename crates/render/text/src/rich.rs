@@ -2,7 +2,7 @@
 //! as one flow, each line a row of pieces in one style each. Measured as plain text is (a sum of
 //! advances, [`crate::width`]); bold is weight 700, italic is drawn slanted with upright advances.
 
-use crate::{Family, LINE_HEIGHT, Style, advance_em, is_wide, registry};
+use crate::{Family, LINE_HEIGHT, Style, advance_em, faces, is_wide};
 
 /// The weight bold runs are set at.
 pub const BOLD: u16 = 700;
@@ -68,8 +68,8 @@ struct Atom<'a> {
 }
 
 fn measure(text: &str, style: Style) -> f64 {
-    let fonts = registry();
-    text.chars().map(|ch| advance_em(&fonts, ch, style.weight, style.family)).sum::<f64>() * style.size
+    let faces = faces(style.family);
+    text.chars().map(|ch| advance_em(&faces, ch, style.weight)).sum::<f64>() * style.size
 }
 
 /// Splits a paragraph's runs at its break opportunities: after a run of spaces, and before and

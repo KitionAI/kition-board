@@ -14,14 +14,21 @@ it names.
   The Android Open Source Project, Apache License 2.0 (LICENSE).
 - Nanum Gothic (NanumGothic-Regular.ttf): Copyright (c) 2010, NHN
   Corporation (http://www.nhncorp.com), SIL Open Font License 1.1 (below).
+- Lora (Lora-Variable.ttf): Copyright 2011 The Lora Project Authors
+  (https://github.com/cyrealtype/Lora-Cyrillic), SIL Open Font License 1.1 (below).
+- JetBrains Mono (JetBrainsMono-Variable.ttf): Copyright 2020 The JetBrains Mono Project Authors
+  (https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1 (below).
 
-SIL Open Font License 1.1 (Inter, Nanum Gothic)
+SIL Open Font License 1.1 (Inter, Nanum Gothic, Lora, JetBrains Mono)
 
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
 with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver
 NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver
 NanumBrush, NanumPen, Naver NanumPen.
+Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic),
+with Reserved Font Name "Lora".
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -1,21 +1,27 @@
 //! The fonts that are files the kit brings (Kition platform E9c): Inter, Droid Sans
-//! Fallback for Chinese and Japanese, and Nanum Gothic for Korean, 6.7 MB together. The engine knows
+//! Fallback for Chinese and Japanese, and Nanum Gothic for Korean, and for text set in serif or in
+//! monospace Lora and JetBrains Mono, 7 MB together. The engine knows
 //! which characters each has before it has any of them, picks a face as if it had them all, and asks
 //! for the file of the one a text needs ([`wanted`]). Until it came the text takes a guessed room.
 //!
 //! A diagram's and a mind map's boxes are as wide as their labels, so what is stored must not be
-//! measured with a guess: [`want_for`] finds what a command's text needs before it runs.
+//! measured with a guess: [`want_for`] and [`want_family`] find what a command's text needs before it
+//! runs.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use kition_fontbook::kition_fonts::{DROID_SANS_FALLBACK_FULL, INTER_VARIABLE, NANUM_GOTHIC_REGULAR};
+use kition_fontbook::kition_fonts::{DROID_SANS_FALLBACK_FULL, INTER_VARIABLE, JET_BRAINS_MONO_VARIABLE, LORA_VARIABLE, NANUM_GOTHIC_REGULAR};
 use kition_fontbook::{Package, PackagedFont};
 
-use crate::{EPOCH, FONTS, Font, Ordering, registry};
+use crate::{EPOCH, FONTS, Family, Font, Ordering, registry};
 
 /// In fallback order: Droid Sans Fallback has no Latin letters, and Nanum Gothic draws what it lacks.
-static PACKAGE: [&PackagedFont; 3] = [&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR];
+/// Then the faces of [`OWN`].
+static PACKAGE: [&PackagedFont; 5] = [&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR, &LORA_VARIABLE, &JET_BRAINS_MONO_VARIABLE];
+/// The faces of text set in serif and in monospace, by their place: before the others in that text, and
+/// in no other.
+const OWN: [(Family, usize); 2] = [(Family::Serif, 3), (Family::Mono, 4)];
 static FILES: Mutex<Package> = Mutex::new(Package::new(&PACKAGE));
 
 fn files() -> MutexGuard<'static, Package> {
@@ -30,6 +36,22 @@ pub(crate) fn to_come() -> Vec<Arc<Font>> {
 /// Whether the package's font at `at` has `ch`.
 pub(crate) fn covers(at: usize, ch: char) -> bool {
     PACKAGE.get(at).is_some_and(|font| font.covers(ch))
+}
+
+/// The family whose text alone the face named `name` draws; `None` for a face of all text.
+pub fn family_of(name: &str) -> Option<Family> {
+    OWN.into_iter().find(|(_, at)| PACKAGE.get(*at).is_some_and(|font| font.family == name)).map(|(family, _)| family)
+}
+
+/// The place of the face `family` alone is drawn in.
+fn own(family: Family) -> Option<usize> {
+    OWN.into_iter().find(|(own, _)| *own == family).map(|(_, at)| at)
+}
+
+/// Whether the file of the face `family` alone is drawn in was asked for and could not be read.
+pub(crate) fn did_not_come(family: Family) -> bool {
+    let files = files();
+    own(family).is_some_and(|own| files.fonts().any(|(at, _, to_come)| at == own && !to_come))
 }
 
 /// The room, in ems, `ch` takes in the font at `at` before its file came, for a character as wide as
@@ -54,16 +76,22 @@ pub fn want_first() {
     want_each([0]);
 }
 
-/// Asks for the files the characters of `texts` are drawn with, for each the first face that has it.
-/// Answers the families of those that have not come; cheap for text that needs none.
+/// Asks for the files the characters of `texts` are drawn with, for each the first face of all text that
+/// has it. Answers the families of those that have not come; cheap for text that needs none.
 pub fn want_for<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<&'static str> {
-    let fonts = registry();
+    let fonts = crate::faces(Family::Sans);
     if fonts.iter().all(|font| font.place_to_come().is_none()) {
         return Vec::new();
     }
     let characters: BTreeSet<char> = texts.into_iter().flat_map(str::chars).filter(|ch| !ch.is_control()).collect();
     let places: BTreeSet<usize> = characters.into_iter().filter_map(|ch| fonts.iter().find(|font| font.has(ch))?.place_to_come()).collect();
     want_each(places)
+}
+
+/// Asks for the face text set in `family` alone is drawn in, for the words it has and those written
+/// next; answers its name when its file has not come, nothing for sans.
+pub fn want_family(family: Family) -> Option<&'static str> {
+    want_each(own(family)).pop()
 }
 
 /// Asks for the files of the fonts at `places` that have not come; answers their families.

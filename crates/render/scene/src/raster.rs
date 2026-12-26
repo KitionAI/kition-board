@@ -17,6 +17,7 @@
 use std::sync::{Arc, Mutex};
 
 use kition_board_kdm::{BoardModel, Element, Kind, PageView, Rect};
+use kition_board_text::package;
 use kition_kit::raster::{self as sdk_raster, Frame};
 use kition_kit::session::BlobSource;
 use resvg::{tiny_skia, usvg};
@@ -88,8 +89,7 @@ pub fn area(model: &BoardModel, page: Option<&PageView>) -> Area {
 /// A function of the board and the arguments: the same call encodes the same bytes.
 pub fn picture(model: &BoardModel, page: &PageView, view: Rect, width: u32, height: u32, blobs: &dyn BlobSource) -> Result<Vec<u8>, String> {
     let svg = scene_svg(model, page, view, (f64::from(width), f64::from(height)), Some("#ffffff"), blobs, &|_| true);
-    let options = usvg::Options { fontdb: fonts(), font_family: "sans-serif".to_owned(), ..usvg::Options::default() };
-    let tree = usvg::Tree::from_str(&svg, &options).map_err(|error| format!("the board scene did not parse: {error}"))?;
+    let tree = usvg::Tree::from_str(&svg, &reading()).map_err(|error| format!("the board scene did not parse: {error}"))?;
     let mut pixmap = tiny_skia::Pixmap::new(width.max(1), height.max(1)).ok_or("the picture is too large to draw")?;
     resvg::render(&tree, tiny_skia::Transform::identity(), &mut pixmap.as_mut());
     pixmap.encode_png().map_err(|error| format!("the picture was not encoded: {error}"))
@@ -184,7 +184,7 @@ fn scene_svg_with(
 }
 
 /// The font database of the registered faces, rebuilt when faces are added.
-pub(crate) fn fonts() -> Arc<usvg::fontdb::Database> {
+fn fonts() -> Arc<usvg::fontdb::Database> {
     static CACHE: Mutex<Option<(u64, Arc<usvg::fontdb::Database>)>> = Mutex::new(None);
     let epoch = kition_board_text::font_epoch();
     if let Ok(cache) = CACHE.lock()
@@ -195,13 +195,54 @@ pub(crate) fn fonts() -> Arc<usvg::fontdb::Database> {
     }
     let mut db = usvg::fontdb::Database::new();
     for data in kition_board_text::font_files() {
-        db.load_font_data(data.to_vec());
+        db.load_font_data(without_ligatures(&data));
     }
     let db = Arc::new(db);
     if let Ok(mut cache) = CACHE.lock() {
         *cache = Some((epoch, db.clone()));
     }
     db
+}
+
+/// `font` without the glyphs drawn for several letters together (`fi`, `->` in code) or for a letter
+/// beside others, as [`crate::svg::TEXT_CSS`] asks of a browser: the raster has no setting for them, so
+/// the features that name them get another name.
+fn without_ligatures(font: &[u8]) -> Vec<u8> {
+    let mut out = font.to_vec();
+    for at in ligature_features(font).unwrap_or_default() {
+        if let Some(tag) = out.get_mut(at..at + 4) {
+            tag.fill(b' ');
+        }
+    }
+    out
+}
+
+/// Where the names of the features a browser leaves out with `font-variant-ligatures: none` are in the
+/// table of glyph substitutions (GSUB) of `font`.
+fn ligature_features(font: &[u8]) -> Option<Vec<usize>> {
+    let number = |at: usize, length: usize| Some(font.get(at..at + length)?.iter().fold(0_usize, |sum, byte| (sum << 8) | usize::from(*byte)));
+    let tag = |at: usize| font.get(at..at + 4);
+    let table = (0..number(4, 2)?).map(|table| 12 + table * 16).find(|at| tag(*at) == Some(b"GSUB".as_slice()))?;
+    let substitutions = number(table + 8, 4)?;
+    let features = substitutions + number(substitutions + 6, 2)?;
+    let names = (0..number(features, 2)?).map(|feature| features + 2 + feature * 6);
+    Some(names.filter(|at| [b"liga", b"clig", b"calt"].iter().any(|name| tag(*at) == Some(name.as_slice()))).collect())
+}
+
+/// How the raster reads an SVG document: with the engine's faces, each character one no face so far has
+/// from the next that the engine measured it with, so never from the face of serif or monospace text in
+/// other text.
+pub(crate) fn reading() -> usvg::Options<'static> {
+    let next = usvg::FontResolver::default_fallback_selector();
+    let font_resolver = usvg::FontResolver {
+        select_font: usvg::FontResolver::default_font_selector(),
+        select_fallback: Box::new(move |ch, used, faces| {
+            let own = |names: &[(String, usvg::fontdb::Language)]| names.iter().any(|(name, _)| package::family_of(name).is_some());
+            let others: Vec<_> = faces.faces().filter(|face| own(&face.families)).map(|face| face.id).collect();
+            next(ch, &[used, others.as_slice()].concat(), faces)
+        }),
+    };
+    usvg::Options { fontdb: fonts(), font_family: "sans-serif".to_owned(), font_resolver, ..usvg::Options::default() }
 }
 
 /// A page ready to rasterise.
@@ -229,8 +270,7 @@ impl Raster {
                 scheme.paper()
             ),
         };
-        let options = usvg::Options { fontdb: fonts(), font_family: "sans-serif".to_owned(), ..usvg::Options::default() };
-        let tree = usvg::Tree::from_str(&svg, &options).map_err(|error| format!("the board scene did not parse: {error}"))?;
+        let tree = usvg::Tree::from_str(&svg, &reading()).map_err(|error| format!("the board scene did not parse: {error}"))?;
         Ok(Raster { area, tree })
     }
 

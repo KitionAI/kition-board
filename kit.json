@@ -16,7 +16,8 @@
     "editorState": ["/page", "/area"]
   },
   "resources": {
-    "kit": ["fonts/inter", "fonts/droid-sans-fallback", "fonts/nanum-gothic"]
+    "kit": ["fonts/inter", "fonts/droid-sans-fallback", "fonts/nanum-gothic"],
+    "use": ["fonts/lora", "fonts/jetbrains-mono"]
   },
   "formats": [
     {

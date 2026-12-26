@@ -5,15 +5,16 @@
 //! board's text needs one ([`package`]), and the page's `@font-face` names the same files. The
 //! executable the same ([`package::fonts_from_package`]). A Latin face is first (Inter), then Droid
 //! Sans Fallback for Chinese and Japanese, because Droid Sans Fallback has no Latin letters, then
-//! Nanum Gothic for Korean. A character takes the first face that has a glyph for it, as the
-//! browser's font fallback does along the `font-family` list ([`css_family`]).
+//! Nanum Gothic for Korean. Serif and monospace text has a face of its own before those three (Lora,
+//! JetBrains Mono), which no other text is drawn in. A character takes the first face that has a glyph
+//! for it, as the browser's font fallback does along the `font-family` list ([`css_family`]).
 //!
 //! **Measurement.** A line is the sum of its characters' advances: no kerning, no ligatures, no
 //! shaping. The engine's SVG sets `font-kerning: none`, `font-variant-ligatures: none` and
 //! `font-optical-sizing: none` so the browser draws those same advances. Variable faces are measured at the requested weight (`wght`);
 //! other axes stay at their defaults, as `font-optical-sizing: none` leaves them in the browser.
 //! A character no registered face has is estimated (0.6 em, 1 em when wide); so is every serif and
-//! monospace text, whose faces the editor does not register at D0.
+//! monospace text in a process that was given other faces than the package's and not theirs.
 //!
 //! **Wrapping.** Greedy, at spaces and between wide (CJK) characters; a word longer than the line
 //! breaks between characters.
@@ -242,26 +243,26 @@ fn quoted(family: &str) -> String {
     format!("'{clean}'")
 }
 
-/// The CSS `font-family` list a drawing names for `family`: the registered faces the engine has, in
-/// order, then the generic family (sans), or the generic family with the CJK face behind it (serif,
-/// mono). A browser so loads only the files the engine asked for.
+/// The CSS `font-family` list a drawing names for `family`: the faces of its text the engine has, in
+/// order, then the generic family. A browser so loads only the files the engine asked for.
 pub fn css_family(family: Family) -> String {
-    let fonts = registry();
-    css_list(family, fonts.iter().filter(|font| font.place_to_come().is_none()).map(|font| font.family.as_str()))
+    let faces = faces(family);
+    css_list(family, faces.iter().filter(|font| font.place_to_come().is_none()).map(|font| font.family.as_str()))
 }
 
 /// The CSS `font-family` list for text a person is typing: [`css_family`] with the faces whose file
 /// is still to come, so the browser draws the next word in the face the engine will.
 pub fn css_family_to_type(family: Family) -> String {
-    css_list(family, families().iter().map(String::as_str))
+    css_list(family, faces(family).iter().map(|font| font.family.as_str()))
 }
 
 fn css_list<'a>(family: Family, faces: impl Iterator<Item = &'a str>) -> String {
-    match family {
-        Family::Sans => faces.map(quoted).chain(std::iter::once("sans-serif".to_owned())).collect::<Vec<_>>().join(", "),
-        Family::Serif => "serif".to_owned(),
-        Family::Mono => "monospace".to_owned(),
-    }
+    let generic = match family {
+        Family::Sans => "sans-serif",
+        Family::Serif => "serif",
+        Family::Mono => "monospace",
+    };
+    faces.map(quoted).chain(std::iter::once(generic.to_owned())).collect::<Vec<_>>().join(", ")
 }
 
 /// Wide characters: CJK ideographs, kana, Hangul, full-width forms.
@@ -281,11 +282,9 @@ fn estimate(ch: char) -> f64 {
     }
 }
 
-/// A character's advance in em at `weight` in `family`.
-fn advance_em(fonts: &[Arc<Font>], ch: char, weight: u16, family: Family) -> f64 {
-    let measured = fonts.iter().find_map(|font| font.advance(ch, weight));
-    let estimated = estimate(ch);
-    if family == Family::Sans { measured.unwrap_or(estimated) } else { estimated }
+/// A character's advance in em at `weight` in text drawn with `faces` ([`faces`]).
+fn advance_em(faces: &[Arc<Font>], ch: char, weight: u16) -> f64 {
+    faces.iter().find_map(|font| font.advance(ch, weight)).unwrap_or_else(|| estimate(ch))
 }
 
 /// Whether `ch` draws nothing by itself: a control, a space, a joiner, a direction mark, a variation
@@ -296,12 +295,12 @@ fn draws_nothing(ch: char) -> bool {
         || matches!(ch, '\u{AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | '\u{E0000}'..='\u{E0FFF}')
 }
 
-/// The characters of `text` no registered face has a glyph for, each once, in order: where the engine
-/// draws them itself (a picture, an export) each is an empty box. A face whose file is still to come
-/// counts with the characters it has; with no face registered at all there is nothing to tell by, and
-/// none is reported.
-pub fn missing_characters(text: &str) -> Vec<char> {
-    let fonts = registry();
+/// The characters of `text` no face text of `family` is drawn with has a glyph for, each once, in order:
+/// where the engine draws them itself (a picture, an export) each is an empty box. A face whose file is
+/// still to come counts with the characters it has; with no such face registered at all there is nothing
+/// to tell by, and none is reported.
+pub fn missing_characters(text: &str, family: Family) -> Vec<char> {
+    let fonts = faces(family);
     let mut missing = Vec::new();
     if fonts.is_empty() {
         return missing;
@@ -318,16 +317,31 @@ fn registry() -> Vec<Arc<Font>> {
     FONTS.read().map(|fonts| fonts.clone()).unwrap_or_default()
 }
 
+/// The faces text of `family` is drawn with, in fallback order: its own first (serif, monospace), then
+/// those of all text. None when its own was never registered: such text is estimated and named by the
+/// generic family. One whose file could not be read is done without.
+fn faces(family: Family) -> Vec<Arc<Font>> {
+    let (own, shared): (Vec<_>, Vec<_>) = registry().into_iter().partition(|font| package::family_of(&font.family).is_some());
+    if family == Family::Sans {
+        return shared;
+    }
+    let mut faces: Vec<_> = own.into_iter().filter(|font| package::family_of(&font.family) == Some(family)).collect();
+    if !faces.is_empty() || package::did_not_come(family) {
+        faces.extend(shared);
+    }
+    faces
+}
+
 /// The advance width of `text` on one line, in board units.
 pub fn width(text: &str, style: Style) -> f64 {
-    let fonts = registry();
-    text.chars().map(|ch| advance_em(&fonts, ch, style.weight, style.family)).sum::<f64>() * style.size
+    let faces = faces(style.family);
+    text.chars().map(|ch| advance_em(&faces, ch, style.weight)).sum::<f64>() * style.size
 }
 
 /// The text's lines: one per paragraph (`\n`), each wrapped to `max_width` when given.
 pub fn layout(text: &str, style: Style, max_width: Option<f64>) -> Vec<Line> {
-    let fonts = registry();
-    let measure = |run: &str| run.chars().map(|ch| advance_em(&fonts, ch, style.weight, style.family)).sum::<f64>() * style.size;
+    let faces = faces(style.family);
+    let measure = |run: &str| run.chars().map(|ch| advance_em(&faces, ch, style.weight)).sum::<f64>() * style.size;
     let max_width = max_width.filter(|max| max.is_finite() && *max > 0.0);
     let mut lines = Vec::new();
     for paragraph in text.split('\n') {

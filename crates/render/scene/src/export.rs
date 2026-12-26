@@ -18,7 +18,7 @@ use kition_kit::session::BlobSource;
 use resvg::{tiny_skia, usvg};
 
 use crate::fragment::{Lod, Options, Pictures, fragment, picture_type};
-use crate::raster::{MARGIN, MIN_HEIGHT, MIN_WIDTH, fonts, scene_svg};
+use crate::raster::{MARGIN, MIN_HEIGHT, MIN_WIDTH, reading, scene_svg};
 use crate::style::Colors;
 
 /// The formats `file.export` writes.
@@ -238,8 +238,7 @@ pub fn export_pdf(model: &BoardModel, pages: &[&PageView], blobs: &dyn BlobSourc
 
 /// An SVG document as resvg draws it, with the engine's faces.
 fn parsed(svg: &[u8]) -> Result<usvg::Tree, String> {
-    let options = usvg::Options { fontdb: fonts(), font_family: "sans-serif".to_owned(), ..usvg::Options::default() };
-    usvg::Tree::from_data(svg, &options).map_err(|error| format!("the board scene did not parse: {error}"))
+    usvg::Tree::from_data(svg, &reading()).map_err(|error| format!("the board scene did not parse: {error}"))
 }
 
 /// A PDF page's size in points for `w` × `h` board units.

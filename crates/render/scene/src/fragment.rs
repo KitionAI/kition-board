@@ -538,21 +538,32 @@ fn card_lines(element: &Element, w: f64, h: f64) -> (Line, Option<Line>) {
 /// lines) is not drawn, so it is not among them.
 pub fn missing_characters(model: &BoardModel, element: &Element) -> Vec<char> {
     let rect = model.rect(element).unwrap_or_default();
+    let family = Family::parse(text_of(element, "fontFamily"));
     let words = match element.kind {
         Kind::Shape if !shapes::supports_label(text_of(element, "shapeKind").unwrap_or("rectangle")) => return Vec::new(),
         Kind::Shape | Kind::Text => match element.styled_text() {
-            Some(paragraphs) => paragraphs.into_iter().flatten().map(|run| run.text).collect::<String>(),
-            None => element.text.clone(),
+            Some(paragraphs) => {
+                paragraphs.into_iter().flatten().map(|run| (run.text, if run.mono { Family::Mono } else { family })).collect::<Vec<_>>()
+            }
+            None => vec![(element.text.clone(), family)],
         },
-        Kind::Frame => frame_title(element, rect.width()).text,
+        Kind::Frame => vec![(frame_title(element, rect.width()).text, family)],
         Kind::Card => {
             let (heading, detail) = card_lines(element, rect.width(), rect.height());
-            [heading.text, detail.map(|line| line.text).unwrap_or_default(), element.text.clone()].concat()
+            vec![([heading.text, detail.map(|line| line.text).unwrap_or_default(), element.text.clone()].concat(), family)]
         }
-        Kind::Connector => element.text.clone(),
+        Kind::Connector => vec![(element.text.clone(), family)],
         Kind::Image | Kind::Stroke | Kind::Group => return Vec::new(),
     };
-    kition_board_text::missing_characters(&words)
+    let mut missing = Vec::new();
+    for (text, family) in &words {
+        for ch in kition_board_text::missing_characters(text, *family) {
+            if !missing.contains(&ch) {
+                missing.push(ch);
+            }
+        }
+    }
+    missing
 }
 
 /// A card: its kind's badge, the target's name and path (or the link's title and address), and
