@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-export-broken-picture
+feature: board.export
+intent: >-
+  A picture whose bytes are on the board and cannot be read (cut off, or no picture at all) is drawn as an
+  empty box in a PNG, an SVG and a preview, as one whose bytes are missing, and the answer's `note` names
+  it. A picture that is clear all over is not taken for a broken one. Before, the place of a broken picture
+  was blank and the answer said nothing; only a PDF had the box and the note.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/export_pictures.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: export_pictures }
+expected:
+  - { actual: "out:steps", compare: exit, value: 0 }
+since: "2026-12-26"

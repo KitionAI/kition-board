@@ -172,7 +172,9 @@ impl BoardDocument {
         scale = scale.min(f64::from(MAX_RENDER_SIDE) / longest);
         let pixels = |extent: f64| (extent * scale).round().clamp(1.0, f64::from(MAX_RENDER_SIDE)) as u32;
         let (width, height) = (pixels(view.width()), pixels(view.height()));
-        let png = kition_board_scene::picture(model, page, view, width, height, &self.blobs).map_err(|error| format!("file.render: {error}"))?;
+        let in_view = |element: &kition_board_kdm::Element| model.bounds(element).is_some_and(|bounds| bounds.intersects(&view));
+        let readable = kition_board_scene::export::Without::undrawn(model, page, &self.blobs, &in_view);
+        let png = kition_board_scene::picture(model, page, view, width, height, &readable).map_err(|error| format!("file.render: {error}"))?;
         let mut answer = json!({
             "png": base64::engine::general_purpose::STANDARD.encode(&png),
             "mimeType": "image/png",
@@ -183,8 +185,7 @@ impl BoardDocument {
             "pageName": page.name,
             "area": [view.x0, view.y0, view.x1, view.y1],
         });
-        let in_view = |element: &kition_board_kdm::Element| model.bounds(element).is_some_and(|bounds| bounds.intersects(&view));
-        let left_out = kition_board_scene::export::pictures_without(model, page, &self.blobs, &in_view);
+        let left_out = kition_board_scene::export::pictures_without(model, page, &readable, &in_view);
         if let Some(note) = self.left_out_note(&left_out, origin) {
             shows.insert("note".into(), json!(note));
         }

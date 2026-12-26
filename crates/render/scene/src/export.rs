@@ -5,8 +5,8 @@
 //! raster at a scale.
 //!
 //! An export covers the page's content with a margin, or a frame and its descendants. A picture whose
-//! bytes are not here, or that the PDF writer cannot read, is drawn as its placeholder and named in
-//! [`Exported::left_out`].
+//! bytes are not here, or that what writes the format cannot read, is drawn as its placeholder and named
+//! in [`Exported::left_out`].
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -20,6 +20,7 @@ use resvg::{tiny_skia, usvg};
 use crate::fragment::{Lod, Options, Pictures, fragment, picture_type};
 use crate::raster::{MARGIN, MIN_HEIGHT, MIN_WIDTH, reading, scene_svg};
 use crate::style::Colors;
+use crate::svg::{base64, esc};
 
 /// The formats `file.export` writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,15 +158,12 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
     let inside: Option<HashSet<ObjectId>> = request.frame.map(|frame| model.with_descendants(&frame.id).into_iter().collect());
     let include = |element: &Element| inside.as_ref().is_none_or(|ids| ids.contains(&element.id));
     let background = if request.format == Format::Pdf { Some("#ffffff") } else { request.background };
-    let tree_of = |blobs: &dyn BlobSource| parsed(scene_svg(model, page, view, (w, h), background, blobs, &include).as_bytes());
-    let left_out = |blobs: &dyn BlobSource| pictures_without(model, page, blobs, &include);
+    let takes: fn(&str, &[u8]) -> bool = if request.format == Format::Pdf { writer_takes } else { raster_takes };
+    let readable = Without::unreadable(model, &[page], blobs, &include, takes);
+    let tree = || parsed(scene_svg(model, page, view, (w, h), background, &readable, &include).as_bytes());
+    let left_out = pictures_without(model, page, &readable, &include);
     match request.format {
-        Format::Svg => Ok(Exported {
-            bytes: tree_of(blobs)?.to_string(&usvg::WriteOptions::default()).into_bytes(),
-            width: w,
-            height: h,
-            left_out: left_out(blobs),
-        }),
+        Format::Svg => Ok(Exported { bytes: tree()?.to_string(&usvg::WriteOptions::default()).into_bytes(), width: w, height: h, left_out }),
         Format::Png => {
             let scale = if request.scale.is_finite() && request.scale > 0.0 { request.scale } else { 1.0 };
             let (pw, ph, scale) = if request.fit { fitted(w, h, scale) } else { ((w * scale).ceil(), (h * scale).ceil(), scale) };
@@ -176,14 +174,13 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
                 ));
             }
             let mut pixmap = tiny_skia::Pixmap::new(pw as u32, ph as u32).ok_or("the picture is too large to draw")?;
-            resvg::render(&tree_of(blobs)?, tiny_skia::Transform::from_scale(scale as f32, scale as f32), &mut pixmap.as_mut());
+            resvg::render(&tree()?, tiny_skia::Transform::from_scale(scale as f32, scale as f32), &mut pixmap.as_mut());
             let bytes = pixmap.encode_png().map_err(|error| format!("the picture was not encoded: {error}"))?;
-            Ok(Exported { bytes, width: pw, height: ph, left_out: left_out(blobs) })
+            Ok(Exported { bytes, width: pw, height: ph, left_out })
         }
         Format::Pdf => {
-            let readable = Without::unreadable(model, &[page], blobs, &include);
-            let bytes = pdf_pages(&[(tree_of(&readable)?, pdf_size(w, h)?)])?;
-            Ok(Exported { bytes, width: w, height: h, left_out: left_out(&readable) })
+            let bytes = pdf_pages(&[(tree()?, pdf_size(w, h)?)])?;
+            Ok(Exported { bytes, width: w, height: h, left_out })
         }
     }
 }
@@ -215,7 +212,7 @@ pub fn export_pdf(model: &BoardModel, pages: &[&PageView], blobs: &dyn BlobSourc
     if pages.is_empty() {
         return Err("invalid-params: no page to write".to_owned());
     }
-    let readable = Without::unreadable(model, pages, blobs, &|_: &Element| true);
+    let readable = Without::unreadable(model, pages, blobs, &|_: &Element| true, writer_takes);
     let mut trees = Vec::with_capacity(pages.len());
     let (mut left_out, mut named) = (Vec::new(), HashSet::new());
     let mut size = None;
@@ -284,17 +281,43 @@ fn writer_takes(mime: &str, bytes: &[u8]) -> bool {
     document.finish().is_ok()
 }
 
+/// Whether the raster draws the picture, which it leaves out without a word when it cannot read it. One
+/// that is clear all over draws nothing either: the PDF writer's readers tell it from a broken one.
+fn raster_takes(mime: &str, bytes: &[u8]) -> bool {
+    const SIDE: u32 = 16;
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{SIDE}" height="{SIDE}"><image width="{SIDE}" height="{SIDE}" href="data:{};base64,{}"/></svg>"#,
+        esc(picture_type(mime, bytes)),
+        base64(bytes)
+    );
+    let (Ok(tree), Some(mut pixmap)) = (parsed(svg.as_bytes()), tiny_skia::Pixmap::new(SIDE, SIDE)) else { return false };
+    resvg::render(&tree, tiny_skia::Transform::identity(), &mut pixmap.as_mut());
+    pixmap.data().iter().any(|byte| *byte != 0) || writer_takes(mime, bytes)
+}
+
 /// A blob store without the `refused` blobs.
-struct Without<'a> {
+pub struct Without<'a> {
     inner: &'a dyn BlobSource,
     refused: HashSet<String>,
 }
 
 impl<'a> Without<'a> {
-    /// `blobs` without the pictures of `pages` among those `include` takes that the PDF writer does
-    /// not take ([`writer_takes`]). One picture's bytes are read alike wherever they are named
+    /// `blobs` without the pictures of `page` among those `include` takes that a PNG or an SVG of the
+    /// board would leave blank: they are drawn as placeholders, and [`pictures_without`] names them.
+    pub fn undrawn(model: &BoardModel, page: &PageView, blobs: &'a dyn BlobSource, include: &dyn Fn(&Element) -> bool) -> Self {
+        Self::unreadable(model, &[page], blobs, include, raster_takes)
+    }
+
+    /// `blobs` without the pictures of `pages` among those `include` takes that `takes` refuses
+    /// ([`writer_takes`], [`raster_takes`]). One picture's bytes are read alike wherever they are named
     /// ([`picture_type`]).
-    fn unreadable(model: &BoardModel, pages: &[&PageView], blobs: &'a dyn BlobSource, include: &dyn Fn(&Element) -> bool) -> Self {
+    fn unreadable(
+        model: &BoardModel,
+        pages: &[&PageView],
+        blobs: &'a dyn BlobSource,
+        include: &dyn Fn(&Element) -> bool,
+        takes: fn(&str, &[u8]) -> bool,
+    ) -> Self {
         let mut seen: HashSet<&str> = HashSet::new();
         let refused = pages
             .iter()
@@ -302,7 +325,7 @@ impl<'a> Without<'a> {
             .filter(|element| include(element))
             .filter_map(|element| element.image.as_ref())
             .filter(|image| seen.insert(image.hash.as_str()))
-            .filter(|image| blobs.get(&image.hash).is_some_and(|bytes| !writer_takes(&image.mime, &bytes)))
+            .filter(|image| blobs.get(&image.hash).is_some_and(|bytes| !takes(&image.mime, &bytes)))
             .map(|image| image.hash.clone())
             .collect();
         Self { inner: blobs, refused }

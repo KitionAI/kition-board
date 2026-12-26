@@ -1,7 +1,8 @@
 //! What an export, a print and an agent's look say of a picture they could not draw (case
 //! `regressions/issue-export-missing-pictures`): the engine draws a picture with the bytes it was
 //! given and an empty box without them, so the answer names the pictures drawn as empty boxes. One
-//! picture the PDF writer cannot read is left out alone, and the others stay.
+//! picture the PDF writer cannot read is left out alone, and the others stay. A picture the raster cannot
+//! read is an empty box in a PNG, an SVG and a preview too (case `regressions/issue-export-broken-picture`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use base64::Engine as _;
@@ -114,6 +115,43 @@ fn a_picture_the_pdf_writer_cannot_read_is_left_out_alone() {
         assert_eq!(images_in(&answer), whole, "{command} {params}: the other picture stays");
         let note = answer["note"].as_str().unwrap();
         assert_eq!(note, "1 picture is drawn as an empty box, because its data is not here or cannot be read: one without a name.");
+    }
+}
+
+/// The raster leaves out what it cannot read, so the picture's place was blank and nothing said so.
+#[test]
+fn a_picture_that_cannot_be_read_is_an_empty_box_wherever_it_is_drawn() {
+    let looks = [("file.export", json!({ "format": "png" })), ("file.export", json!({ "format": "svg" })), ("file.render", json!({}))];
+    let shown = |answer: &Value| answer.get("base64").or(answer.get("png")).unwrap().as_str().unwrap().to_owned();
+    // Its size reads and its pixels do not; nothing of it reads.
+    for (broken, mime, name) in [(cut_gif(), "image/gif", "cut.gif"), (b"\x89PNG\r\n\x1a\n not a picture".to_vec(), "image/png", "broken.png")] {
+        let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+        let logo = png();
+        assert!(doc.add_picture(&reference(&logo), &logo).unwrap());
+        picture(&mut doc, &logo, "image/png", Some("logo.png"), 0.0);
+        picture(&mut doc, &broken, mime, Some(name), 200.0);
+        let absent = looks.clone().map(|(command, params)| run(&mut doc, command, params));
+        assert!(doc.add_picture(&reference(&broken), &broken).unwrap());
+        for ((command, params), absent) in looks.clone().into_iter().zip(absent) {
+            let answer = run(&mut doc, command, params.clone());
+            let note = answer["note"].as_str().unwrap_or_else(|| panic!("{command} {params} says nothing of {name}"));
+            assert_eq!(note, format!("1 picture is drawn as an empty box, because its data is not here or cannot be read: \"{name}\"."));
+            assert!(shown(&answer) == shown(&absent), "{command} {params}: {name} is drawn as one whose data is not here");
+        }
+    }
+}
+
+/// Nothing of a picture that is clear all over shows, and it is not a broken one.
+#[test]
+fn a_clear_picture_is_no_broken_one() {
+    let clear = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAC0lEQVR4nGNgQAcAABIAAXfx+gAAAAAASUVORK5CYII=";
+    let clear = base64::engine::general_purpose::STANDARD.decode(clear).unwrap();
+    let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+    picture(&mut doc, &clear, "image/png", Some("clear.png"), 0.0);
+    assert!(doc.add_picture(&reference(&clear), &clear).unwrap());
+    for (command, params) in [("file.export", json!({ "format": "png" })), ("file.export", json!({ "format": "svg" })), ("file.render", json!({}))] {
+        let answer = run(&mut doc, command, params);
+        assert!(answer.get("note").is_none(), "{}", answer["note"]);
     }
 }
 
