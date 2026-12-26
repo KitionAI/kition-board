@@ -3,8 +3,7 @@
  * kind takes (the engine's `crates/engine/model/src/fields.rs`, for the styles the editor gives new
  * elements), and the engine's `element.getStyle` answer.
  *
- * Ported from Kition's `packages/board-editor/src/lib/whiteboardStyle.ts` (the token, fill, dash
- * and size lists, `DEFAULT_WHITEBOARD_STYLE`); the colours behind the tokens come from the engine.
+ * The colours behind the tokens come from the engine.
  */
 import type { Kind } from './model'
 

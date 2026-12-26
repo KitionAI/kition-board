@@ -4,8 +4,7 @@
  * The editor reads geometry, hierarchy and culling bounds here and never writes the KDM state:
  * every change is an engine command.
  *
- * The read side of Kition's `packages/board-editor/src/kdm/boardKdmRead.ts`, for the board schema and the
- * rules of `crates/kdm/kdm-model/src/view.rs`.
+ * The reading rules are those of `crates/kdm/kdm-model/src/view.rs`.
  */
 import type { KdmState } from '@kition/sdk/kdm'
 import { rect, rectOfPoints, rotatedBounds, union, type Point, type Rect } from './geometry'

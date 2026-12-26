@@ -3,9 +3,6 @@
  * shapes with `shapeStyle: mindNode`; a connector bound from one node to another makes the second
  * the first's child (the first such parent in page order); a collapsed node that is not a root
  * hides what is below it. And where the quick controls of a selected node go.
- *
- * Ported from Kition's `packages/board-editor/src/lib/whiteboardMindMap.ts` and
- * `lib/whiteboardMindMapControls.ts`.
  */
 import type { Point, Rect } from './geometry'
 import type { BoardElement, BoardView } from './model'

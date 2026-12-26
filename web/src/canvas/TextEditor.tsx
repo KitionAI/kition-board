@@ -8,8 +8,10 @@
  * does not grow). An auto-width text grows to the right and wraps only at line breaks. While the box
  * is open the element's own text is hidden and its outline and fill stay (`ElementLayer.setEditing`).
  *
- * Typing stays local; Enter (without Shift), Escape or leaving the box commits once (Escape commits:
- * what was typed is kept, and one Undo takes it back). An Enter or an
+ * In a live-editing session each change is written as it is typed (`publish`, once a composition
+ * ends), so the others see the text grow; elsewhere, and for a connector's label in any session,
+ * typing stays in the box until it commits. Enter (without Shift), Escape or leaving the box commits
+ * once (Escape commits: what was typed is kept, and one Undo takes it back). An Enter or an
  * Escape that belongs to an input method's composition never commits (`composingEnter`); the text being composed is drawn in the box like any other.
  *
  * Over a shape's label or a text (not a Markdown one), a bar floats above the element, outside it
@@ -29,8 +31,6 @@
  * The bar's controls are Tessera's (`IconButton`, with the colour under its icon for the colour,
  * `ColorGrid`, `TextInput`, `BarSeparator`); the `<textarea>` stays the page's own: it is part of
  * the canvas, laid over the element in the engine's geometry (no Tessera field draws text there).
- *
- * Ported from Kition's `packages/board-editor/src/components/WhiteboardTextEditor.tsx`.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { BarSeparator, ColorGrid, IconButton, TextInput, type KitPresenceRange, isMac } from '@kition/sdk/editor'

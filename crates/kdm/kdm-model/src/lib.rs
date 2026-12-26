@@ -13,8 +13,6 @@
 //! - [`pictures`]: the picture bytes the editor hands the engine to draw with, in this session only.
 //! - [`file`]: the `.kboard` file as the document's content (no history): open, save, and take a file into a KDM state that holds its history (2.3).
 //! - [`outline`]: the polygon shapes' outlines, as fractions of the element's box.
-//!
-//! Ported from Kition's `packages/board-editor/src/kdm` and `packages/board-kit/src/engine`.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};

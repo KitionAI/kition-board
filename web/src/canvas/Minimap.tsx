@@ -3,8 +3,6 @@
  * once per change into a small canvas and kept, with the view's rectangle over it. A per-element
  * SVG minimap costs 20–28 ms per commit at 5,000 elements, so it is a cached raster.
  * A click centres the view there.
- *
- * Replaces Kition's `packages/board-editor/src/components/WhiteboardMinimap.tsx`.
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { Viewport } from '../board/layer'

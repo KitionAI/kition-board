@@ -1,7 +1,5 @@
 //! Arrange commands: `arrange.align`, `arrange.distribute`, `layout.stack`. Each moves whole
 //! selection roots (with what is inside them) and keeps bound connector ends current.
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/boardLayout.ts`.
 
 use kition_board_kdm::{BoardModel, Rect};
 use kition_kit::kdm::{ObjectId, Tx};

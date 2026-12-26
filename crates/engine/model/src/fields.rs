@@ -1,9 +1,6 @@
 //! Which fields each kind of element uses (design note 1.2), and the values a command accepts for
 //! them: colours as `kdm.Color` (one of nine named colours or an RGB colour), style enums, the 44
 //! shapes.
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/whiteboardTypes.ts`, `whiteboardStyle.ts`
-//! and `boardElementDefinitions.ts`.
 
 use kition_board_kdm::{Kind, Point, Size};
 use serde_json::{Value, json};

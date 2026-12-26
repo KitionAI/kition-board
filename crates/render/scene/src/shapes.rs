@@ -2,10 +2,7 @@
 //! corner, `w` × `h`, unrotated). The polygons' outlines come from one table,
 //! `kition_board_kdm::outline`.
 //!
-//! The first 18 are ported from Kition's `packages/board-editor/src/components/WhiteboardShapeBody.tsx`
-//! (`WhiteboardShapeGeometry`, `createStarPoints`, `createCloudPath`, `createHeartPath`) and the
-//! shape definitions of `boardElementDefinitions.ts`; the flowchart shapes follow the ISO 5807
-//! symbols.
+//! The flowchart shapes follow the ISO 5807 symbols.
 
 use kition_board_kdm::Rect;
 

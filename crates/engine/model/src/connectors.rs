@@ -2,10 +2,6 @@
 //! and its position, the bends, and the route a connector would take without writing it
 //! (`connector.getRoute`, drawn by the binding with the scene's own connector drawing). Bound ends are written with the point derived from the target in
 //! the same transaction (design note 1.4, gap 14).
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/boardBindingEngine.ts`
-//! (`getBoardConnectorAnchor`, `getBoardConnectorAnchorAt`) and the `connector.add` and
-//! `connector.update-terminal` commands of `boardCommands.ts`.
 
 use kition_board_kdm::geometry::{anchor_side, nearest_edge_anchor};
 use kition_board_kdm::outline::outline_point;

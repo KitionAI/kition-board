@@ -1,9 +1,6 @@
 //! One `Element` object as the view holds it (board design note 1.1–1.2): its kind, its coupled
 //! geometry registers parsed (`position`, `size`, `start`, `end`, `points`, `waypoints`), its text,
 //! and every other register as stored.
-//!
-//! Ported from Kition's `packages/board-editor/src/kdm/boardKdmRead.ts` (`elementFromFields`,
-//! `bindingsOf`), for the board schema.
 
 use std::collections::BTreeMap;
 

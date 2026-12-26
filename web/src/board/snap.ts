@@ -1,9 +1,6 @@
 /**
  * Snapping a moved selection or a resize handle to the edges, centres and equal gaps of the boxes
  * around it.
- *
- * Ported from Kition's `packages/board-editor/src/lib/boardSnapManager.ts`. It works on boxes
- * (`Rect`) instead of v1 elements.
  */
 import type { Point, Rect } from './geometry'
 

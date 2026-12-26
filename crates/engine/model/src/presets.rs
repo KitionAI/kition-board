@@ -2,10 +2,8 @@
 //! chart, a roadmap, a kanban board, a retrospective and a storyboard) placed around a point of a
 //! page as one transaction, through the clipboard's paste (references inside the preset kept).
 //!
-//! Ported from the six structures and their builder of Kition's earlier board editor
-//! (`packages/board-editor`) and their English texts (Kition's `en-US` workspace strings): a
-//! board's content is never localised. Frames and groups are kinds now, so the preset's outer
-//! frame is a `frame` element.
+//! A board's content is never localised: the presets' texts are English. A preset's outer frame is a
+//! `frame` element.
 
 use std::collections::HashMap;
 

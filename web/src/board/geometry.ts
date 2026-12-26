@@ -3,9 +3,6 @@
  * centre, and the derived point of a bound connector end. These are the Rust rules of
  * `crates/kdm/kdm-model/src/geometry.rs` (design note 1.4) in TypeScript, for the page view;
  * `web/tests/flow.mjs` checks the page's derived ends against the engine's.
- *
- * Ported from Kition's `packages/board-editor/src/lib/whiteboardGeometry.ts` and
- * `boardBindingEngine.ts`.
  */
 
 export type Point = { x: number; y: number }

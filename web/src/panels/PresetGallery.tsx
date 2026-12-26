@@ -3,8 +3,7 @@
  * chart, a roadmap, a kanban board, a retrospective and a storyboard), placed in the middle of the
  * view, one undo step.
  *
- * Ported from the gallery of Kition's earlier board editor (`packages/board-editor`). The cards are Tessera's `Gallery` (`cell="card"`), each a button that
- * places its preset.
+ * The cards are Tessera's `Gallery` (`cell="card"`), each a button that places its preset.
  */
 import { CalendarRangeIcon as CalendarRange, ClipboardListIcon as ClipboardList, Columns3Icon as Columns3, GitBranchIcon as GitBranch, NetworkIcon as Network, PresentationIcon as Presentation, type IconComponent } from '@kition/tessera/icons/react'
 import { Button, Dialog, ICON_STROKE, useKitEditor } from '@kition/sdk/editor'

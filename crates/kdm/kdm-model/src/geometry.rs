@@ -1,10 +1,6 @@
 //! Board geometry in board units (1 unit = 1 CSS pixel at 100%): points, sizes, boxes, rotation
 //! about a box centre, and an anchor's point on a box (a bound connector end is derived from it on
 //! the target's outline: `outline::outline_point`, design note 1.4).
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/boardBindingEngine.ts`
-//! (`getBoardConnectorAnchor`, `resolveBoardConnectorAnchor`) and `whiteboardGeometry.ts`
-//! (`rotateWhiteboardPoint`).
 
 use serde_json::{Value, json};
 

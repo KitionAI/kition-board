@@ -31,8 +31,8 @@
 //! so there is nothing to compare a target with. `board.dangling-binding` reports the
 //! current state and, through [`check_opened`], the ends a file had dangling that opening detached.
 //!
-//! The flow-chart rules (`missing-label`, `disconnected-node`, `outside-frame`, `overlapping-label`)
-//! port Kition's `packages/board-editor/src/lib/whiteboardLint.ts`.
+//! The flow-chart rules are `missing-label`, `disconnected-node`, `outside-frame` and
+//! `overlapping-label`.
 
 use std::collections::{HashMap, HashSet};
 

@@ -1,9 +1,6 @@
 /**
  * The selected mind-map node's controls in the side panel: where the map grows, a branch or a
  * sibling, and collapsing what is below. Each is one engine command.
- *
- * Ported from the mind-map part of Kition's `packages/board-editor/src/components/WhiteboardSelectionToolbar.tsx`
- * (the direction menu) and the actions of `hooks/useWhiteboardMindMapActions.ts`.
  */
 import { ArrowDownIcon as ArrowDown, ArrowLeftIcon as ArrowLeft, ArrowLeftRightIcon as ArrowLeftRight, ArrowRightIcon as ArrowRight, ChevronsDownUpIcon as ChevronsDownUp, ChevronsUpDownIcon as ChevronsUpDown, GitBranchPlusIcon as GitBranchPlus, ListPlusIcon as ListPlus } from '@kition/tessera/icons/react'
 import { PanelSection, RibbonButton, Segmented, useKitEditor } from '@kition/sdk/editor'

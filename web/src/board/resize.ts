@@ -4,9 +4,7 @@
  * change when the handle is let go (`element.resize { id, frame }` or `{ ids, frame }`); the preview
  * only transforms the cached fragments, the way the engine will map them.
  *
- * Ported from Kition's `packages/board-editor/src/lib/whiteboardGeometry.ts` (`getResizedBounds`,
- * `resizeWhiteboardElements`, `resizeWhiteboardElement`); the rotated box keeping its opposite
- * handle in place is new.
+ * A rotated box keeps its opposite handle in place.
  */
 import { center, rotate, type Point, type Rect } from './geometry'
 import type { Override } from './layer'

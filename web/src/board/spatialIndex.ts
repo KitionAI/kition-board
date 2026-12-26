@@ -2,8 +2,7 @@
  * A grid of 512-unit cells over the board, for culling and hit candidates: which elements' boxes
  * meet an area, back to front.
  *
- * Ported from Kition's `packages/board-editor/src/lib/boardSpatialIndex.ts`. Entries are ids with a
- * box (the page view's bounds), not v1 elements.
+ * Entries are ids with a box (the page view's bounds).
  */
 import { intersects, type Point, type Rect } from './geometry'
 

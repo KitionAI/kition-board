@@ -1,8 +1,5 @@
 //! Page commands: `page.add`, `page.rename`, `page.duplicate`, `page.delete`, `page.move`.
 //! (`page.activate` is view state, kept by the document.)
-//!
-//! Ported from the page commands of Kition's `packages/board-editor/src/lib/boardCommands.ts`
-//! (`page.reorder` becomes `page.move`).
 
 use kition_board_kdm::{BoardModel, PAGE, root_id};
 use kition_kit::kdm::{ObjectId, Tx};

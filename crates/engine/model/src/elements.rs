@@ -1,9 +1,5 @@
 //! Element commands (design note 5.1): create, update, delete, move, resize, rotate, style, text,
 //! marks, duplicate, reorder, lock, group and ungroup, frames, strokes.
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/boardCommands.ts`, `boardHierarchy.ts`,
-//! `whiteboardGeometry.ts` (`resizeWhiteboardElements`, `rotateWhiteboardElements`) and the agent
-//! operations of `whiteboardAgentPatch.ts`.
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};

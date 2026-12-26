@@ -18,10 +18,6 @@
 //! | V9 | a `group` without children | delete it |
 //!
 //! A live `Page` object no list names is a deleted page (its elements go by V2).
-//!
-//! Ported from the four repairs Kition's convergence suite found in `packages/board-editor`
-//! (`repairBoardPlacements` in `boardKdmWrite.ts`, the orphan and parent repairs in
-//! `boardStore.ts`, `repairBoardBindingRecords` in `boardBindingEngine.ts`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

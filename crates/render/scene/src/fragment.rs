@@ -1,12 +1,9 @@
 //! One element as an SVG fragment (design note 4.2): boxed kinds in their local frame (origin at
 //! `position`, unrotated, the editor places them), strokes and connectors in world coordinates.
 //!
-//! Ported from Kition's `packages/board-editor/src/components/WhiteboardShapeBody.tsx`,
-//! `WhiteboardElementRenderer.tsx` and the arrowhead markers of `WhiteboardCanvas.tsx`. Changes:
-//! text laid out by the engine with real font metrics (one `tspan` per line with explicit `x` and
-//! `y`), arrowheads drawn as paths (a fragment needs no page `<defs>`), line weights in board units
-//! (no `non-scaling-stroke`, so the editor, the raster and exports draw the same widths), new kinds
-//! (frame, card, group) and pictures (assets the host keeps).
+//! Text is laid out by the engine with real font metrics (one `tspan` per line with explicit `x` and
+//! `y`), arrowheads are paths (a fragment needs no page `<defs>`), line weights are in board units (no
+//! `non-scaling-stroke`, so the editor, the raster and exports draw the same widths).
 
 use kition_board_kdm::{BoardModel, Element, Kind, Point, Rect};
 use kition_board_text::{Family, LABEL_SIZE, Line, REGULAR, RichLine, SEMIBOLD, Style, TEXT_SIZE, layout, layout_rich, width};

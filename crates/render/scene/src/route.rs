@@ -1,10 +1,7 @@
 //! Connector routes (straight, elbow, curved, mind-map branch) and freehand paths, in world
 //! coordinates.
 //!
-//! Ported from Kition's `packages/board-editor/src/lib/whiteboardGeometry.ts`
-//! (`getWhiteboardConnectorPath`, `getRoundedOrthogonalPath`, `getWhiteboardMindMapBranchPath`,
-//! `whiteboardPointsToPath`). New: routes through `waypoints`, and the tangents arrowheads are
-//! drawn along.
+//! A route goes through its connector's `waypoints` and gives the tangents arrowheads are drawn along.
 
 use kition_board_kdm::Point;
 

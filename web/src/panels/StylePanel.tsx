@@ -15,8 +15,6 @@
  * controls are Tessera's (`ColorGrid` with a `SwatchButton` opening a `ColorPicker` as its last
  * cell, `Segmented`, `Slider`, `NumberField`, `Select`); the swatches' colours come from the
  * engine's palette. The layout is app.css's "style panel" block.
- *
- * Ported from Kition's `packages/board-editor/src/components/WhiteboardStylePanel.tsx`.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { BanIcon as Ban, CornerDownRightIcon as CornerDownRight, DashDashedIcon as DashDashed, DashDottedIcon as DashDotted, DashSolidIcon as DashSolid, Grid3x3Icon as Grid3X3, MinusIcon as Minus, MoveUpRightIcon as MoveUpRight, PlusIcon as Plus, SplineIcon as Spline, SquareIcon as Square, SunMediumIcon as SunMedium, TextAlignCenterIcon as TextAlignCenter, TextAlignEndIcon as TextAlignEnd, TextAlignStartIcon as TextAlignStart } from '@kition/tessera/icons/react'

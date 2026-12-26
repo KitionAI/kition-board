@@ -2,12 +2,6 @@
 //! `mindmap.collapse`, `mindmap.setDirection`, `mindmap.move` and `layout.mindmap`. Each one lays the whole map
 //! out again in the same transaction (one undo step): nodes placed in columns (or rows, growing
 //! down), branches bound to the facing sides of their nodes and drawn as mind-map curves.
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/whiteboardMindMap.ts`
-//! (`getWhiteboardMindMapGraph`, `layoutWhiteboardMindMap`, `getWhiteboardMindMapNodePlacement`,
-//! `getWhiteboardMindMapBranchSide`) and `hooks/useWhiteboardMindMapActions.ts` (`addMindMapNode`,
-//! `toggleMindMapCollapsed`, `setMindMapDirection`, `updateMindMapConnectorTerminals`) as engine
-//! commands.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 

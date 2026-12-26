@@ -7,9 +7,6 @@
 //! when that element is on the destination page, and frees the end otherwise. A picture travels
 //! as its asset reference (`kition-asset:<sha256>`): the bytes are the host's, kept once for the
 //! whole workspace, so a picture copied on one board shows on another.
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/boardClipboard.ts` and `boardHierarchy.ts`
-//! (`cloneBoardElementTrees`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 

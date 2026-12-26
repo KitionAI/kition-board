@@ -13,12 +13,6 @@
  * when it ends, one engine command makes the change, one undo step. The gesture's preview stays
  * until that command's change has arrived through the page KDM state, and goes in the same frame its
  * result is shown (no flicker).
- *
- * Ported from Kition's `packages/board-editor/src/components/WhiteboardCanvas.tsx`,
- * `WhiteboardSelectionOverlay.tsx`, `hooks/useWhiteboardInteractionMachine.ts`,
- * `useWhiteboardCamera.ts`, `useWhiteboardKeyboard.ts` and `lib/boardInteractionMachine.ts`,
- * `whiteboardConnectionHandles.ts` and `WhiteboardMindMapQuickControls.tsx`.
- * Not ported: v1's selection toolbar (the selection bar is new) and agent previews.
  */
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type Ref } from 'react'
 import { flushSync } from 'react-dom'

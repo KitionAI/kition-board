@@ -3,10 +3,6 @@
  * connector, pen, highlighter and eraser in one slot, frame, and picture. The shape tool is one rail
  * button: a click on it opens the shape picker beside the rail (`panels/ShapeLibrary.tsx`, all 44
  * shapes in the engine's groups), and the button shows the shape it draws next.
- *
- * Ported from Kition's `packages/board-editor/src/components/WhiteboardToolbar.tsx` (`TOOLS`, the
- * shape button and its palette, the picture button) and `WhiteboardShapePalette.tsx`
- * (`WHITEBOARD_PALETTE_SHAPE_TYPES`), on kit-editor's `ToolRail` instead of a floating bar.
  */
 import { ArrowDownIcon as ArrowDown, ArrowLeftIcon as ArrowLeft, ArrowRightIcon as ArrowRight, ArrowUpIcon as ArrowUp, CheckIcon as Check, CircleIcon as Circle, CloudIcon as Cloud, DiamondIcon as Diamond, EraserIcon as Eraser, FileSymlinkIcon as FileSymlink, FrameIcon as Frame, HandIcon as Hand, HeartIcon as Heart, HexagonIcon as Hexagon, HighlighterIcon as Highlighter, ImageIcon, Link2Icon as Link2, MinusIcon as Minus, MousePointer2Icon as MousePointer2, MoveUpRightIcon as MoveUpRight, NetworkIcon as Network, ParallelogramIcon as Parallelogram, PencilIcon as Pencil, PillIcon as Pill, SquareIcon as Square, SquareCheckIcon as SquareCheck, SquareXIcon as SquareX, StarIcon as Star, StickyNoteIcon as StickyNote, TriangleIcon as Triangle, TypeIcon as Type, type IconComponent } from '@kition/tessera/icons/react'
 

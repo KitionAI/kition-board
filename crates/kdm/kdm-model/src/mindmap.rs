@@ -5,9 +5,6 @@
 //! and whose end is bound to another makes the second the first's child; a node keeps the first
 //! such parent in page order. A collapsed node (`mindMapCollapsed`) that is not a root hides its
 //! descendants and the branches to them.
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/whiteboardMindMap.ts`
-//! (`buildWhiteboardMindMapTopology`, `getWhiteboardMindMapPresentation`), for the board schema.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 

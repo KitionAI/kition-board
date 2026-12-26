@@ -1,11 +1,6 @@
 //! Building blocks the commands share: list placement, selection roots and subtrees, geometry as
 //! the transaction holds it, translation, deletion, and keeping bound connector ends current
 //! (design note 1.4: commands write the freshly derived point, so raw readers see a near value).
-//!
-//! Ported from Kition's `packages/board-editor/src/lib/boardHierarchy.ts`
-//! (`getBoardSelectionRootIds`, `getBoardElementsWithDescendants`), `boardBindingEngine.ts`
-//! (`syncBoardConnectorBindings`, `removeBoardConnectorBindings`) and `whiteboardGeometry.ts`
-//! (`translateWhiteboardElement`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 

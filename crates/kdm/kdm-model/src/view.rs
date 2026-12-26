@@ -2,7 +2,7 @@
 //! with the elements it shows, in order; bound connector ends derived from their targets (design
 //! note 1.4).
 //!
-//! **Reading rules** (as Kition's `boardKdmRead.ts` `boardLayout`): pages in the root's `pages`
+//! **Reading rules**: pages in the root's `pages`
 //! order, each live `Page` once; on each page, the live `Element`s of its `elements` list in order,
 //! each element only where it is listed first (an element a merge left in two lists shows once).
 //! Dangling and duplicate entries are not shown; the repair (`validate`) removes them.
@@ -11,9 +11,6 @@
 //! those elements in place and keeps the pages; anything else (the root, a page, a new, deleted or
 //! hidden element) re-reads the lists. Indexes of each element's children and of the connectors
 //! bound to it keep hierarchy and binding lookups off the page's full element list.
-//!
-//! Ported from Kition's `packages/board-editor/src/kdm/boardKdmRead.ts` (`boardLayout`,
-//! `readBoardView`, `refreshBoardView`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
