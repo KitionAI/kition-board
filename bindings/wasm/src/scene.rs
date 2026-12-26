@@ -457,7 +457,7 @@ impl BoardDocument {
         let Some(pages) = pages else {
             return Ok(json!({ "pages": null, "pictures": self.wanted_pictures() }));
         };
-        let frame = params.get("frame").and_then(Value::as_str).map(|id| ObjectId::from_string(id)).filter(|id| model.element(id).is_some());
+        let frame = params.get("frame").and_then(Value::as_str).map(ObjectId::from_string).filter(|id| model.element(id).is_some());
         let inside: Option<std::collections::HashSet<ObjectId>> = frame.map(|frame| model.with_descendants(&frame).into_iter().collect());
         let mut pictures = std::collections::BTreeSet::new();
         for page in &pages {
