@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-missing-glyphs
+feature: board.text
+intent: >-
+  A character no font of the kit has (an emoji, Arabic, Hindi) is reported by board_check as
+  board.missing-glyphs, on its element, each character once with its code point, whatever draws it:
+  a shape, a text, a frame's title or a card's heading. What the fonts have and what draws nothing
+  are not reported. The marks of a Markdown task list are characters the fonts have. Before, a
+  preview or an export showed an empty box for each and the check said nothing.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a board with Arabic, Hindi and emoji exported as PNG"
+  license: owned
+input: ["repo:conformance/check-missing-glyphs.kboard"]
+steps:
+  - cargo-test: { package: kition-board-kit, test: missing_glyphs }
+  - cargo-test: { package: kition-board-text, filter: a_tasks_mark_is_a_character_the_kits_fonts_have }
+  - cargo-test: { package: kition-board, test: agent_ready }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

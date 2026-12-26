@@ -474,7 +474,7 @@ The parameter schemas in `crates/engine/model/src/spec.rs` are the reference; th
 
 From the manifest's `agent: { prefix: "board", tools: "document" }`: `board_inspect`, `board_commands`, `board_run`, `board_query`, `board_batch`, `board_check`, plus `board_create`, `board_export` (KHP-0004 A41) and the draft tools (`drafts: true`, A35). `board_inspect` reports the board's pages, frames and element counts; `preview: true` (A39, AX7) adds the engine's `render` of the page or a target. `board_query` follows the object model (`objectModel: true`) and `board_batch` runs the KDM batch (AX4). The agent's guide is `agent/guide.md`.
 
-### 5.3 `board_check`: 12 codes
+### 5.3 `board_check`: 13 codes
 
 Each code has a synthetic trigger file in `conformance/` and an entry in the package's `agent/checks.json` (KHP-0004 A38, AX6); errors first (A21–A23).
 
@@ -484,6 +484,7 @@ Each code has a synthetic trigger file in `conformance/` and an entry in the pac
 | `board.image-no-asset` | error | image | — |
 | `board.dangling-binding` | error | connector | `connector.bind`, without `to`: what the end should reach |
 | `board.label-overflow` | warning | element | — |
+| `board.missing-glyphs` | warning | element | — |
 | `board.overlapping-label` | warning | element | `layout.stack` |
 | `board.overlap` | warning | element | `layout.stack` |
 | `board.disconnected-node` | warning | element | — |
@@ -494,6 +495,8 @@ Each code has a synthetic trigger file in `conformance/` and an entry in the pac
 | `board.invalid-value` | warning | element | — |
 
 A fix is a step to run as it is. Where the author has to choose (what a node connects to, which file a card shows), there is none, and the message or the guide says what to do; the two that leave a value to give are marked.
+
+`board.missing-glyphs` names the characters of an element's text (a card's heading and address too) that none of the kit's three fonts has: the editor's page may find them in a font of the computer, but what the engine draws (previews, thumbnails, exports) shows an empty box for each. The kit takes no fonts of the computer.
 
 `board.invalid-value` is the SDK's: a stored value the schema does not allow, on its object at the path of its field. `board.card-target-missing` follows 3.3 (only when the reader knows). `board.dangling-binding` reports the current state and the ends a file had dangling that opening detached.
 

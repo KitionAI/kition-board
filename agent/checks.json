@@ -31,6 +31,12 @@
     "overflow": "text"
   },
   {
+    "code": "board.missing-glyphs",
+    "severity": "warning",
+    "summary": "A text has characters no font of the kit has (an emoji, Arabic, Hindi), so a preview or an export shows an empty box for each.",
+    "fixture": "check-missing-glyphs.kboard"
+  },
+  {
     "code": "board.overlapping-label",
     "severity": "warning",
     "summary": "Two text elements overlap.",

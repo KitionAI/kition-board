@@ -198,6 +198,8 @@ the target as it is draws that element on its page.
   elements, or move the node with `element.transform`.
 - `board.label-overflow`: a label does not fit its box. Shorten it, or give the shape a larger
   `frame`.
+- `board.missing-glyphs`: a text has characters no font of the kit has (an emoji, Arabic, Hindi), each an
+  empty box in a preview or an export. The message names them: write the text without them.
 - `board.dangling-binding`: a connector end names an element that is gone. The `fix` is
   `connector.bind {id, end}`: add `to`, what the end should reach (`{element}`).
 - `board.missing-label`: a node has no label. The `fix` is `element.setText {id}`: add its `text`.

@@ -1,6 +1,6 @@
 [package]
 name = "kition-board-check"
-description = "The Board kit's check (board_check): twelve diagnostic codes for broken references, missing pictures, overflowing labels and flow-chart problems."
+description = "The Board kit's check (board_check): thirteen diagnostic codes for broken references, missing pictures, overflowing labels, characters no font has and flow-chart problems."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

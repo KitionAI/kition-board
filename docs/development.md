@@ -35,7 +35,7 @@ that was not there before.
 | `kit.json` | The kit manifest (KHP 202612 and Kition platform fields) |
 | `crates/kdm/kdm-model` | `kition-board-kdm`: the schema, the materialised view, validation and repair, the file as a KDM state |
 | `crates/engine/model` | `kition-board-model`: the commands, each one transaction with a parameter schema |
-| `crates/engine/check` | `kition-board-check`: `board_check`, twelve codes (catalogue: `agent/checks.json`, fixtures: `conformance/`) |
+| `crates/engine/check` | `kition-board-check`: `board_check`, thirteen codes (catalogue: `agent/checks.json`, fixtures: `conformance/`) |
 | `crates/render/scene` | `kition-board-scene`: every element as an SVG fragment (the editor draws these) and the same scene rasterised for `render` |
 | `crates/render/text` | `kition-board-text`: the package's fonts, line measurement and wrapping that match the browser |
 | `crates/formats/kboard` | `kition-board-kboard`: the `.kboard` format's parameters for kition-sdk's `kition-container` (the ZIP container, as bytes) |

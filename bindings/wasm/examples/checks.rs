@@ -222,6 +222,19 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             )?,
         ),
         (
+            "check-missing-glyphs.kboard",
+            board(
+                "Glyphs.kboard",
+                UNSIZED,
+                &Ids {
+                    doc: "01a2b253-ba32-7a7b-8a63-30b1f08bd6bd",
+                    pages: &["01a2b253-ba33-701c-aa5a-3ac5340f4ff5"],
+                    elements: &["01a2b253-ba34-7dba-8b28-56d40648f99b"],
+                },
+                |doc| Ok(vec![shape(doc, 0.0, 0.0, json!({ "text": "Launch \u{1F680}" }))?]),
+            )?,
+        ),
+        (
             "check-overlapping-label.kboard",
             board(
                 "Labels.kboard",

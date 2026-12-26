@@ -288,6 +288,32 @@ fn advance_em(fonts: &[Arc<Font>], ch: char, weight: u16, family: Family) -> f64
     if family == Family::Sans { measured.unwrap_or(estimated) } else { estimated }
 }
 
+/// Whether `ch` draws nothing by itself: a control, a space, a joiner, a direction mark, a variation
+/// selector or a tag.
+fn draws_nothing(ch: char) -> bool {
+    ch.is_control()
+        || ch.is_whitespace()
+        || matches!(ch, '\u{AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | '\u{E0000}'..='\u{E0FFF}')
+}
+
+/// The characters of `text` no registered face has a glyph for, each once, in order: where the engine
+/// draws them itself (a picture, an export) each is an empty box. A face whose file is still to come
+/// counts with the characters it has; with no face registered at all there is nothing to tell by, and
+/// none is reported.
+pub fn missing_characters(text: &str) -> Vec<char> {
+    let fonts = registry();
+    let mut missing = Vec::new();
+    if fonts.is_empty() {
+        return missing;
+    }
+    for ch in text.chars() {
+        if !draws_nothing(ch) && !missing.contains(&ch) && !fonts.iter().any(|font| font.has(ch)) {
+            missing.push(ch);
+        }
+    }
+    missing
+}
+
 fn registry() -> Vec<Arc<Font>> {
     FONTS.read().map(|fonts| fonts.clone()).unwrap_or_default()
 }

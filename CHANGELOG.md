@@ -12,6 +12,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - A card's caption of several lines is no longer cut off at the page's edge in an export.
 - A text box opened by a double-click or the Text tool has the keys as soon as it shows: letters typed at once went missing, and "Ideas" could be stored as "as".
 - Text is drawn as bars only where its letters are too small on screen to read. Every text was bars below 50% zoom, so a board shown whole looked as if its text had not loaded.
+- `board_check` names the characters no font of the kit has (an emoji, Arabic, Hindi) as `board.missing-glyphs`: a preview or an export shows an empty box for each, and nothing said so.
+- A Markdown task list is drawn with □ and ✓, which the kit's fonts have: an export showed the same empty box for a task done and one to do.
 
 ## 0.2.2026122601
 

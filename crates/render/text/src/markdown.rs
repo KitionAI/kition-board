@@ -71,7 +71,9 @@ fn block(line: &str) -> Paragraph {
     let pad = " ".repeat(indent.min(12));
     for bullet in ["- ", "* ", "+ "] {
         if let Some(rest) = trimmed.strip_prefix(bullet) {
-            let (mark, rest) = match rest.strip_prefix("[ ] ").map(|r| ("☐ ", r)).or_else(|| rest.strip_prefix("[x] ").map(|r| ("☑ ", r))) {
+            // The marks of a task are characters the kit's fonts have: ☐ and ☑ are in none of them, and an
+            // export drew the same empty box for a task done and one to do.
+            let (mark, rest) = match rest.strip_prefix("[ ] ").map(|r| ("□ ", r)).or_else(|| rest.strip_prefix("[x] ").map(|r| ("✓ ", r))) {
                 Some(task) => task,
                 None => ("• ", rest),
             };
@@ -204,6 +206,16 @@ mod tests {
         assert!(parsed[3].iter().any(|run| run.text == "ready" && run.mono));
         assert!(parsed[4].iter().all(|run| run.italic));
         assert!(parsed[6][0].mono);
+    }
+
+    /// A task done and one to do are told apart by characters the kit's own fonts have, so they are in
+    /// an export too.
+    #[test]
+    fn a_tasks_mark_is_a_character_the_kits_fonts_have() {
+        let parsed = parse("- [ ] To do\n- [x] Done");
+        let marks: Vec<char> = parsed.iter().filter_map(|paragraph| shown(paragraph).chars().next()).collect();
+        assert!(marks.len() == 2 && marks[0] != marks[1], "{marks:?}");
+        assert!(marks.iter().all(|mark| (0..3).any(|font| crate::package::covers(font, *mark))), "{marks:?}");
     }
 
     #[test]

@@ -492,22 +492,47 @@ fn placeholder(out: &mut String, w: f64, h: f64, surface: &str, options: &Option
 /// The size of a card's heading.
 const CARD_HEADING: f64 = 15.0;
 
-/// A card: its kind's badge, the target's name and path (or the link's title and address), and
-/// for table and board cards the slot the editor fills with the host's preview (design note 3).
-/// Answers the slot.
-fn card(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, options: &Options<'_>) -> Option<Rect> {
+/// What a card says besides its caption: its heading (its title, else the target's name or the link's
+/// host) and the line under it (the target's path or the link's address).
+fn card_words(element: &Element) -> (String, String) {
     let value = element.card.as_ref();
-    let kind = value.and_then(|card| card.get("kind")).and_then(Value::as_str).unwrap_or("file");
     let path = value.and_then(|card| card.get("target")).and_then(|target| target.get("path")).and_then(Value::as_str).unwrap_or_default();
     let url = value.and_then(|card| card.get("url")).and_then(Value::as_str).unwrap_or_default();
     let title = value.and_then(|card| card.get("title")).and_then(Value::as_str).filter(|title| !title.is_empty());
-    let (heading, detail) = if kind == "link" {
+    if value.and_then(|card| card.get("kind")).and_then(Value::as_str) == Some("link") {
         let host = url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or(url);
         (title.unwrap_or(host).to_owned(), url.to_owned())
     } else {
         let name = path.rsplit('/').next().unwrap_or(path);
         (title.unwrap_or(name).to_owned(), path.to_owned())
+    }
+}
+
+/// The characters `element` draws that no font of the kit has ([`kition_board_text::missing_characters`]):
+/// an empty box each in a picture or an export.
+pub fn missing_characters(element: &Element) -> Vec<char> {
+    let mut words = match element.kind {
+        Kind::Shape if !shapes::supports_label(text_of(element, "shapeKind").unwrap_or("rectangle")) => return Vec::new(),
+        Kind::Shape | Kind::Text => match element.styled_text() {
+            Some(paragraphs) => paragraphs.into_iter().flatten().map(|run| run.text).collect::<String>(),
+            None => element.text.clone(),
+        },
+        _ => element.text.clone(),
     };
+    if element.kind == Kind::Card {
+        let (heading, detail) = card_words(element);
+        words.push_str(&heading);
+        words.push_str(&detail);
+    }
+    kition_board_text::missing_characters(&words)
+}
+
+/// A card: its kind's badge, the target's name and path (or the link's title and address), and
+/// for table and board cards the slot the editor fills with the host's preview (design note 3).
+/// Answers the slot.
+fn card(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, options: &Options<'_>) -> Option<Rect> {
+    let kind = element.card.as_ref().and_then(|card| card.get("kind")).and_then(Value::as_str).unwrap_or("file");
+    let (heading, detail) = card_words(element);
     let low = options.lod == Lod::Low;
     let paint = paint_attrs(look, look.fill.as_deref(), 1.0);
     out.push_str(&format!(r#"<rect width="{}" height="{}" rx="12" {paint}/>"#, num(w), num(h)));

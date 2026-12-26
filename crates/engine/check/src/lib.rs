@@ -1,7 +1,7 @@
 //! `kition-board-check`: `board_check` (design note 5.3), what is wrong with a board, so an
 //! agent can check its own work and a host can show it (KHP 202612 A21, A38).
 //!
-//! Eleven codes, errors first. The catalogue with a trigger fixture per code is
+//! Twelve codes, errors first. The catalogue with a trigger fixture per code is
 //! `agent/checks.json`; the fixtures are in `conformance/`.
 //!
 //! A fix is a step to run as it is. Where a person or the agent has to choose (what a node connects
@@ -13,6 +13,7 @@
 //! | `board.image-no-asset` | error | — |
 //! | `board.dangling-binding` | error | `connector.bind`, without `to`: what the end should reach |
 //! | `board.label-overflow` | warning | — |
+//! | `board.missing-glyphs` | warning | — |
 //! | `board.overlapping-label` | warning | `layout.stack` |
 //! | `board.overlap` | warning | `layout.stack` |
 //! | `board.disconnected-node` | warning | — |
@@ -38,7 +39,7 @@ use std::collections::{HashMap, HashSet};
 
 use kition_board_kdm::geometry::segment_crosses;
 use kition_board_kdm::{BoardModel, DanglingEnd, Element, Kind, PageView, Rect};
-use kition_board_scene::fragment::{label_pad, shape_label};
+use kition_board_scene::fragment::{label_pad, missing_characters, shape_label};
 use kition_board_scene::shapes::label_box;
 use kition_kit::diagnostics::{Diagnostic, Fix, Severity, Target};
 use kition_kit::kdm::ObjectId;
@@ -134,6 +135,7 @@ fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Dia
             _ => {}
         }
         label_overflow(model, element, part, out);
+        missing_glyphs(element, part, out);
         if element.kind == Kind::Shape && matches!(text_of(element, "shapeStyle"), Some("flowNode" | "mindNode")) && element.text.trim().is_empty() {
             out.push(diagnostic(
                 "board.missing-label",
@@ -283,6 +285,34 @@ fn label_overflow(model: &BoardModel, element: &Element, part: &str, out: &mut V
             None,
         ));
     }
+}
+
+/// The most characters `board.missing-glyphs` names; the rest are counted.
+const NAMED: usize = 8;
+
+/// Characters of an element's text that no font of the kit has. The editor's page may find one on the
+/// computer; what the engine draws (a preview, a thumbnail, an export) has an empty box for each.
+fn missing_glyphs(element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
+    let missing = missing_characters(element);
+    if missing.is_empty() {
+        return;
+    }
+    let mut named: Vec<String> = missing.iter().take(NAMED).map(|ch| format!("{ch} (U+{:04X})", u32::from(*ch))).collect();
+    if missing.len() > NAMED {
+        named.push(format!("{} more", missing.len() - NAMED));
+    }
+    out.push(diagnostic(
+        "board.missing-glyphs",
+        Severity::Warning,
+        format!(
+            "The text of {} has characters no font of the kit has, so a preview or an export shows an empty box for each: {}. Write it without them.",
+            label(element),
+            named.join(", ")
+        ),
+        part,
+        element.id.as_str(),
+        None,
+    ));
 }
 
 /// The grid cells a box covers, or `None` when it covers too many.
