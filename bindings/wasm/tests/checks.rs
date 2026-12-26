@@ -80,20 +80,21 @@ fn the_sample_board_is_clean() {
     assert_eq!(found, Vec::<String>::new());
 }
 
-/// The fix of `board.dangling-binding` clears it: attaching the detached end again (or leaving
-/// the end free on purpose with `to: { point }`, which keeps it free) is what the check asks for.
+/// What `board.dangling-binding` says to do clears it: attaching the detached end again with
+/// `connector.bind` (or leaving the end free on purpose with `to: { point }`, which keeps it free).
 #[test]
 fn reattaching_a_detached_end_clears_the_dangling_binding() {
     let bytes = std::fs::read(repo().join("conformance/check-dangling-binding.kboard")).unwrap();
     let mut doc = BoardDocument::open("check-dangling-binding.kboard", &bytes).unwrap();
     let found = doc.check();
     let dangling = found.iter().find(|diagnostic| diagnostic.code == "board.dangling-binding").expect("reported after the repair");
-    let fix = dangling.fix.clone().unwrap();
-    let connector = fix.params.as_ref().unwrap()["id"].as_str().unwrap().to_owned();
+    assert!(dangling.fix.is_none(), "what the end should reach is the author's to say");
+    assert!(dangling.message.contains("connector.bind {id, end: \"end\", to}"), "{}", dangling.message);
+    let connector = dangling.target.object_id.as_ref().unwrap().as_str().unwrap().to_owned();
     let model = doc.model();
     let start = model.element(&kition_kit::kdm::ObjectId::from_string(&connector)).unwrap().start.clone().unwrap().binding.unwrap().target;
     let target = doc.active_page().unwrap().elements.iter().find(|id| id.as_str() != connector && **id != start).unwrap().as_str().to_owned();
-    doc.execute(&fix.command, serde_json::json!({ "id": connector, "end": "end", "to": { "element": target } })).unwrap();
+    doc.execute("connector.bind", serde_json::json!({ "id": connector, "end": "end", "to": { "element": target } })).unwrap();
     assert!(!doc.check().iter().any(|diagnostic| diagnostic.code == "board.dangling-binding"), "{:?}", doc.check());
 }
 

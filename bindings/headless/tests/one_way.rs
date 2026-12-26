@@ -207,12 +207,8 @@ async fn every_example_in_the_guide_runs_as_written() {
 
 // The check's fixes.
 
-/// The codes whose `fix` leaves the agent a value to give: the label's `text`, and `to`, what the
-/// connector's end should reach.
-const LEAVES_A_VALUE: [&str; 2] = ["board.missing-label", "board.dangling-binding"];
-
 /// A `fix` is a step an agent runs as it is: on each board of `conformance/` that triggers a code,
-/// the fix `board_check` answers, unchanged, clears what it was given for. A code the check cannot
+/// every fix `board_check` answers, unchanged, clears what it was given for. A code the check cannot
 /// write the whole step for has no `fix`; its message says what to do.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fix_the_check_gives_runs_as_it_is_and_clears_what_it_reports() {
@@ -231,7 +227,7 @@ async fn a_fix_the_check_gives_runs_as_it_is_and_clears_what_it_reports() {
         assert!(!found.is_empty(), "{board} reports its code");
         for diagnostic in &found {
             let code = diagnostic["code"].as_str().unwrap();
-            let Some(fix) = diagnostic.get("fix").filter(|fix| !fix.is_null() && !LEAVES_A_VALUE.contains(&code)) else { continue };
+            let Some(fix) = diagnostic.get("fix").filter(|fix| !fix.is_null()) else { continue };
             ws.kits.shutdown().await;
             ws.copy(board);
             if let Err(error) = ws.call("board_run", &json!({ "path": board, "steps": [fix] })).await {

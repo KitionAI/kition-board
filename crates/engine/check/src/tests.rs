@@ -77,7 +77,8 @@ fn flow_chart_rules() {
         .iter()
         .find(|found| found.code == "board.missing-label" && found.target.object_id.as_ref().and_then(|id| id.as_str()) == Some(c.as_str()))
         .unwrap();
-    assert_eq!(missing.fix.as_ref().unwrap().command, "element.setText");
+    assert!(missing.fix.is_none(), "the label is the author's to give");
+    assert!(missing.message.contains("element.setText {id, text}"), "the message says which command takes it: {}", missing.message);
     // The page it is on, by the id an agent reads and names in a command's `page` (the first page).
     let first = format!("page:{}", board.session.model().pages()[0].id.as_str());
     assert_eq!(missing.target.part.as_deref(), Some(first.as_str()));
@@ -135,7 +136,8 @@ fn connectors_through_nodes_and_dangling_bindings() {
     let dangling: Vec<&Diagnostic> = found.iter().filter(|found| found.code == "board.dangling-binding").collect();
     assert_eq!(dangling.len(), 1, "{found:?}");
     assert_eq!(found[0].code, "board.dangling-binding", "errors come first");
-    assert_eq!(dangling[0].fix.as_ref().unwrap().params.as_ref().unwrap()["end"], "end");
+    assert!(dangling[0].fix.is_none(), "what the end should reach is the author's to say");
+    assert!(dangling[0].message.contains("connector.bind {id, end: \"end\", to}"), "{}", dangling[0].message);
     let _ = middle;
 }
 
