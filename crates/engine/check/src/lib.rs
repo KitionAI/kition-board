@@ -4,20 +4,21 @@
 //! Twelve codes, errors first. The catalogue with a trigger fixture per code is
 //! `agent/checks.json`; the fixtures are in `conformance/`.
 //!
-//! A fix is a step to run as it is. Where a person or the agent has to choose (what a node connects
-//! to, which file a card shows), there is none, and the message or `agent/guide.md` says what to do.
+//! A fix is a step to run as it is. Where a person or the agent has to give a value (a node's label, what
+//! a connector's end reaches, which file a card shows), there is none, and the message or
+//! `agent/guide.md` says what to do.
 //!
 //! | Code | Severity | Fix |
 //! | --- | --- | --- |
 //! | `board.card-target-missing` | error | — |
 //! | `board.image-no-asset` | error | — |
-//! | `board.dangling-binding` | error | `connector.bind`, without `to`: what the end should reach |
+//! | `board.dangling-binding` | error | — |
 //! | `board.label-overflow` | warning | — |
 //! | `board.missing-glyphs` | warning | — |
 //! | `board.overlapping-label` | warning | `layout.stack` |
 //! | `board.overlap` | warning | `layout.stack` |
 //! | `board.disconnected-node` | warning | — |
-//! | `board.missing-label` | warning | `element.setText`, without `text`: the label |
+//! | `board.missing-label` | warning | — |
 //! | `board.outside-frame` | warning | `frame.fit` |
 //! | `board.connector-crosses-node` | info | — |
 //! | `board.empty-frame` | info | — |
@@ -140,10 +141,10 @@ fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Dia
             out.push(diagnostic(
                 "board.missing-label",
                 Severity::Warning,
-                "A flow-chart or mind-map node has no label.".to_owned(),
+                "A flow-chart or mind-map node has no label: write one with element.setText {id, text}.".to_owned(),
                 part,
                 id,
-                Some(("element.setText", json!({ "id": id }))),
+                None,
             ));
         }
         if is_flow_node(element) && flow_nodes > 1 && !connected.contains(id) {
@@ -180,10 +181,16 @@ fn dangling(end: &DanglingEnd, part: &str, verb: &str, after: &str) -> Diagnosti
     diagnostic(
         "board.dangling-binding",
         Severity::Error,
-        format!("The connector's {} {verb} {}, which is not an element on this page{after}.", end.terminal, end.target.as_str()),
+        format!(
+            "The connector's {} {verb} {}, which is not an element on this page{after}: attach it to an element with connector.bind {{id, end: \"{}\", to}}.",
+            end.terminal,
+            end.target.as_str(),
+            end.terminal
+        ),
         part,
         end.connector.as_str(),
-        Some(("connector.bind", json!({ "id": end.connector.as_str(), "end": end.terminal }))),
+        // What it should reach is the author's to say.
+        None,
     )
 }
 

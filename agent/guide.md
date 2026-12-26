@@ -200,9 +200,9 @@ the target as it is draws that element on its page.
   `frame`.
 - `board.missing-glyphs`: a text has characters no font of the kit has (an emoji, Arabic, Hindi), each an
   empty box in a preview or an export. The message names them: write the text without them.
-- `board.dangling-binding`: a connector end names an element that is gone. The `fix` is
-  `connector.bind {id, end}`: add `to`, what the end should reach (`{element}`).
-- `board.missing-label`: a node has no label. The `fix` is `element.setText {id}`: add its `text`.
+- `board.dangling-binding`: a connector end names an element that is gone.
+  `connector.bind {id, end, to}`, with `to` what the end should reach (`{element}`).
+- `board.missing-label`: a node has no label. `element.setText {id, text}`.
 - `board.card-target-missing`: a card's file is gone. `card.setTarget {id, file}`, or `edit.delete`.
 - `board.image-no-asset`: a picture is not there. `image.insert` it again, or `edit.delete`.
 - `board.empty-frame`: a frame holds nothing. Put elements in it, or `edit.delete`.

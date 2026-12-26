@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-check-fix-lacks-a-value
+feature: board.agent.recover
+intent: >-
+  A diagnostic whose repair needs a value only the author can give has no fix: a node without a label
+  (element.setText needs its text) and a connector end whose element is gone (connector.bind needs
+  what it should reach). The message names the command and the parameters to give, and giving them
+  clears it. Before, both had a fix without that parameter, which was refused when run as given.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: "the fixes of conformance/check-missing-label.kboard and check-dangling-binding.kboard run as given"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-check, filter: flow_chart_rules }
+  - cargo-test: { package: kition-board-check, filter: connectors_through_nodes_and_dangling_bindings }
+  - cargo-test: { package: kition-board-kit, test: checks, filter: reattaching_a_detached_end_clears_the_dangling_binding }
+  - cargo-test: { package: kition-board, test: one_way, filter: a_fix_the_check_gives_runs_as_it_is_and_clears_what_it_reports }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

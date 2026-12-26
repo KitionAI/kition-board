@@ -435,7 +435,7 @@ Conventions: every command has an id, title, menu path or none, shortcut or none
 | | `frame.fit` | `{ id }` | fix hint of `board.outside-frame` |
 | Strokes | `stroke.add` | `{ page, points, style? }` | |
 | Connectors | `connector.add` | `{ page, from: end, to: end, text?, connectorKind?, arrowheads?, waypoints? }`, `end` = `{ element, anchor? }` or `{ point }` | |
-| | `connector.bind` | `{ id, terminal: start \| end, to: end }` | fix hint of `board.dangling-binding` |
+| | `connector.bind` | `{ id, terminal: start \| end, to: end }` | what the message of `board.dangling-binding` names |
 | | `connector.setLabel` | `{ id, text, labelPosition? }` | |
 | | `connector.setWaypoints` | `{ id, waypoints }` | |
 | | `connector.getRoute` | `{ connectors: [{ id?, from?, to?, connectorKind?, startArrowhead?, endArrowhead?, labelPosition?, waypoints?, text?, style? }], move?: { ids, delta } }` → `{ connectors: [{ id?, points, path, start?, end?, heads, svg, box, text? }] }` | `mutates: false`; at most 500 connectors. Each entry is a new connector between `from` and `to` (resolved as `connector.add` resolves them) or a stored one (`id`) with what the entry gives replacing its fields (`from` or `to` alone is a `connector.bind` of that end); `move` takes elements (and what is inside them) as moved by `delta`, as `element.move` moves them. Answers each as the board would draw it after that command: the corners its route turns at, its path, its arrowheads (end, kind, tip, arrival direction, length, half width), its resolved ends, its SVG and box and its label's text frame, from the scene's own connector drawing (`fragment::connector_drawn`), so the editor's previews (4.3) are the line the command then leaves. Ends on elements must be on one page |
@@ -482,19 +482,19 @@ Each code has a synthetic trigger file in `conformance/` and an entry in the pac
 | --- | --- | --- | --- |
 | `board.card-target-missing` | error | card | — |
 | `board.image-no-asset` | error | image | — |
-| `board.dangling-binding` | error | connector | `connector.bind`, without `to`: what the end should reach |
+| `board.dangling-binding` | error | connector | — |
 | `board.label-overflow` | warning | element | — |
 | `board.missing-glyphs` | warning | element | — |
 | `board.overlapping-label` | warning | element | `layout.stack` |
 | `board.overlap` | warning | element | `layout.stack` |
 | `board.disconnected-node` | warning | element | — |
-| `board.missing-label` | warning | element | `element.setText`, without `text`: the label |
+| `board.missing-label` | warning | element | — |
 | `board.outside-frame` | warning | element | `frame.fit` |
 | `board.connector-crosses-node` | info | connector | — |
 | `board.empty-frame` | info | frame | — |
 | `board.invalid-value` | warning | element | — |
 
-A fix is a step to run as it is. Where the author has to choose (what a node connects to, which file a card shows), there is none, and the message or the guide says what to do; the two that leave a value to give are marked.
+A fix is a step to run as it is. Where the author has to give a value (a node's label, what a connector's end reaches, which file a card shows), there is none, and the message or the guide says which command takes it.
 
 `board.missing-glyphs` names the characters of an element's text (a card's heading and address too) that none of the kit's three fonts has: the editor's page may find them in a font of the computer, but what the engine draws (previews, thumbnails, exports) shows an empty box for each. The kit takes no fonts of the computer.
 
