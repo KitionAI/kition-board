@@ -158,7 +158,11 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
     let inside: Option<HashSet<ObjectId>> = request.frame.map(|frame| model.with_descendants(&frame.id).into_iter().collect());
     let include = |element: &Element| inside.as_ref().is_none_or(|ids| ids.contains(&element.id));
     let background = if request.format == Format::Pdf { Some("#ffffff") } else { request.background };
-    let takes: fn(&str, &[u8]) -> bool = if request.format == Format::Pdf { writer_takes } else { raster_takes };
+    let takes = match request.format {
+        Format::Png => raster_takes,
+        Format::Svg => viewer_takes,
+        Format::Pdf => writer_takes,
+    };
     let readable = Without::unreadable(model, &[page], blobs, &include, takes);
     let tree = || parsed(scene_svg(model, page, view, (w, h), background, &readable, &include).as_bytes());
     let left_out = pictures_without(model, page, &readable, &include);
@@ -259,13 +263,15 @@ fn pdf_pages(trees: &[(usvg::Tree, krilla::geom::Size)]) -> Result<Vec<u8>, Stri
 }
 
 /// Whether the PDF writer takes the picture: it decodes each one itself when it writes the file,
-/// which one picture it cannot read would fail.
+/// which one picture it cannot read would fail. A JPEG's data it copies as it is, read or not, and a
+/// broken one would be blank in the file ([`jpeg_reads`]).
 fn writer_takes(mime: &str, bytes: &[u8]) -> bool {
     use krilla::image::Image;
     let Some(size) = krilla::geom::Size::from_wh(1.0, 1.0) else { return false };
     let data = || krilla::Data::from(bytes.to_vec());
     let image = match picture_type(mime, bytes) {
         "image/png" => Image::from_png(data(), false),
+        "image/jpeg" if !jpeg_reads(bytes) => return false,
         "image/jpeg" => Image::from_jpeg(data(), false),
         "image/gif" => Image::from_gif(data(), false),
         "image/webp" => Image::from_webp(data(), false),
@@ -281,18 +287,39 @@ fn writer_takes(mime: &str, bytes: &[u8]) -> bool {
     document.finish().is_ok()
 }
 
-/// Whether the raster draws the picture, which it leaves out without a word when it cannot read it. One
-/// that is clear all over draws nothing either: the PDF writer's readers tell it from a broken one.
+/// Whether a JPEG's pixels can be read. The decoder gives RGBA for the colours of every JPEG but those
+/// stored as RGB, which it gives as they are.
+fn jpeg_reads(bytes: &[u8]) -> bool {
+    use zune_jpeg::JpegDecoder;
+    use zune_jpeg::zune_core::{colorspace::ColorSpace, options::DecoderOptions};
+    [ColorSpace::RGBA, ColorSpace::RGB].into_iter().any(|colors| {
+        let options = DecoderOptions::default().jpeg_set_out_colorspace(colors);
+        JpegDecoder::new_with_options(std::io::Cursor::new(bytes), options).decode().is_ok()
+    })
+}
+
+/// Whether the raster takes the picture. One that is clear all over draws nothing, as a broken one: the
+/// PDF writer's readers tell them apart, and no JPEG is clear.
 fn raster_takes(mime: &str, bytes: &[u8]) -> bool {
+    draws(mime, bytes) || (picture_type(mime, bytes) != "image/jpeg" && writer_takes(mime, bytes))
+}
+
+/// Whether what shows an SVG takes the picture, whose data the file holds as it is.
+fn viewer_takes(mime: &str, bytes: &[u8]) -> bool {
+    writer_takes(mime, bytes) || draws(mime, bytes)
+}
+
+/// Whether the raster draws anything of the picture: it leaves one it cannot read out without a word.
+fn draws(mime: &str, bytes: &[u8]) -> bool {
     const SIDE: u32 = 16;
     let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{SIDE}" height="{SIDE}"><image width="{SIDE}" height="{SIDE}" href="data:{};base64,{}"/></svg>"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{SIDE}" height="{SIDE}"><image width="{SIDE}" height="{SIDE}" preserveAspectRatio="none" href="data:{};base64,{}"/></svg>"#,
         esc(picture_type(mime, bytes)),
         base64(bytes)
     );
     let (Ok(tree), Some(mut pixmap)) = (parsed(svg.as_bytes()), tiny_skia::Pixmap::new(SIDE, SIDE)) else { return false };
     resvg::render(&tree, tiny_skia::Transform::identity(), &mut pixmap.as_mut());
-    pixmap.data().iter().any(|byte| *byte != 0) || writer_takes(mime, bytes)
+    pixmap.data().iter().any(|byte| *byte != 0)
 }
 
 /// A blob store without the `refused` blobs.
@@ -302,14 +329,14 @@ pub struct Without<'a> {
 }
 
 impl<'a> Without<'a> {
-    /// `blobs` without the pictures of `page` among those `include` takes that a PNG or an SVG of the
-    /// board would leave blank: they are drawn as placeholders, and [`pictures_without`] names them.
+    /// `blobs` without the pictures of `page` among those `include` takes that a PNG of the board
+    /// would leave blank: they are drawn as placeholders, and [`pictures_without`] names them.
     pub fn undrawn(model: &BoardModel, page: &PageView, blobs: &'a dyn BlobSource, include: &dyn Fn(&Element) -> bool) -> Self {
         Self::unreadable(model, &[page], blobs, include, raster_takes)
     }
 
     /// `blobs` without the pictures of `pages` among those `include` takes that `takes` refuses
-    /// ([`writer_takes`], [`raster_takes`]). One picture's bytes are read alike wherever they are named
+    /// ([`writer_takes`], [`raster_takes`], [`viewer_takes`]). One picture's bytes are read alike wherever they are named
     /// ([`picture_type`]).
     fn unreadable(
         model: &BoardModel,

@@ -26,6 +26,46 @@ fn cut_gif() -> Vec<u8> {
     gif
 }
 
+/// An 8 × 8 grey JPEG.
+fn jpeg() -> Vec<u8> {
+    let text = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAABv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AWP/Z";
+    base64::engine::general_purpose::STANDARD.decode(text).unwrap()
+}
+
+/// An 8 × 8 JPEG whose colours are stored as RGB, which the raster cannot read and other readers can.
+fn rgb_jpeg() -> Vec<u8> {
+    let text = "/9j/7gAOQWRvYmUAZAAAAAAA/9sAQwANCQoLCggNCwoLDg4NDxMgFRMSEhMnHB4XIC4pMTAuKS0sMzpKPjM2RjcsLUBXQUZMTlJTUjI+WmFaUGBKUVJP/8AAEQgACAAIA1IRAEcRAEIRAP/EABUAAQEAAAAAAAAAAAAAAAAAAAQG/8QAIBAAAQEIAwAAAAAAAAAAAAAAEhEAFDE2YWSDkjRigf/aAAwDUgBHAEIAAD8AJIl+/YgDZVOkGnuV1H1VY88WLllM9UQKxb//2Q==";
+    base64::engine::general_purpose::STANDARD.decode(text).unwrap()
+}
+
+/// [`jpeg`] without its quantization table: its headers read, its pixels do not.
+fn jpeg_without_its_table() -> Vec<u8> {
+    let mut jpeg = jpeg();
+    let table = jpeg.windows(2).position(|marker| marker == [0xff, 0xdb]).unwrap();
+    let length = usize::from(u16::from_be_bytes([jpeg[table + 2], jpeg[table + 3]]));
+    jpeg.drain(table..table + 2 + length);
+    jpeg
+}
+
+/// The pixel at (`x`, `y`) in a PNG answer at scale 1 of a board whose content is 300 units wide and starts at 0, 0.
+fn pixel(answer: &Value, x: f64, y: f64) -> [u8; 4] {
+    let text = answer.get("base64").or(answer.get("png")).unwrap().as_str().unwrap();
+    let shown = image::load_from_memory(&base64::engine::general_purpose::STANDARD.decode(text).unwrap()).unwrap().to_rgba8();
+    let margin = (f64::from(shown.width()) - 300.0) / 2.0;
+    shown.get_pixel((margin + x) as u32, (margin + y) as u32).0
+}
+
+/// Whether the 100 × 100 picture that starts at `x` is drawn as an empty box: the mountain in the
+/// middle of one is darker than the box. A picture left blank is the box alone.
+fn is_empty_box(answer: &Value, x: f64) -> bool {
+    let (mountain, surface) = (pixel(answer, x + 50.0, 62.0), pixel(answer, x + 10.0, 90.0));
+    surface[3] == 255 && mountain[3] == 255 && u32::from(mountain[0]) + 40 < u32::from(surface[0])
+}
+
+fn svg_of(answer: &Value) -> String {
+    String::from_utf8(base64::engine::general_purpose::STANDARD.decode(answer["base64"].as_str().unwrap()).unwrap()).unwrap()
+}
+
 fn reference(bytes: &[u8]) -> String {
     format!("kition-asset:{}", sha256_hex(bytes))
 }
@@ -121,10 +161,15 @@ fn a_picture_the_pdf_writer_cannot_read_is_left_out_alone() {
 /// The raster leaves out what it cannot read, so the picture's place was blank and nothing said so.
 #[test]
 fn a_picture_that_cannot_be_read_is_an_empty_box_wherever_it_is_drawn() {
-    let looks = [("file.export", json!({ "format": "png" })), ("file.export", json!({ "format": "svg" })), ("file.render", json!({}))];
+    let whole = json!({ "target": { "area": [0, 0, 300, 100] } });
+    let looks = [("file.export", json!({ "format": "png", "scale": 1 })), ("file.export", json!({ "format": "svg" })), ("file.render", whole)];
     let shown = |answer: &Value| answer.get("base64").or(answer.get("png")).unwrap().as_str().unwrap().to_owned();
     // Its size reads and its pixels do not; nothing of it reads.
-    for (broken, mime, name) in [(cut_gif(), "image/gif", "cut.gif"), (b"\x89PNG\r\n\x1a\n not a picture".to_vec(), "image/png", "broken.png")] {
+    for (broken, mime, name) in [
+        (cut_gif(), "image/gif", "cut.gif"),
+        (b"\x89PNG\r\n\x1a\n not a picture".to_vec(), "image/png", "broken.png"),
+        (jpeg_without_its_table(), "image/jpeg", "no-table.jpg"),
+    ] {
         let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
         let logo = png();
         assert!(doc.add_picture(&reference(&logo), &logo).unwrap());
@@ -137,6 +182,40 @@ fn a_picture_that_cannot_be_read_is_an_empty_box_wherever_it_is_drawn() {
             let note = answer["note"].as_str().unwrap_or_else(|| panic!("{command} {params} says nothing of {name}"));
             assert_eq!(note, format!("1 picture is drawn as an empty box, because its data is not here or cannot be read: \"{name}\"."));
             assert!(shown(&answer) == shown(&absent), "{command} {params}: {name} is drawn as one whose data is not here");
+            if params["format"] == "svg" {
+                assert!(svg_of(&answer).contains("stroke-dasharray"), "{name}: the empty box's dashes");
+            } else {
+                assert!(is_empty_box(&answer, 200.0) && !is_empty_box(&answer, 0.0), "{command} {params}: {name}");
+            }
+        }
+        let pdf = run(&mut doc, "file.export", json!({ "format": "pdf" }));
+        assert!(pdf["note"].as_str().unwrap().contains(name), "{name}");
+    }
+}
+
+/// A JPEG that can be read is no broken one. One stored as RGB stays in an SVG and a PDF, which hold its
+/// data as it is; the raster cannot read it, so a PNG and a preview draw an empty box and name it.
+#[test]
+fn a_jpeg_is_in_every_file_that_can_show_it() {
+    let whole = json!({ "target": { "area": [0, 0, 300, 100] } });
+    for (picture_of, raster_reads) in [(jpeg(), true), (rgb_jpeg(), false)] {
+        let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+        let logo = png();
+        assert!(doc.add_picture(&reference(&logo), &logo).unwrap());
+        picture(&mut doc, &logo, "image/png", Some("logo.png"), 0.0);
+        let alone = images_in(&run(&mut doc, "file.export", json!({ "format": "pdf" })));
+        picture(&mut doc, &picture_of, "image/jpeg", Some("photo.jpg"), 200.0);
+        assert!(doc.add_picture(&reference(&picture_of), &picture_of).unwrap());
+        let svg = run(&mut doc, "file.export", json!({ "format": "svg" }));
+        assert!(svg.get("note").is_none(), "{}", svg["note"]);
+        assert!(svg_of(&svg).contains(&base64::engine::general_purpose::STANDARD.encode(&picture_of)));
+        let pdf = run(&mut doc, "file.export", json!({ "format": "pdf" }));
+        assert!(pdf.get("note").is_none(), "{}", pdf["note"]);
+        assert_eq!(images_in(&pdf), alone + 1, "the PDF holds both");
+        for (command, params) in [("file.export", json!({ "format": "png", "scale": 1 })), ("file.render", whole.clone())] {
+            let answer = run(&mut doc, command, params);
+            assert_eq!(answer.get("note").is_none(), raster_reads, "{command}: {}", answer["note"]);
+            assert_eq!(is_empty_box(&answer, 200.0), !raster_reads, "{command}");
         }
     }
 }

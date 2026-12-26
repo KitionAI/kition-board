@@ -5,7 +5,9 @@ intent: >-
   A picture whose bytes are on the board and cannot be read (cut off, or no picture at all) is drawn as an
   empty box in a PNG, an SVG and a preview, as one whose bytes are missing, and the answer's `note` names
   it. A picture that is clear all over is not taken for a broken one. Before, the place of a broken picture
-  was blank and the answer said nothing; only a PDF had the box and the note.
+  was blank and the answer said nothing; only a PDF had the box and the note, and not for a JPEG whose
+  headers read and whose pixels do not. A JPEG stored as RGB, which the raster cannot read, is in an SVG
+  and a PDF as it is, and an empty box that is named in a PNG and a preview.
 layer: gate
 dimension: data-safety
 source:

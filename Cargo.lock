@@ -831,6 +831,7 @@ dependencies = [
  "krilla-svg",
  "resvg",
  "serde_json",
+ "zune-jpeg",
 ]
 
 [[package]]
