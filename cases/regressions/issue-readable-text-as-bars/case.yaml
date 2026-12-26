@@ -6,7 +6,8 @@ intent: >-
   not the zoom: in a board shown whole at 48% the titles and labels are letters, small print is bars
   at 60%, and a title is still letters at 20%. The engine says how large a fragment's letters are.
   Panning 5,000 elements stays within the frame budget where the most labels are letters (40%), and
-  fetches nothing. Before, every text was bars below 50% zoom, and a sample board opened at 48%
+  fetches nothing; every label on screen is read while it is measured, to be its words there and a bar
+  at 25%. Before, every text was bars below 50% zoom, and a sample board opened at 48%
   looked as if its text had not loaded.
 layer: gate
 dimension: function

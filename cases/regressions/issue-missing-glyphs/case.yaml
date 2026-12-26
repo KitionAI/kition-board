@@ -5,9 +5,10 @@ intent: >-
   A character no font of the kit has (an emoji, Arabic, Hindi) is reported by board_check as
   board.missing-glyphs, on its element, each character once with its code point, whatever draws it:
   a shape, a text, a frame's title or a card's heading. What the fonts have and what draws nothing
-  are not reported, nor is what a frame's title or a card's line cuts off with an ellipsis, a title's
-  second line and the address a low card leaves out, which are not drawn. The marks of a Markdown task list are characters the fonts have. Before, a
-  preview or an export showed an empty box for each and the check said nothing.
+  are not reported, nor is what is not drawn: what a frame's title or a card's line cuts off with an
+  ellipsis, a title's second line, the address a low card leaves out. The marks of a Markdown task
+  list are characters the fonts have. Before, a preview or an export showed an empty box for each
+  and the check said nothing.
 layer: gate
 dimension: function
 source:

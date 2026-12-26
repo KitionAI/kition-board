@@ -754,6 +754,8 @@ try {
   const pan = async (zoom) => {
     await board((zoom) => window.kitBoard.setViewport({ x: 600, y: 0, zoom }), zoom)
     await page.waitForTimeout(zoom < 0.5 ? 3000 : 300)
+    // The bars come from the engine, once, when the first label (16 units) is under 6 pixels.
+    if (16 * zoom < 6) await until(() => board(() => document.querySelector('[data-testid=board-elements] [data-kind=shape] rect[fill-opacity="0.35"]') != null))
     return board(async () => {
       const kb = window.kitBoard
       const fetchesBefore = kb.fragmentRequests()
@@ -762,6 +764,19 @@ try {
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
       const gaps = []
       const work = []
+      // What the labels on screen are drawn as, read once where the pan turns: how many nodes have
+      // their words, and how many a bar in their place.
+      const labels = { nodes: 0, words: 0, bars: 0 }
+      const readLabels = () => {
+        const view = target.getBoundingClientRect()
+        for (const node of document.querySelectorAll('[data-testid=board-elements] [data-kind=shape]')) {
+          const box = node.getBoundingClientRect()
+          if (box.right < view.left || box.left > view.right || box.bottom < view.top || box.top > view.bottom) continue
+          labels.nodes += 1
+          if (/^(Node|Review\s*step)\s*\d+$/.test(node.querySelector('text')?.textContent.trim() ?? '')) labels.words += 1
+          if (node.querySelector('rect[fill-opacity="0.35"]')) labels.bars += 1
+        }
+      }
       let last = await frame()
       for (let k = 0; k < 120; k += 1) {
         const started = performance.now()
@@ -770,8 +785,9 @@ try {
         const now = await frame()
         gaps.push(now - last)
         last = now
+        if (k === 59) readLabels()
       }
-      return { gaps, work, fetches: kb.fragmentRequests() - fetchesBefore, mounts: kb.mounts(), shown: kb.shown().length }
+      return { gaps, work, labels, fetches: kb.fragmentRequests() - fetchesBefore, mounts: kb.mounts(), shown: kb.shown().length }
     })
   }
   const full = await pan(1)
@@ -784,14 +800,14 @@ try {
   const letters = await pan(0.4)
   step(
     'pan at 5,000 elements, 40% (labels still letters): median frame ≤ 39 ms and no fragment fetch',
-    median(letters.gaps) <= 39 && letters.fetches === 0,
-    `frame median ${median(letters.gaps).toFixed(1)} / p95 ${p95(letters.gaps).toFixed(1)} ms, work p95 ${p95(letters.work).toFixed(2)} ms, ${letters.fetches} fetches, ${letters.mounts} mounts, ${letters.shown} shown`,
+    median(letters.gaps) <= 39 && letters.fetches === 0 && letters.labels.nodes > 0 && letters.labels.words === letters.labels.nodes && letters.labels.bars === 0,
+    `${JSON.stringify(letters.labels)} on screen, frame median ${median(letters.gaps).toFixed(1)} / p95 ${p95(letters.gaps).toFixed(1)} ms, work p95 ${p95(letters.work).toFixed(2)} ms, ${letters.fetches} fetches, ${letters.mounts} mounts, ${letters.shown} shown`,
   )
   const low = await pan(0.25)
   step(
     'pan at 5,000 elements, 25% (low detail): median frame ≤ 39 ms and no fragment fetch',
-    median(low.gaps) <= 39 && low.fetches === 0,
-    `frame median ${median(low.gaps).toFixed(1)} / p95 ${p95(low.gaps).toFixed(1)} ms, work p95 ${p95(low.work).toFixed(2)} ms, ${low.fetches} fetches, ${low.mounts} mounts, ${low.shown} shown`,
+    median(low.gaps) <= 39 && low.fetches === 0 && low.labels.nodes > 0 && low.labels.bars === low.labels.nodes && low.labels.words === 0,
+    `${JSON.stringify(low.labels)} on screen, frame median ${median(low.gaps).toFixed(1)} / p95 ${p95(low.gaps).toFixed(1)} ms, work p95 ${p95(low.work).toFixed(2)} ms, ${low.fetches} fetches, ${low.mounts} mounts, ${low.shown} shown`,
   )
 
   // The commit of a 20-shape move at 5,000 elements: command sent → change shown, one engine
