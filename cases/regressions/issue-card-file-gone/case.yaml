@@ -4,8 +4,9 @@ feature: board.cards
 intent: >-
   The panel of a selected file card says that its file was not found when the host has none at that path
   (`host/describe`), in the person's language, beside "Change file"; not while the file is there, not once
-  the card points at one that is, and not where the host cannot tell. Before, a card whose file had been
-  moved, renamed or deleted looked like any other.
+  the card points at one that is, and not where the host cannot tell. It says so too when the host's answer
+  comes late, and nothing on a board outside the workspace, whose files the host does not see. Before, a
+  card whose file had been moved, renamed or deleted looked like any other.
 layer: gate
 dimension: function
 source:

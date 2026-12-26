@@ -774,8 +774,14 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   }, [change.revision, readOnly, selectedChanged, selection, sync]))
   // Whether the selected card's file is there, as the host says: asked when the card is selected and after
   // each change, since the file may be back or the card point elsewhere. A host that cannot tell says nothing.
-  const cardFile = cardState?.path && cardState.kind !== 'link' ? workspacePath(host.init.document.path, cardState.path) : null
+  // It looks in the workspace. A board outside it, or not saved yet, whose links the host does not keep
+  // (`links`), names a file beside itself that the host does not see: nothing is known of that one.
+  const inWorkspace = host.init.capabilities.includes('links')
+  const cardFile = inWorkspace && cardState?.path && cardState.kind !== 'link' ? workspacePath(host.init.document.path, cardState.path) : null
   const [missingFile, setMissingFile] = useState<string | null>(null)
+  const cardMissing = cardFile != null && missingFile === cardFile
+  // An answer is of the card it was asked for: selected again, the card is asked for again.
+  useEffect(() => () => setMissingFile(null), [cardFile])
   useEffect(() => {
     if (!cardFile) return
     let current = true
@@ -784,7 +790,9 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
       .then((file) => {
         if (current) setMissingFile(file?.exists === false ? cardFile : null)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (current) setMissingFile(null)
+      })
     return () => {
       current = false
     }
@@ -971,11 +979,11 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
         <Panel side="right" width={248} title={t('style')} className="board-style-dock" testId="board-style">
           <StylePanel target={styleTarget} context={styleContext} heading={styleHeading} onApply={applyStyle} shape={shapeChoice} onShape={onShape} />
           {mindNode ? <MindMapSection node={mindNode} onGrow={grow} /> : null}
-          {cardState ? <CardSection card={cardState} missing={cardFile != null && missingFile === cardFile} onRetarget={() => void retarget()} onCaption={() => canvasApi.current?.edit(cardState.id)} /> : null}
+          {cardState ? <CardSection card={cardState} missing={cardMissing} onRetarget={() => void retarget()} onCaption={() => canvasApi.current?.edit(cardState.id)} /> : null}
         </Panel>
       </KitElement>
     )
-  }, [applyStyle, cardState, grow, mindNode, onShape, panelShown, readOnly, retarget, shapeChoice, styleContext, styleHeading, styleTarget, t])
+  }, [applyStyle, cardMissing, cardState, grow, mindNode, onShape, panelShown, readOnly, retarget, shapeChoice, styleContext, styleHeading, styleTarget, t])
   // The picker opens beside the rail's Shape button, 8px past the rail's edge.
   const pickerAnchor = picker && !readOnly ? document.querySelector('[data-kit-ui-id="tool:shape"]') : null
   const railEdge = pickerAnchor?.closest('.kui-tool-rail')?.getBoundingClientRect().right
