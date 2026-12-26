@@ -635,6 +635,10 @@
   white-space: nowrap;
 }
 
+.board-card-missing {
+  color: var(--kit-danger);
+}
+
 .board-form {
   display: flex;
   flex-direction: column;

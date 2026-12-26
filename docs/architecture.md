@@ -333,6 +333,8 @@ The engine knows a target's state from a lent `host::size` on the handle (headle
 | the host says the target does not exist | `board.card-target-missing` (error; fix `card.setTarget` or `edit.delete`) |
 | the host lends no files, or the reader has no right to read | **no diagnostic**: the reader cannot tell missing from unreadable, and an error for every co-editor without the file would be noise |
 
+The editor asks the host whether a selected card's file is there (`host/describe`, capability `describe-file`), and the card's panel says when it is not; a host that cannot tell says nothing.
+
 A card stores no document id of its target, so nothing tells a card that its path now holds another file than the one it was made for: the path decides (KitLinks LR4).
 
 ### 3.4 Insertion and rename

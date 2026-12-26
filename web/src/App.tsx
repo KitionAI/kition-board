@@ -41,7 +41,7 @@ import { agentParams, boardScope, installBoardLeases } from './board/leases'
 import { elementLabel, pinPage, pinSpot, type PinAnchor } from './board/comments'
 import { useBoardViewState } from './board/viewState'
 import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
-import { relativePath } from './board/paths'
+import { relativePath, workspacePath } from './board/paths'
 import { PictureResolver, PicturesUnavailable, drawnWithPictures, keepPicture as keepInStore, type AssetStore, type Drawn } from './board/pictures'
 import { engineManifest } from './engine'
 import { CATALOGS, counted, summary } from './strings'
@@ -772,6 +772,23 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     // The view changes in place; `change.revision` says when.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [change.revision, readOnly, selectedChanged, selection, sync]))
+  // Whether the selected card's file is there, as the host says: asked when the card is selected and after
+  // each change, since the file may be back or the card point elsewhere. A host that cannot tell says nothing.
+  const cardFile = cardState?.path && cardState.kind !== 'link' ? workspacePath(host.init.document.path, cardState.path) : null
+  const [missingFile, setMissingFile] = useState<string | null>(null)
+  useEffect(() => {
+    if (!cardFile) return
+    let current = true
+    void host
+      .describeFile(cardFile)
+      .then((file) => {
+        if (current) setMissingFile(file?.exists === false ? cardFile : null)
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [cardFile, change.revision, host])
   const retarget = useCallback(async () => {
     if (!cardState) return
     if (cardState.kind === 'link') {
@@ -954,7 +971,7 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
         <Panel side="right" width={248} title={t('style')} className="board-style-dock" testId="board-style">
           <StylePanel target={styleTarget} context={styleContext} heading={styleHeading} onApply={applyStyle} shape={shapeChoice} onShape={onShape} />
           {mindNode ? <MindMapSection node={mindNode} onGrow={grow} /> : null}
-          {cardState ? <CardSection card={cardState} onRetarget={() => void retarget()} onCaption={() => canvasApi.current?.edit(cardState.id)} /> : null}
+          {cardState ? <CardSection card={cardState} missing={cardFile != null && missingFile === cardFile} onRetarget={() => void retarget()} onCaption={() => canvasApi.current?.edit(cardState.id)} /> : null}
         </Panel>
       </KitElement>
     )

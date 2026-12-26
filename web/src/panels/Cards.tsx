@@ -66,8 +66,8 @@ export function LinkDialog({ initial, onDone, onClose }: { initial?: { url: stri
 
 export type CardState = { id: string; kind: string; path: string | null; url: string | null; title: string | null }
 
-/** The selected card: its kind and target, a new target, and its caption. */
-export function CardSection({ card, onRetarget, onCaption }: { card: CardState; onRetarget: () => void; onCaption: () => void }) {
+/** The selected card: its kind and target, a new target, and its caption; `missing` when the host has no file there. */
+export function CardSection({ card, missing, onRetarget, onCaption }: { card: CardState; missing: boolean; onRetarget: () => void; onCaption: () => void }) {
   const { t } = useKitEditor()
   const link = card.kind === 'link'
   return (
@@ -77,6 +77,11 @@ export function CardSection({ card, onRetarget, onCaption }: { card: CardState; 
         <span className="board-card-path" title={link ? (card.url ?? '') : (card.path ?? '')}>
           {link ? card.url : card.path}
         </span>
+        {missing ? (
+          <span className="board-card-missing" role="status" data-testid="board-card-missing">
+            {t('cardMissing')}
+          </span>
+        ) : null}
       </div>
       <div className="board-mind-actions">
         <RibbonButton icon={link ? Link2 : FileSymlink} label={link ? t('cardEditLink') : t('cardRetarget')} onClick={onRetarget} data-testid="board-card-retarget" />

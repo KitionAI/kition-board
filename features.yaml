@@ -515,9 +515,9 @@ features:
     priority: P1
     status: partial
     commands: [card.add, card.setTarget, link.retarget]
-    paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/files.rs, crates/engine/model/src/elements.rs, crates/engine/check/src/lib.rs, web/src/panels/Cards.tsx, web/tests/hand/diagram.mjs]
+    paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/files.rs, crates/engine/model/src/elements.rs, crates/engine/check/src/lib.rs, web/src/panels/Cards.tsx, web/src/board/paths.ts, web/tests/hand/diagram.mjs]
     gap: "Link cards (card.add with `url`) survive save and reopen (bindings/wasm/tests/round_trip.rs); file cards need a lent file and are covered by the command tests only, not by a round trip."
-    cases: [regressions/issue-link-url]
+    cases: [regressions/issue-link-url, regressions/issue-card-file-gone]
     since: "2026-11-17"
   - id: board.images
     title: "Pictures on the board, with alternative text"

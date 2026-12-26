@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-card-file-gone
+feature: board.cards
+intent: >-
+  The panel of a selected file card says that its file was not found when the host has none at that path
+  (`host/describe`), in the person's language, beside "Change file"; not while the file is there, not once
+  the card points at one that is, and not where the host cannot tell. Before, a card whose file had been
+  moved, renamed or deleted looked like any other.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/card-file.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, node, tests/card-file.mjs, chromium] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, tests/card-file.mjs, webkit] }
+expected:
+  - { actual: "out:steps", compare: exit, value: 0 }
+requires: [chromium, webkit]
+timeout_s: 120
+since: "2026-12-26"

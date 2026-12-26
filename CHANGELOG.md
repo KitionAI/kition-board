@@ -12,6 +12,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - Cutting more than a paste takes, ten thousand elements, is refused before anything is deleted. The elements were deleted and the paste was refused.
 - An export waits, for at most ten seconds, for the pictures it draws and names those it could not draw, in a notice and in the answer an agent reads. It drew empty boxes and said nothing, and one picture that could not be read took the others out of a PDF.
 - A picture whose data cannot be read is an empty box in a PNG, an SVG and an agent's preview, as in a PDF, and is named with the others an export could not draw. Its place was left blank and nothing said so.
+- The panel of a selected file card says when its file was not found: moved, renamed or deleted. Nothing told a person that the card led nowhere.
 - A card's caption of several lines is no longer cut off at the page's edge in an export.
 - A text box opened by a double-click or the Text tool has the keys as soon as it shows: letters typed at once went missing, and "Ideas" could be stored as "as".
 - Text is drawn as bars only where its letters are too small on screen to read. Every text was bars below 50% zoom, so a board shown whole looked as if its text had not loaded.

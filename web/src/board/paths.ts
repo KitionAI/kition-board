@@ -25,3 +25,9 @@ export function rootedPath(from: string, path: string): string {
   }
   return `/${out.join('/')}`
 }
+
+/** The workspace path, as a host takes one, of the file the board at `from` stores as `path`; `null` for one that leaves the workspace. */
+export function workspacePath(from: string, path: string): string | null {
+  const rooted = rootedPath(from, path)
+  return rooted.startsWith('/') ? steps(rooted).join('/') : null
+}
