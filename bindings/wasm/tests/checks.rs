@@ -1,6 +1,6 @@
 //! `board_check` against its catalogue (`agent/checks.json`, KHP 202612 A38): every fixture in
 //! `conformance/` makes the check report its code, every code the fixtures make is catalogued, and
-//! the catalogue holds the twelve codes of the design note (5.3) but board.card-target-changed,
+//! the catalogue holds the thirteen codes of the design note (5.3) but board.card-target-changed,
 //! removed when a card stopped storing its target's KDM docId (document-data-1218 item 7), and
 //! board.invalid-value, which kition-sdk reports itself: the kit's own check does not, and the
 //! headless tests (`bindings/headless/tests/agent_ready.rs`) see its fixture report it.
@@ -21,8 +21,10 @@ fn repo() -> &'static Path {
 
 #[test]
 fn every_fixture_reports_its_code() {
+    // board.missing-glyphs is told by the characters the kit's fonts have.
+    kition_board_kit::fonts_from_package();
     let catalogue: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(repo().join("agent/checks.json")).unwrap()).unwrap();
-    assert_eq!(catalogue.len(), 12);
+    assert_eq!(catalogue.len(), 13);
     assert_eq!(catalogue.iter().filter(|entry| entry["code"] == "board.invalid-value").count(), 1);
     let _lending = LENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let codes: Vec<&str> = catalogue.iter().map(|entry| entry["code"].as_str().unwrap()).collect();
