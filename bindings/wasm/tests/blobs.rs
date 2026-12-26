@@ -11,7 +11,10 @@ use kition_kit::KitDocument;
 use kition_kit::session::{KitSessionDocument, sha256_hex};
 use serde_json::json;
 
-const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n not really a picture";
+/// A red PNG of 2 × 2: the engine draws a picture it can read alone.
+const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x02\x00\x00\x00\x02\x08\x06\x00\x00\x00\x72\xb6\x0d\x24\
+    \x00\x00\x00\x11IDAT\x78\x9c\x63\x38\x21\x27\xf7\x1f\x84\x19\x60\x0c\x00\x47\x34\x08\x0d\x66\xc8\x0e\xa9\
+    \x00\x00\x00\x00IEND\xae\x42\x60\x82";
 const OTHER: &[u8] = b"\x89PNG\r\n\x1a\n another picture";
 
 fn reference(bytes: &[u8]) -> String {
