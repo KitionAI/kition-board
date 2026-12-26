@@ -114,6 +114,52 @@ fn overflowing_overlapping_and_outside_text() {
     assert_eq!(count(&board.codes(), "board.empty-frame"), 1);
 }
 
+/// `layout.stack` moves the later of two elements and `frame.fit` changes the frame, and both are refused
+/// where that one is locked (regressions/issue-check-fix-locked).
+#[test]
+fn a_fix_a_lock_would_refuse_is_not_given() {
+    let given = |board: &Board, code: &str| {
+        let found = board.check().into_iter().find(|found| found.code == code).unwrap();
+        (found.message, found.fix.map(|fix| (fix.command, fix.params.unwrap())))
+    };
+    let lock = |board: &mut Board, id: &str, locked: bool| board.run("element.lock", json!({ "ids": [id], "locked": locked }));
+
+    let node = |x: f64, text: &str| json!({ "kind": "shape", "shapeStyle": "flowNode", "frame": { "x": x, "y": 0, "width": 160, "height": 80 }, "text": text });
+    let text = |y: f64, text: &str| json!({ "kind": "text", "frame": { "x": 0, "y": y }, "text": text });
+    let overlaps =
+        [("board.overlap", node(0.0, "Start"), node(100.0, "End")), ("board.overlapping-label", text(0.0, "Notes"), text(5.0, "More notes"))];
+    // Ids are drawn at random, and which of the two is named first follows them: every order comes up.
+    for (code, first, second) in overlaps.iter().cycle().take(16) {
+        let mut board = Board::new();
+        let made = board.run("element.add", json!({ "elements": [first, second] }));
+        let ids: Vec<&str> = made["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap()).collect();
+        lock(&mut board, ids[1], true);
+        let (message, fix) = given(&board, code);
+        assert_eq!(fix, None, "{code}: the one that would move is locked");
+        assert!(message.ends_with(&format!("{} is locked, so it is not moved out of the way.", second["text"])), "{message}");
+        // The one that stays where it is may be locked.
+        lock(&mut board, ids[1], false);
+        lock(&mut board, ids[0], true);
+        let (_, fix) = given(&board, code);
+        let (command, params) = fix.unwrap();
+        board.run(&command, params);
+        assert_eq!(count(&board.codes(), code), 0, "{code}: the fix ran and cleared it");
+    }
+
+    let mut board = Board::new();
+    let frame = board.run("frame.add", json!({ "frame": { "x": 0, "y": 0, "width": 200, "height": 200 } }))["id"].as_str().unwrap().to_owned();
+    let inside = board.shape(20.0, 20.0, json!({ "parent": frame, "text": "In" }));
+    board.run("element.move", json!({ "ids": [inside], "delta": [150, 0] }));
+    lock(&mut board, &frame, true);
+    let (message, fix) = given(&board, "board.outside-frame");
+    assert_eq!(fix, None);
+    assert!(message.ends_with("The frame is locked, so it is not resized."), "{message}");
+    lock(&mut board, &frame, false);
+    let (command, params) = given(&board, "board.outside-frame").1.unwrap();
+    board.run(&command, params);
+    assert_eq!(count(&board.codes(), "board.outside-frame"), 0);
+}
+
 #[test]
 fn connectors_through_nodes_and_dangling_bindings() {
     let mut board = Board::new();

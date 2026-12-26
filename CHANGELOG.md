@@ -14,6 +14,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - Text is drawn as bars only where its letters are too small on screen to read. Every text was bars below 50% zoom, so a board shown whole looked as if its text had not loaded.
 - `board_check` names the characters no font of the kit has (an emoji, Arabic, Hindi) as `board.missing-glyphs`: a preview or an export shows an empty box for each, and nothing said so.
 - `board_check` gives a `fix` only where it runs as it is. A node without a label and a connector end whose element is gone have none any more: their commands lacked the value only the author can give, and were refused. The message says which command takes it.
+- `board_check` gives no `fix` where a lock would refuse it: `layout.stack` for two overlapping nodes or texts when the one it moves is locked, `frame.fit` when the frame is. The message says what is locked.
 - A Markdown task list is drawn with □ and ✓, which the kit's fonts have: an export showed the same empty box for a task done and one to do.
 
 ## 0.2.2026122601

@@ -1,12 +1,12 @@
 //! `kition-board-check`: `board_check` (design note 5.3), what is wrong with a board, so an
 //! agent can check its own work and a host can show it (KHP 202612 A21, A38).
 //!
-//! Twelve codes, errors first. The catalogue with a trigger fixture per code is
+//! Thirteen codes, errors first. The catalogue with a trigger fixture per code is
 //! `agent/checks.json`; the fixtures are in `conformance/`.
 //!
 //! A fix is a step to run as it is. Where a person or the agent has to give a value (a node's label, what
-//! a connector's end reaches, which file a card shows), there is none, and the message or
-//! `agent/guide.md` says what to do.
+//! a connector's end reaches, which file a card shows), or where the step would be refused because what
+//! it changes is locked, there is none, and the message or `agent/guide.md` says what to do.
 //!
 //! | Code | Severity | Fix |
 //! | --- | --- | --- |
@@ -162,13 +162,18 @@ fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Dia
             && let (Some(frame), Some(bounds)) = (model.rect(parent), model.bounds(element))
             && !frame.contains_rect(&bounds)
         {
+            let (held, fix) = if parent.locked {
+                (" The frame is locked, so it is not resized.", None)
+            } else {
+                ("", Some(("frame.fit", json!({ "id": parent.id.as_str() }))))
+            };
             out.push(diagnostic(
                 "board.outside-frame",
                 Severity::Warning,
-                format!("{} reaches outside its frame {}.", label(element), label(parent)),
+                format!("{} reaches outside its frame {}.{held}", label(element), label(parent)),
                 part,
                 id,
-                Some(("frame.fit", json!({ "id": parent.id.as_str() }))),
+                fix,
             ));
         }
     }
@@ -372,6 +377,18 @@ fn overlapping<'a>(items: &[(&'a Element, Rect)]) -> Vec<(&'a Element, &'a Eleme
     found
 }
 
+/// `layout.stack` for two elements that overlap, as a fix. It leaves the one that starts first on `axis`
+/// where it is and moves the other after it; where that one, or something in it, is locked the command is
+/// refused, so there is no fix and the message ends with why.
+fn stacked(model: &BoardModel, a: &Element, b: &Element, axis: &str) -> (String, Option<(&'static str, Value)>) {
+    let start = |element: &Element| model.bounds(element).map_or(0.0, |rect| if axis == "horizontal" { rect.x0 } else { rect.y0 });
+    let second = if start(a).total_cmp(&start(b)).then_with(|| a.id.cmp(&b.id)).is_gt() { a } else { b };
+    if model.with_descendants(&second.id).iter().any(|id| model.element(id).is_some_and(|element| element.locked)) {
+        return (format!(" {} is locked, so it is not moved out of the way.", label(second)), None);
+    }
+    (String::new(), Some(("layout.stack", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": axis }))))
+}
+
 /// Overlapping text labels and overlapping flow-chart nodes.
 fn pairs(model: &BoardModel, elements: &[&Element], part: &str, out: &mut Vec<Diagnostic>) {
     let boxes = |keep: &dyn Fn(&Element) -> bool| -> Vec<(&Element, Rect)> {
@@ -379,24 +396,26 @@ fn pairs(model: &BoardModel, elements: &[&Element], part: &str, out: &mut Vec<Di
     };
     let labels = boxes(&|element| element.kind == Kind::Text && !element.text.trim().is_empty());
     for (a, b) in overlapping(&labels) {
+        let (held, fix) = stacked(model, a, b, "vertical");
         out.push(diagnostic(
             "board.overlapping-label",
             Severity::Warning,
-            format!("The texts {} and {} overlap.", label(a), label(b)),
+            format!("The texts {} and {} overlap.{held}", label(a), label(b)),
             part,
             a.id.as_str(),
-            Some(("layout.stack", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "vertical" }))),
+            fix,
         ));
     }
     let nodes = boxes(&|element| is_flow_node(element));
     for (a, b) in overlapping(&nodes) {
+        let (held, fix) = stacked(model, a, b, "horizontal");
         out.push(diagnostic(
             "board.overlap",
             Severity::Warning,
-            format!("The flow-chart nodes {} and {} overlap.", label(a), label(b)),
+            format!("The flow-chart nodes {} and {} overlap.{held}", label(a), label(b)),
             part,
             a.id.as_str(),
-            Some(("layout.stack", json!({ "ids": [a.id.as_str(), b.id.as_str()], "axis": "horizontal" }))),
+            fix,
         ));
     }
 }

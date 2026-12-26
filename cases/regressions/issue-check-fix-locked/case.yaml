@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-check-fix-locked
+feature: board.agent.recover
+intent: >-
+  A diagnostic whose fix would change a locked element has no fix, and its message says what is locked:
+  layout.stack for two overlapping flow nodes or texts when the later one, which it moves, is locked,
+  and frame.fit when the frame is. The first of two overlapping elements stays where it is, so while only
+  that one is locked the fix is there and runs. Before, the fixes were given and the engine refused them.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: "a code review: the check's three fixes against what the engine refuses for a lock"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-check, filter: a_fix_a_lock_would_refuse_is_not_given }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
