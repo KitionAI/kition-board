@@ -512,7 +512,7 @@ export function BoardCanvas(props: Props) {
         await commitRef.current('element.move', { ids, delta: [dx, dy] })
         return performance.now() - started
       },
-      paste: (files, text) => clip.current.paste({ files, text: text ?? null, stale: false }, null),
+      paste: (files, text) => clip.current.paste({ files, text: text ?? null, stale: false, read: text != null }, null),
       drop: (files, clientX, clientY) => clip.current.drop(files, clientX, clientY),
       hover: () => hoverNow.current,
       gesture: () => (active.current ? { type: active.current.gesture.type, phase: active.current.dragging ? 'dragging' : 'pressed' } : null),
@@ -1055,8 +1055,11 @@ export function BoardCanvas(props: Props) {
   const onPage = (): Record<string, unknown> => (latest.current.page ? { page: latest.current.page } : {})
 
   // The clipboard (design note 4.3): every change is one engine command; a copy changes nothing.
-  const copyIds = (ids: readonly string[]) => {
-    void clipboard.copy(latest.current.query, ids)
+  /** Copies `ids`; answers whether there is a copy, and tells the person when there is none. */
+  const copyIds = async (ids: readonly string[]) => {
+    const copied = await clipboard.copy(latest.current.query, ids, host.init.document.path)
+    if (!copied) toast('error', latest.current.t('copyFailed'), latest.current.t('copyFailedHint'))
+    return copied
   }
   /** Whether something among `ids`, or inside them, is locked: Cut and Delete do not apply (the canvas menu has them off). */
   const lockedIn = (ids: readonly string[]) => ids.some((id) => sync.view.withDescendants(id).some((inside) => sync.view.elements.get(inside)?.locked))
@@ -1065,7 +1068,7 @@ export function BoardCanvas(props: Props) {
     if (lockedIn(ids)) return
     const key = boardScope(sync.view, page, 'edit.delete', { ids })
     void withObjectLease(host, key, async () => {
-      if (await clipboard.copy(latest.current.query, ids)) await commit('edit.delete', { ids: [...ids] })
+      if (await copyIds(ids)) await commit('edit.delete', { ids: [...ids] })
     })
   }
   /**
@@ -1074,7 +1077,7 @@ export function BoardCanvas(props: Props) {
    * the workspace shows here too.
    */
   const pasteBoard = async (from: clipboard.Carried | null, at: Point) => {
-    const payload = await clipboard.payloadFor(from)
+    const payload = await clipboard.payloadFor(from, host.init.document.path)
     if (!payload || latest.current.readOnly) return
     const place = clipboard.pastePlace(at)
     const t = latest.current.t
@@ -1241,7 +1244,7 @@ export function BoardCanvas(props: Props) {
     },
     copy: () => {
       const ids = latest.current.selection
-      if (ids.length) copyIds(ids)
+      if (ids.length) void copyIds(ids)
     },
     paste: () => {
       if (latest.current.readOnly) return
@@ -1304,7 +1307,7 @@ export function BoardCanvas(props: Props) {
     const ids = open.ids ?? []
     switch (action) {
       case 'copy':
-        copyIds(ids)
+        void copyIds(ids)
         break
       case 'cut':
         cutIds(ids)
@@ -1884,7 +1887,7 @@ export function BoardCanvas(props: Props) {
         // Copy works in a read-only board too; with nothing selected the key goes on.
         if (clipboardKey && key === 'c') {
           if (!ids.length) return false
-          copyIds(ids)
+          void copyIds(ids)
           return true
         }
         if (event.key === ' ' && !command) {

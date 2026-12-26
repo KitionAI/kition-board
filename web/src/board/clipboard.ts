@@ -5,13 +5,18 @@
  *
  * The payload is the engine's (`application/x-kition-board+json`); the editor never builds one. A
  * copy keeps it here and also writes it to the system clipboard as text prefixed `kition-board:`
- * when the browser lets it (an embedded frame or headless WebKit may refuse). A paste takes a
- * `kition-board:` text from the system clipboard when the last copy here reached it (or there was
- * none here), else the copy kept here. Repeated pastes at one place step 16 units each; a new copy
- * starts again.
+ * when the browser lets it (an embedded frame or headless WebKit may refuse). A paste places what
+ * the system clipboard carries: a `kition-board:` text, and nothing when it carries something else
+ * (the person copied that later). The copy kept here is for a clipboard that could not be read, or
+ * that the copy never reached. Repeated pastes at one place step 16 units each; a new copy starts
+ * again.
+ *
+ * A card names a workspace file relative to its board's folder, so what travels names it from the
+ * workspace's root (`/Folder/Plan.md`), and a paste names it relative to the board it lands on.
  */
 import type { Point } from './geometry'
 import type { PictureValue } from './pictures'
+import { relativePath, rootedPath } from './paths.ts'
 
 export const PAYLOAD_MIME = 'application/x-kition-board+json'
 /** What a board payload on the system clipboard starts with. */
@@ -55,6 +60,17 @@ function parse(text: string | null): Payload | null {
   }
 }
 
+/** `payload` with each card's target path passed through `path`. */
+function withPaths(payload: Payload, path: (target: string) => string): Payload {
+  const elements = payload.elements.map((element) => {
+    const card = (element as { card?: { target?: { path?: unknown } } } | null)?.card
+    const target = card?.target?.path
+    if (typeof target !== 'string') return element
+    return { ...(element as object), card: { ...card, target: { ...card?.target, path: path(target) } } }
+  })
+  return { ...payload, elements }
+}
+
 /** `promise`'s value, or null when it fails or takes longer than `ms`. */
 function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([promise.catch(() => null), new Promise<null>((resolve) => window.setTimeout(() => resolve(null), ms))])
@@ -63,11 +79,12 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 /** A reading engine command (`mutates: false`), answered as parsed JSON or null. */
 export type Query = (command: string, params: Record<string, unknown>) => Promise<unknown>
 
-/** Copies `ids` and everything inside them; answers whether the engine gave a payload. */
-export function copy(query: Query, ids: readonly string[]): Promise<boolean> {
+/** Copies `ids` of the board at the workspace path `board` and everything inside them; answers whether the engine gave a payload. */
+export function copy(query: Query, ids: readonly string[], board: string): Promise<boolean> {
   const run = (async () => {
-    const payload = await query('edit.copy', { ids: [...ids] })
-    if (!isPayload(payload)) return false
+    const copied = await query('edit.copy', { ids: [...ids] })
+    if (!isPayload(copied)) return false
+    const payload = withPaths(copied, (path) => rootedPath(board, path))
     held = payload
     repeat = null
     reachedSystem = false
@@ -88,8 +105,8 @@ export function holding(): boolean {
   return held != null
 }
 
-/** What a paste event, a drop or the system clipboard carries, read while the event lasts (its data empties afterwards). */
-export type Carried = { files: File[]; text: string | null; stale: boolean }
+/** What a paste event, a drop or the system clipboard carries, read while the event lasts (its data empties afterwards); `read`: the browser let the page see it. */
+export type Carried = { files: File[]; text: string | null; stale: boolean; read: boolean }
 
 /** The picture type of `file` (its own type, else its extension's), or null when it is no picture the board shows. */
 export function pictureMime(file: { type: string; name: string }): string | null {
@@ -102,6 +119,7 @@ export function pictureMime(file: { type: string; name: string }): string | null
 export function carried(data: DataTransfer | null | undefined): Carried {
   const files: File[] = []
   let text: string | null = null
+  let read = false
   if (data) {
     try {
       files.push(...Array.from(data.files ?? []))
@@ -112,12 +130,14 @@ export function carried(data: DataTransfer | null | undefined): Carried {
           if (file) files.push(file)
         }
       text = data.getData('text/plain') || null
+      // An event that lists nothing at all is one the browser gave nothing to.
+      read = data.types.length > 0
     } catch {
       // A browser that does not let the page read it: nothing carried.
     }
   }
   // A text read while a copy is under way is older than that copy.
-  return { files: files.filter((file) => pictureMime(file) != null), text, stale: copying != null }
+  return { files: files.filter((file) => pictureMime(file) != null), text, stale: copying != null, read }
 }
 
 /** The system clipboard's text, when the browser lets the editor read it in time and it could matter. */
@@ -125,15 +145,19 @@ export async function systemText(): Promise<Carried> {
   const stale = copying != null
   const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
   const text = clipboard?.readText && (reachedSystem || !held) ? await within(clipboard.readText(), WAIT_MS) : null
-  return { files: [], text, stale }
+  return { files: [], text, stale, read: text != null }
 }
 
-/** The board payload a paste places: a board text on the system clipboard when it can be newer than the copy here, else that copy. */
-export async function payloadFor(from: Carried | null): Promise<Payload | null> {
+/**
+ * The payload a paste places on the board at the workspace path `board`: the board text the system
+ * clipboard carries, or null when it carries something else. Where it says nothing of the last copy
+ * here (it could not be read, was read before that copy, or the copy never reached it), that copy.
+ */
+export async function payloadFor(from: Carried | null, board: string): Promise<Payload | null> {
   if (copying) await copying
-  const fromText = from && !from.stale ? parse(from.text) : null
-  if (fromText && (reachedSystem || !held)) return fromText
-  return held
+  const seen = from != null && from.read && !from.stale && (reachedSystem || !held)
+  const payload = seen ? parse(from.text) : held
+  return payload && withPaths(payload, (path) => (path.startsWith('/') ? relativePath(board, path) : path))
 }
 
 /** Where a paste at `at` puts the copies' top-left: one step further for each paste in a row at the same place. */

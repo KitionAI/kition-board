@@ -8,15 +8,6 @@ import { useState } from 'react'
 import { FileSymlinkIcon as FileSymlink, Link2Icon as Link2, TypeIcon as Type } from '@kition/tessera/icons/react'
 import { Button, Dialog, Field, PanelSection, RibbonButton, TextInput, useKitEditor } from '@kition/sdk/editor'
 
-/** `path` (a workspace path) as seen from the folder of `from` (the board's workspace path). */
-export function relativePath(from: string, path: string): string {
-  const base = from.includes('/') ? from.slice(0, from.lastIndexOf('/')).split('/') : []
-  const parts = path.split('/')
-  let shared = 0
-  while (shared < base.length && shared < parts.length - 1 && base[shared] === parts[shared]) shared += 1
-  return [...base.slice(shared).map(() => '..'), ...parts.slice(shared)].join('/')
-}
-
 /**
  * The address a person meant: the field starts with "https://", so an address typed or pasted whole
  * after it ("https://https://example.com") keeps only its own scheme.

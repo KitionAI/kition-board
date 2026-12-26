@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-stale-paste
+feature: board.editing
+intent: >-
+  A paste on the canvas places what the system clipboard carries: words copied in another application after
+  a copy on the board are not the older copy. The copy the editor kept is pasted only when the clipboard
+  could not be read, was read before that copy was made, or never got it. A file card copied to a board in
+  another folder names the same file from there. Before, the older elements came back, and the card pointed
+  at a file that is not there.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/clipboard.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [node, web/tests/clipboard.mjs] }
+expected:
+  - { actual: "out:steps", compare: exit, value: 0 }
+since: "2026-12-25"

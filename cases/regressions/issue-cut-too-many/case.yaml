@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-cut-too-many
+feature: board.editing
+intent: >-
+  A copy holds at most as many elements as a paste takes, counting what is inside frames and groups; more
+  is refused at edit.copy, so a cut of it deletes nothing, and the editor says why. Before, cutting a frame
+  with ten thousand elements in it removed them, and the paste was refused.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/copy_limit.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: copy_limit }
+expected:
+  - { actual: "out:steps", compare: exit, value: 0 }
+since: "2026-12-25"

@@ -329,9 +329,17 @@ fn write_runs(tx: &mut Tx<'_>, id: &ObjectId, runs: Option<&Value>) -> Result<()
     Ok(())
 }
 
-/// `edit.copy { ids }`: the payload of the elements and everything inside them.
+/// `edit.copy { ids }`: the payload of the elements and everything inside them. More of them than
+/// a paste takes is refused here: a cut deletes what was copied.
 pub fn copy(model: &BoardModel, params: &Value) -> Result<Value> {
-    payload(model, &params::ids(params, "ids")?)
+    let copied = payload(model, &params::ids(params, "ids")?)?;
+    let count = copied.get("elements").and_then(Value::as_array).map_or(0, Vec::len);
+    if count > MAX_OBJECTS {
+        return Err(invalid(format!(
+            "board.too-many-objects: `ids` are {count} elements with what is inside them; a copy holds at most {MAX_OBJECTS}"
+        )));
+    }
+    Ok(copied)
 }
 
 /// `edit.paste { page?, payload, at? }`: copies of a payload; `at` puts the copies' top-left
