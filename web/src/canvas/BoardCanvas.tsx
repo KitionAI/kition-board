@@ -46,6 +46,7 @@ import { TOOL_KEYS, type Tool } from '../tools'
 import { CanvasMenu, type CanvasAction, type CanvasMenuState } from './CanvasMenu'
 import { Minimap, type DocumentArea, type ViewportStore } from './Minimap'
 import { marksOf, sendMarks, type TextMark } from '../board/marks'
+import { textCommit, writtenLive } from '../board/textCommit'
 import { strokeCss, TextEditor, type EditFrame, type TextEditing, type TextStyleBar } from './TextEditor'
 import { SelectionBar, alignParams, type BarActions, type BarSelection } from './SelectionBar'
 import { downBend, type BendHandle } from './gestures/bend'
@@ -997,15 +998,14 @@ export function BoardCanvas(props: Props) {
       const element = sync.view.elements.get(current.id)
       if (!element) return
       const id = current.id
-      if (liveText || element.text === value) {
+      const write = textCommit(liveText, current, value, element.text)
+      if (!write) {
         if (marks.length) void commitMarks(id, value, marks)
         return
       }
-      if (current.kind === 'connector') void commit('connector.setLabel', { id, text: value })
-      else
-        void commit('element.setText', { id, text: value }).then((answer) => {
-          if (answer && marks.length) return commitMarks(id, value, marks)
-        })
+      void commit(write.command, write.params).then((answer) => {
+        if (answer && marks.length) return commitMarks(id, value, marks)
+      })
     },
     [commit, commitMarks, editing, liveText, sync],
   )
@@ -2539,9 +2539,8 @@ export function BoardCanvas(props: Props) {
           styleBar={styleBar}
           onStyle={styleEdited}
           commitRef={commitEditor}
-          // A connector's label is written once, by connector.setLabel, when the field commits.
-          live={liveText && editing.id && editing.kind !== 'connector' ? {
-            text: sync.view.elements.get(editing.id)?.text ?? '',
+          live={writtenLive(liveText, editing) ? {
+            text: sync.view.elements.get(editing.id ?? '')?.text ?? '',
             write: (baseText, text) => commit('element.setText', { id: editing.id, baseText, text }),
           } : undefined}
           onRange={setTextRange}

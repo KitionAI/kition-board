@@ -165,7 +165,7 @@ features:
     priority: P1
     status: has
     paths: [crates/engine/model/src/elements.rs, crates/kdm/kdm-model/src/validate.rs, web/src/board/leases.ts, web/src/board/sync.ts, web/src/canvas/Collaboration.tsx, web/tests/live-engine.mjs, web/tests/live-colours.mjs, web/src/canvas/BoardCanvas.tsx, web/src/strings.ts, web/tests/strings.mjs]
-    cases: [board.collab.live/ordered-writers, board.collab.live/peer-colours, regressions/issue-coedit-local-edit-left-a-repair, board.collab.live/nothing-to-repair, board.collab.live/repairs-where-they-arise, regressions/issue-batch-left-a-repair, regressions/issue-removed-object-locale]
+    cases: [board.collab.live/ordered-writers, board.collab.live/peer-colours, regressions/issue-coedit-local-edit-left-a-repair, board.collab.live/nothing-to-repair, board.collab.live/repairs-where-they-arise, regressions/issue-batch-left-a-repair, regressions/issue-removed-object-locale, regressions/issue-live-connector-label]
     since: "2026-11-17"
   - id: board.elements
     title: "Create, select, move, resize, rotate, style, group, stack and lock elements"
