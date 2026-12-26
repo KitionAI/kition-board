@@ -21,7 +21,7 @@
 use base64::Engine as _;
 use kition_board_kdm::{Kind, PageView, Rect};
 use kition_kit::MAX_RENDER_SIDE;
-use kition_kit::kdm::ObjectId;
+use kition_kit::kdm::{ObjectId, Origin};
 use serde_json::{Map, Value, json};
 
 use crate::BoardDocument;
@@ -89,9 +89,10 @@ impl BoardDocument {
     }
 
     /// `file.render {target?: {id? | part? | page?, frame?, objectId?, area?}, scale?, maxSize?}` →
-    /// `{png, mimeType, width, height, scale, page, pageName, area, frame?, objectId?}` (module
-    /// docs), with the editor's ids: `BoardDocument::typed_view` types them for the tools.
-    pub(crate) fn render_view(&self, params: &Value) -> Result<Value, String> {
+    /// `{png, mimeType, width, height, scale, page, pageName, area, frame?, objectId?, note?}` (module
+    /// docs), with the editor's ids: `BoardDocument::typed_view` types them for the tools. `note`
+    /// names the pictures of the view drawn as placeholders (`BoardDocument::left_out_note`).
+    pub(crate) fn render_view(&self, params: &Value, origin: &Origin) -> Result<Value, String> {
         let model = self.model();
         let target: Map<String, Value> = match params.get("target") {
             None | Some(Value::Null) => Map::new(),
@@ -182,6 +183,11 @@ impl BoardDocument {
             "pageName": page.name,
             "area": [view.x0, view.y0, view.x1, view.y1],
         });
+        let in_view = |element: &kition_board_kdm::Element| model.bounds(element).is_some_and(|bounds| bounds.intersects(&view));
+        let left_out = kition_board_scene::export::pictures_without(model, page, &self.blobs, &in_view);
+        if let Some(note) = self.left_out_note(&left_out, origin) {
+            shows.insert("note".into(), json!(note));
+        }
         if let Some(object) = answer.as_object_mut() {
             object.extend(shows);
         }

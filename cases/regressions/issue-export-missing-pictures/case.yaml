@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-export-missing-pictures
+feature: board.export
+intent: >-
+  An export, a print and an agent's preview say which pictures they had to draw as empty boxes: file.export,
+  file.print and file.render answer a `note` with how many, why and which, by name (and by id for an agent),
+  and none when every picture is drawn. The editor hands the engine the bytes of the board's pictures
+  before it runs one of them, and shows the person the note. A picture the PDF writer cannot read is left
+  out alone. Before, an export run right after the board opened wrote empty boxes without a word, and one
+  unreadable picture took every other picture out of the PDF.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/export_pictures.rs, web/tests/picture-exports.mjs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: export_pictures }
+  - exec: { cmd: [node, web/tests/picture-exports.mjs] }
+expected:
+  - { actual: "out:steps", compare: exit, value: 0 }
+since: "2026-12-25"

@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-export-caption
+feature: board.export
+intent: >-
+  A page's export and print hold everything drawn on the page: where something is drawn past the margin
+  around the elements' boxes, as the third and fourth line of a card's caption and the long label of a
+  shape, turned or not, are, the exported area grows to hold it; a page without such a thing and a frame
+  keep their size. Before, the caption's last lines were cut off.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/export_caption.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: export_caption }
+expected:
+  - { actual: "out:steps", compare: exit, value: 0 }
+since: "2026-12-25"

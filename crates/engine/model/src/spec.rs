@@ -765,6 +765,11 @@ pub fn description(id: &str) -> &'static str {
     }
 }
 
+/// What `file.export`, `file.print` and `file.render` say of a picture they could not draw.
+fn note_output() -> Value {
+    json!({ "type": "string", "description": "Which pictures are drawn as empty boxes, because their data is not here or cannot be read; absent when every picture is drawn" })
+}
+
 /// What a reading command answers (KHP A1 `output.schema`), as a ValueSchemaSpec.
 pub fn output(id: &str) -> Option<Value> {
     let schema = match id {
@@ -830,6 +835,7 @@ pub fn output(id: &str) -> Option<Value> {
             "area": { "type": "array", "required": true, "items": { "type": "number" }, "description": "[x0, y0, x1, y1]: what was drawn, in board units" },
             "frame": { "type": "string", "description": "The frame drawn, when the view named one, as the tools answer it (shape:…)" },
             "objectId": { "type": "string", "description": "The element drawn, when the view named one, as the tools answer it (shape:…)" },
+            "note": note_output(),
         } }),
         "diagram.getPreview" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "format": { "type": "string", "required": true, "enum": crate::import::FORMATS },
@@ -849,6 +855,7 @@ pub fn output(id: &str) -> Option<Value> {
             "base64": { "type": "string", "required": true, "description": "The PDF's bytes" },
             "width": { "type": "number", "required": true, "description": "The first page's width in board units" },
             "height": { "type": "number", "required": true, "description": "The first page's height in board units" },
+            "note": note_output(),
         } }),
         "file.inspect" => json!({ "type": "object", "additionalProperties": false, "properties": {
             "title": { "type": "string", "required": true },
@@ -872,6 +879,7 @@ pub fn output(id: &str) -> Option<Value> {
             "base64": { "type": "string", "required": true, "description": "The file's bytes" },
             "width": { "type": "number", "required": true },
             "height": { "type": "number", "required": true },
+            "note": note_output(),
         } }),
         _ => return None,
     };

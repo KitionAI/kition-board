@@ -592,7 +592,7 @@ features:
     status: has
     commands: [file.export, file.print]
     paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/scene.rs, crates/render/scene/src/export.rs, web/src/App.tsx, web/tests/proof.mjs]
-    cases: [regressions/issue-1, regressions/issue-agent-export, board.export/editor, board.platform.common/commands]
+    cases: [regressions/issue-1, regressions/issue-agent-export, board.export/editor, board.platform.common/commands, regressions/issue-export-missing-pictures, regressions/issue-export-caption]
     since: "2026-11-17"
   - id: board.history
     title: "Undo and redo"

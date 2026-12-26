@@ -42,7 +42,7 @@ import { elementLabel, pinPage, pinSpot, type PinAnchor } from './board/comments
 import { useBoardViewState } from './board/viewState'
 import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
 import { relativePath } from './board/paths'
-import { PictureResolver, PicturesUnavailable, keepPicture as keepInStore, type AssetStore } from './board/pictures'
+import { PictureResolver, PicturesUnavailable, drawnWithPictures, keepPicture as keepInStore, type AssetStore } from './board/pictures'
 import { engineManifest } from './engine'
 import { CATALOGS, counted, summary } from './strings'
 import { styleParams, type Style } from './board/style'
@@ -246,6 +246,20 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   useEffect(() => {
     if (pictures) void pictures.feedEngine().then((took) => took && setPicturesGiven((count) => count + 1))
   }, [change.revision, pictures])
+
+  // What the engine writes or draws for someone waits for those bytes, and the person is told of
+  // the pictures that did not come.
+  useEffect(() => {
+    if (!doc || !pictures) return undefined
+    const { execute } = doc
+    const feed = async () => {
+      if (await pictures.feedEngine()) setPicturesGiven((count) => count + 1)
+    }
+    doc.execute = drawnWithPictures(execute.bind(doc), feed, (note) => toast.warning(t('picturesLeftOut'), { description: note }))
+    return () => {
+      doc.execute = execute
+    }
+  }, [doc, pictures, t])
 
   // Every change of the engine's board (a command, an agent, undo, a collaborator) reaches the page.
   useEffect(() => {

@@ -12,13 +12,15 @@
  * - Showing goes through one resolver ([`PictureResolver`]): the canvas's pictures load from the
  *   address it answers (`url`), and the engine, which draws the minimap, thumbnails and the
  *   exports to PNG, SVG and PDF itself, is handed the bytes of the pictures it shows
- *   (`feedEngine`: `wantedPictures`, then `addPicture`; not an edit, never saved).
+ *   (`feedEngine`: `wantedPictures`, then `addPicture`; not an edit, never saved). An export, a
+ *   print and an agent's look wait for that ([`drawnWithPictures`]).
  *
  * The host's services come in as an [`AssetStore`] (the SDK's `putAsset`, `getAsset`, `assetUrl`
  * and `hostKeepsAssets`, wired in `App.tsx`), so this module runs without a browser in
  * `web/tests/pictures.mjs`.
  */
 import { assetHashOf } from '@kition/sdk/protocol'
+import type { Origin } from '@kition/sdk/kdm'
 
 /** The host's asset services, as the SDK offers them. */
 export type AssetStore = {
@@ -161,4 +163,27 @@ export class PictureResolver {
     }
     return took
   }
+}
+
+/** The commands that answer what the engine draws with the board's pictures. */
+const DRAWN: ReadonlySet<string> = new Set(['file.export', 'file.print', 'file.render'])
+
+/** The engine's `execute`; `origin` is absent for what the person does. */
+type Execute = (command: string, params?: Record<string, unknown>, origin?: Origin, ...rest: never[]) => Promise<string>
+
+/**
+ * `execute`, drawing only after `feed` handed the engine the bytes of the pictures the board shows.
+ * `leftOut` gets the engine's sentence on the pictures it still had to draw as empty boxes (the
+ * answer's `note`) when the person asked; an agent reads it in the answer.
+ */
+export function drawnWithPictures<E extends Execute>(execute: E, feed: () => Promise<unknown>, leftOut: (note: string) => void): E {
+  const run: Execute = async (command, params, origin, ...rest) => {
+    if (!DRAWN.has(command)) return execute(command, params, origin, ...rest)
+    await feed()
+    const answer = await execute(command, params, origin, ...rest)
+    const { note } = JSON.parse(answer) as { note?: unknown }
+    if (!origin && typeof note === 'string') leftOut(note)
+    return answer
+  }
+  return run as E
 }

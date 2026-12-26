@@ -21,7 +21,7 @@
     "test:comments": "node tests/comments.mjs chromium && node tests/comments.mjs webkit",
     "test:comments-by-hand": "node tests/comments-by-hand.mjs chromium && node tests/comments-by-hand.mjs webkit",
     "test:shapes": "node tests/shapes.mjs chromium && node tests/shapes.mjs webkit",
-    "test:editing": "node tests/marks.mjs && node tests/text-commit.mjs && node tests/clipboard.mjs && node tests/pictures.mjs && node tests/editing.mjs chromium && node tests/editing.mjs webkit",
+    "test:editing": "node tests/marks.mjs && node tests/text-commit.mjs && node tests/clipboard.mjs && node tests/pictures.mjs && node tests/picture-exports.mjs && node tests/editing.mjs chromium && node tests/editing.mjs webkit",
     "test:proof": "node tests/proof.mjs chromium && node tests/proof.mjs webkit",
     "test:drafts": "node tests/drafts.mjs chromium && node tests/drafts.mjs webkit",
     "test:common": "node tests/common.mjs chromium && node tests/common.mjs webkit",

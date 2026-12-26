@@ -11,7 +11,7 @@ use kition_board_model::fields::{SHAPE_GROUPS, STYLE_FIELDS, uses};
 use kition_board_scene::style::{PALETTE, Scheme, field_default};
 use kition_board_scene::{Area, Raster, area};
 use kition_board_text::{Family, LABEL_SIZE, REGULAR, Style, layout};
-use kition_kit::kdm::ObjectId;
+use kition_kit::kdm::{ObjectId, Origin};
 use serde_json::{Value, json};
 
 use crate::{BoardDocument, RasterKey};
@@ -310,14 +310,62 @@ impl BoardDocument {
     }
 
     /// `file.export { format: png | svg | pdf, pages?, frame?, scale?, background?, fit? }` →
-    /// `{ format, mime, extension, base64, width, height }`: the shown page (or the pages `pages`
+    /// `{ format, mime, extension, base64, width, height, note? }`: the shown page (or the pages `pages`
     /// names, counted from 1; several only for PDF), or one frame and what is in it, drawn from the
     /// editor's scene. A parameter that does not apply to the format is refused (KitCommon CM-F3).
     /// A reading command: the board does not change. It is the command `board_export` runs
     /// (`kit.json` `agent.export`, whose `data` is `base64`); it names no file, the host writes it.
-    pub fn export_file(&self, params: &Value) -> Result<Value, String> {
+    /// `note` names the pictures drawn as placeholders ([`Self::left_out_note`]), for `origin`.
+    pub(crate) fn export_file(&self, params: &Value, origin: &Origin) -> Result<Value, String> {
         let (format, exported) = self.export_bytes(params)?;
-        Ok(file_answer(format, &exported))
+        Ok(self.file_answer(format, &exported, origin))
+    }
+
+    /// What a file or a picture says of the pictures drawn as placeholders (`note` of
+    /// `file.export`, `file.print` and `file.render`): how many, why, and which, by name and, for a
+    /// caller of the tools, by the id the reads give. `None` when every picture is drawn.
+    pub(crate) fn left_out_note(&self, pictures: &[ObjectId], origin: &Origin) -> Option<String> {
+        const NAMED: usize = 10;
+        let tools = kition_kit::dispatch::role().is_some() || kition_kit::dispatch::takes_listed_form(origin.kind);
+        let named = |id: &ObjectId| {
+            let element = self.session.model().element(id);
+            let name = element
+                .and_then(|element| element.image.as_ref()?.name.as_deref().or_else(|| element.register("altText")?.as_str()))
+                .filter(|name| !name.is_empty())
+                .map(|name| format!("\"{name}\""));
+            let shape = kition_board_model::ids::shape(id.as_str());
+            match (name, tools) {
+                (Some(name), true) => format!("{name} ({shape})"),
+                (Some(name), false) => name,
+                (None, true) => shape,
+                (None, false) => "one without a name".to_owned(),
+            }
+        };
+        let more = pictures.len().saturating_sub(NAMED);
+        let list = pictures.iter().take(NAMED).map(named).collect::<Vec<_>>().join(", ");
+        let list = if more > 0 { format!("{list} and {more} more") } else { list };
+        match pictures.len() {
+            0 => None,
+            1 => Some(format!("1 picture is drawn as an empty box, because its data is not here or cannot be read: {list}.")),
+            count => Some(format!("{count} pictures are drawn as empty boxes, because their data is not here or cannot be read: {list}.")),
+        }
+    }
+
+    /// A written file as `file.export` and `file.print` answer it.
+    fn file_answer(&self, format: kition_board_scene::export::Format, exported: &kition_board_scene::export::Exported, origin: &Origin) -> Value {
+        use base64::Engine as _;
+        let mut answer = json!({
+            "format": format.extension(),
+            "mime": format.mime(),
+            "extension": format.extension(),
+            "base64": base64::engine::general_purpose::STANDARD.encode(&exported.bytes),
+            "width": exported.width,
+            "height": exported.height,
+        });
+        if let (Some(answer), Some(note)) = (answer.as_object_mut(), self.left_out_note(&exported.left_out, origin)) {
+            answer.insert("note".into(), json!(note));
+        }
+        answer
     }
 
     /// What `file.export` draws for `params`, as the file's bytes.
@@ -392,7 +440,7 @@ impl BoardDocument {
     /// `file.print { pages?, copies? }` → the pages (every page when `pages` is absent) as one PDF,
     /// answered as `file.export` answers a file; the host's print dialog prints it (KitCommon
     /// CM-F15). `copies` repeats the pages that many times. The board does not change.
-    pub(crate) fn print_file(&self, params: &Value) -> Result<Value, String> {
+    pub(crate) fn print_file(&self, params: &Value, origin: &Origin) -> Result<Value, String> {
         use kition_board_scene::export::{Format, export_pdf};
         let model = self.session.model();
         let pages = match params.get("pages") {
@@ -411,7 +459,7 @@ impl BoardDocument {
         for _ in 0..copies {
             printed.extend(pages.iter().copied());
         }
-        Ok(file_answer(Format::Pdf, &export_pdf(model, &printed, &self.blobs)?))
+        Ok(self.file_answer(Format::Pdf, &export_pdf(model, &printed, &self.blobs)?, origin))
     }
 
     /// The pages a range names (`"2"`, `"1-3,5"`), counted from 1 in the board's order, in order.
@@ -539,16 +587,3 @@ fn outline_json(shape: &str) -> Option<Value> {
 
 /// The most copies `file.print` writes.
 const MAX_COPIES: u64 = 99;
-
-/// A written file as `file.export` and `file.print` answer it.
-fn file_answer(format: kition_board_scene::export::Format, exported: &kition_board_scene::export::Exported) -> Value {
-    use base64::Engine as _;
-    json!({
-        "format": format.extension(),
-        "mime": format.mime(),
-        "extension": format.extension(),
-        "base64": base64::engine::general_purpose::STANDARD.encode(&exported.bytes),
-        "width": exported.width,
-        "height": exported.height,
-    })
-}
