@@ -11,6 +11,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - An export waits, for at most ten seconds, for the pictures it draws and names those it could not draw, in a notice and in the answer an agent reads. It drew empty boxes and said nothing, and one picture that could not be read took the others out of a PDF.
 - A card's caption of several lines is no longer cut off at the page's edge in an export.
 - A text box opened by a double-click or the Text tool has the keys as soon as it shows: letters typed at once went missing, and "Ideas" could be stored as "as".
+- Text is drawn as bars only where its letters are too small on screen to read. Every text was bars below 50% zoom, so a board shown whole looked as if its text had not loaded.
 
 ## 0.2.2026122601
 

@@ -1,0 +1,34 @@
+format: 1
+id: regressions/issue-readable-text-as-bars
+feature: board.editor.view-keys
+intent: >-
+  Whether a text is drawn as letters or as bars follows how large its letters are on screen (6 pixels),
+  not the zoom: in a board shown whole at 48% the titles and labels are letters, small print is bars
+  at 60%, and a title is still letters at 20%. The engine says how large a fragment's letters are.
+  Panning 5,000 elements stays within the frame budget where the most labels are letters (40%), and
+  fetches nothing. Before, every text was bars below 50% zoom, and a sample board opened at 48%
+  looked as if its text had not loaded.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a hand walkthrough of a packaged Desktop"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-scene, filter: a_fragment_says_how_large_its_letters_are }
+  - flow:
+      spec: web/tests/hand/canvas.mjs
+      scenario: readable-text
+      browsers: [chromium, webkit]
+  - exec:
+      cmd: [node, web/tests/flow.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/flow.mjs, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 600
+requires: [chromium, webkit]
+tags: [browser]

@@ -67,10 +67,11 @@ impl Revisions {
 
     /// Answers `elementSvg(request)`:
     /// `{ ids: [...], lod?: "full" | "low", known?: { id: rev } }` →
-    /// `{ fragments: [{ id, rev, svg, box, frame, size?, slot?, text? }], unchanged: [...], missing: [...], fontEpoch }`.
+    /// `{ fragments: [{ id, rev, svg, box, frame, size?, slot?, text?, letters? }], unchanged: [...], missing: [...], fontEpoch }`.
     /// `frame` is `local` (place it at the element's position and rotation; `box`, `slot` and
     /// `text` are in that unrotated local frame) or `world` (`box` in world coordinates). `text`
-    /// is where the element's text is laid out ([`crate::fragment::TextFrame::to_json`]).
+    /// is where the element's text is laid out ([`crate::fragment::TextFrame::to_json`]); `letters` the
+    /// size of the largest letters it draws, absent when it draws none.
     pub fn answer(&mut self, model: &BoardModel, request: &Value, blobs: &dyn BlobSource) -> Result<Value, String> {
         let ids = request.get("ids").and_then(Value::as_array).ok_or("invalid-params: `ids` must be a list of element ids")?;
         if ids.len() > MAX_IDS {
@@ -107,6 +108,9 @@ impl Revisions {
                 }
                 if let Some(text) = &piece.text {
                     object.insert("text".into(), text.to_json());
+                }
+                if piece.letters > 0.0 {
+                    object.insert("letters".into(), json!(piece.letters));
                 }
             }
             fragments.push(entry);

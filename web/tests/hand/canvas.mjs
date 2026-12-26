@@ -3,7 +3,8 @@
 // panel button and a dialog (none of them clicks the canvas first); hover and cursors; the 4-pixel
 // drag threshold and Escape during a drag; the selection overlay following a move, a resize and a
 // rotation; typing into the selected element; a double-click on the empty canvas; a click-created
-// shape centred on the pointer; Ctrl+wheel steps and the view keys (Shift+0, Shift+1, Shift+2).
+// shape centred on the pointer; Ctrl+wheel steps and the view keys (Shift+0, Shift+1, Shift+2);
+// text drawn as letters or as bars by how large its letters are on screen, whatever the zoom.
 // Selection and transforms: the hit rules (a margin round the outline, hollow shapes from
 // inside, locked elements as the empty canvas), the look of a selection of several, marquee modes
 // (Cmd/Ctrl encloses, Shift adds, frames only whole, no mind-map branches) and edge scrolling, the
@@ -360,6 +361,35 @@ await h.run([
     const v3 = await board(() => window.kitBoard.viewport())
     step('Shift+2 again, already at 100%, fits the selection', atHundred && v3.zoom > 1, JSON.stringify(v3))
     await page.keyboard.press('Escape')
+  }],
+  // Letters smaller than 6 screen pixels are drawn as bars, larger ones as letters, whatever the zoom:
+  // a board shown whole at 48% has its titles and labels. Before, every text was bars below 50% and
+  // none was above it.
+  ['readable-text', async () => {
+    const at = (y, height) => ({ x: 200, y, width: 900, height })
+    const [title, label, small, heading, empty] = await fresh([
+      { kind: 'text', frame: at(100, 60), text: 'Notes app roadmap', fontSize: 44 },
+      { kind: 'shape', frame: at(200, 60), text: 'Four streams', fontSize: 14 },
+      { kind: 'text', frame: at(300, 20), text: 'Small print', fontSize: 8 },
+      { kind: 'text', frame: at(400, 80), text: '# Dates\n\nMarch', textFormat: 'markdown', fontSize: 20 },
+      { kind: 'shape', frame: at(520, 60) },
+    ])
+    /** What stands for an element's text: its letters, bars, or nothing. */
+    const drawn = (id) => board((id) => {
+      const node = document.querySelector(`[data-testid="board-elements"] [data-id="${id}"]`)
+      return node?.querySelector('text') ? 'letters' : node?.querySelector('rect[fill-opacity="0.35"]') ? 'bars' : 'nothing'
+    }, id)
+    const all = async () => Promise.all([title, label, small, heading, empty].map(drawn))
+    const zoomed = async (zoom, expected, name) => {
+      await board((zoom) => window.kitBoard.setViewport({ x: 0, y: 0, zoom }), zoom)
+      step(name, await until(async () => JSON.stringify(await all()) === JSON.stringify(expected), 40), `${zoom}: ${JSON.stringify(await all())}`)
+    }
+    await zoomed(1, ['letters', 'letters', 'letters', 'letters', 'nothing'], 'at 100% every text is letters')
+    await zoomed(0.6, ['letters', 'letters', 'bars', 'letters', 'nothing'], 'at 60% the smallest print is bars (4.8 px)')
+    await zoomed(0.48, ['letters', 'letters', 'bars', 'letters', 'nothing'], 'at 48% a title and a label of 14 units are letters (6.7 px)')
+    await zoomed(0.2, ['letters', 'bars', 'bars', 'letters', 'nothing'], 'at 20% only the title and the heading are letters')
+    await zoomed(0.1, ['bars', 'bars', 'bars', 'bars', 'nothing'], 'at 10% every text is bars')
+    await zoomed(1, ['letters', 'letters', 'letters', 'letters', 'nothing'], 'and back at 100% every text is letters again')
   }],
   // A margin of 4.5 px round a shape's outline; inside hollow shapes the smallest one;
   // locked elements are the empty canvas for a press (a click still selects one).

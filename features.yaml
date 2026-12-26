@@ -266,13 +266,13 @@ features:
     cases: [board.editor.click-create/centred]
     since: "2026-11-28"
   - id: board.editor.view-keys
-    title: "The view by hand: one Ctrl/Cmd+wheel event zooms 10% at most, about the pointer; Shift+0 is 100%, Shift+1 fits everything, Shift+2 shows the selection at 100% (fits it when already at 100%)"
+    title: "The view by hand: one Ctrl/Cmd+wheel event zooms 10% at most, about the pointer; Shift+0 is 100%, Shift+1 fits everything, Shift+2 shows the selection at 100% (fits it when already at 100%); at every zoom a text is letters where they are large enough on screen to read (6 pixels), bars where they are not"
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/canvas/BoardCanvas.tsx, web/tests/hand/canvas.mjs]
+    paths: [web/src/canvas/BoardCanvas.tsx, web/src/board/layer.ts, crates/render/scene/src/fragment.rs, web/tests/hand/canvas.mjs, web/tests/flow.mjs]
     target: "Miro"
-    cases: [board.editor.view-keys/wheel-step, board.editor.view-keys/fit-keys]
+    cases: [board.editor.view-keys/wheel-step, board.editor.view-keys/fit-keys, regressions/issue-readable-text-as-bars]
     since: "2026-11-28"
   - id: board.editor.selection-bar
     title: "The selection bar: next to the selection (above it, below it when there is no room or above would cover a neighbour), clear of its handles, hidden while a gesture drags or a text box is open; fill, line or text colour and dashes, text size, a connector's route and arrowheads, align and distribute for several, and a menu with Duplicate, Lock, the stacking order and Delete, each one engine command"

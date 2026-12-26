@@ -12,6 +12,14 @@ import { SpatialIndex } from './spatialIndex'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
+/**
+ * Letters smaller than this on screen (CSS pixels) cannot be read: an element whose largest letters
+ * are smaller is drawn at low detail, its text as bars. What is on screen decides, not the zoom, so
+ * a title stays a title in a view of a whole board; and since readable letters fill a screen however
+ * far it is zoomed out, this also keeps the number of letters drawn at once down.
+ */
+export const READABLE = 6
+
 export type Viewport = { x: number; y: number; zoom: number; width: number; height: number }
 
 /**
@@ -31,7 +39,10 @@ export class ElementLayer {
   /** What a gesture drags on top of everything else (a mind-map node and its branch), in page order. */
   private readonly raised = new Set<string>()
   private page: string | null = null
-  private lod: Lod = 'full'
+  /** The level of detail each node was last filled at. */
+  private readonly drawnAt = new WeakMap<SVGGElement, Lod>()
+  /** Whether the low-detail fragments were asked for (once, for every element). */
+  private lowAsked = false
   private viewport: Viewport | null = null
   /** The element whose text box is open: drawn at full detail with its own text hidden (its background stays). */
   private editing: string | null = null
@@ -92,13 +103,8 @@ export class ElementLayer {
 
   /** Shows the elements of `viewport` (and a quarter view around it). */
   render(viewport: Viewport) {
+    const zoomed = viewport.zoom !== this.viewport?.zoom
     this.viewport = viewport
-    const lod: Lod = viewport.zoom < 0.5 ? 'low' : 'full'
-    if (lod !== this.lod) {
-      this.lod = lod
-      for (const [id, node] of this.nodes) this.fill(id, node)
-      if (lod === 'low') void this.sync.loadLow().then(() => this.refresh(new Set(this.nodes.keys())))
-    }
     const w = viewport.width / viewport.zoom
     const h = viewport.height / viewport.zoom
     const area = grow({ x0: viewport.x, y0: viewport.y, x1: viewport.x + w, y1: viewport.y + h }, Math.max(w, h) * 0.25)
@@ -111,6 +117,8 @@ export class ElementLayer {
       this.nodes.delete(id)
       this.mounts += 1
     }
+    // Only the elements whose letters became readable, or stopped being, are drawn again.
+    if (zoomed) for (const [id, node] of this.nodes) if (this.drawnAt.get(node) !== this.lodOf(id)) this.fill(id, node)
     // Back to front: move only the nodes out of place; what a gesture raised goes last, on top.
     const ordered = this.raised.size ? [...wanted.filter((id) => !this.raised.has(id)), ...wanted.filter((id) => this.raised.has(id))] : wanted
     let previous: SVGGElement | null = null
@@ -246,8 +254,18 @@ export class ElementLayer {
     return box ? intersects(box, area) : false
   }
 
+  /** Low where the element's letters are too small on screen to read; full for one without any, and for the one being edited. */
   private lodOf(id: string): Lod {
-    return id === this.editing ? 'full' : this.lod
+    if (id === this.editing) return 'full'
+    const letters = this.sync.fragments.full.get(id)?.letters ?? 0
+    return letters > 0 && letters * (this.viewport?.zoom ?? 1) < READABLE ? 'low' : 'full'
+  }
+
+  /** Asks for the bars of every element, once; until they came the letters are drawn. */
+  private wantLow() {
+    if (this.lowAsked) return
+    this.lowAsked = true
+    void this.sync.loadLow().then(() => this.refresh(new Set(this.nodes.keys())))
   }
 
   private fragment(id: string): Fragment | null {
@@ -265,9 +283,12 @@ export class ElementLayer {
   }
 
   private fill(id: string, node: SVGGElement) {
+    const lod = this.lodOf(id)
+    if (lod === 'low') this.wantLow()
+    this.drawnAt.set(node, lod)
     const fragment = this.fragment(id)
     const svg = fragment?.svg ?? ''
-    const drawn = String(fragment?.rev ?? 0) + this.lodOf(id)
+    const drawn = String(fragment?.rev ?? 0) + lod
     if (node.dataset.svg !== drawn) {
       node.innerHTML = svg
       node.dataset.svg = drawn

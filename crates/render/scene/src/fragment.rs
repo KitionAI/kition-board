@@ -15,7 +15,8 @@ use crate::shapes;
 use crate::style::{self, Colors, Look, MUTED, PAPER, Role, SURFACE};
 use crate::svg::{base64, esc, id_part, num, place, place_rich, rich_text_block, text_block};
 
-/// Level of detail (design note 4.2): `Low` below 50% zoom draws text as bars.
+/// Level of detail (design note 4.2): `Low` draws text as bars, for letters too small on screen to
+/// read ([`Fragment::letters`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Lod {
     Full,
@@ -61,6 +62,10 @@ pub struct Fragment {
     /// card's caption in the local frame; a connector's label in world coordinates), so the
     /// editor's text box sits exactly where the lines are drawn and wraps where they wrap.
     pub text: Option<TextFrame>,
+    /// The size of the largest letters drawn, in board units (a Markdown heading's, a card's
+    /// heading's); 0 when it draws none. The editor asks for bars instead ([`Lod::Low`]) when these
+    /// letters are too small on screen to read.
+    pub letters: f64,
 }
 
 /// How and where an element's text is laid out, in the fragment's local frame.
@@ -148,6 +153,16 @@ pub fn text_lines(element: &Element) -> (Style, Vec<Line>) {
     (style, layout(&element.text, style, max))
 }
 
+/// The size of the largest letters in `text` set plainly in `style`; 0 when it has none.
+fn plain_letters(text: &str, style: Style) -> f64 {
+    if text.trim().is_empty() { 0.0 } else { style.size }
+}
+
+/// The size of the largest letters in styled lines; 0 when they have none.
+fn rich_letters(lines: &[RichLine]) -> f64 {
+    lines.iter().flat_map(|line| &line.pieces).filter(|piece| !piece.text.trim().is_empty()).map(|piece| piece.style.size).fold(0.0, f64::max)
+}
+
 /// The box styled lines placed at `placed` cover (italic overhang included).
 fn rich_bounds(lines: &[RichLine], placed: &[(f64, f64)]) -> Rect {
     let mut bounds: Option<Rect> = None;
@@ -214,15 +229,21 @@ pub fn fragment(model: &BoardModel, element: &Element, options: &Options<'_>) ->
         Kind::Shape | Kind::Text | Kind::Image | Kind::Card | Kind::Frame => boxed(model, element, options),
         Kind::Stroke => stroke(element, options),
         Kind::Connector => connector(model, element, options),
-        Kind::Group => {
-            Fragment { svg: String::new(), bounds: model.bounds(element).unwrap_or_default(), local: false, slot: None, size: None, text: None }
-        }
+        Kind::Group => Fragment {
+            svg: String::new(),
+            bounds: model.bounds(element).unwrap_or_default(),
+            local: false,
+            slot: None,
+            size: None,
+            text: None,
+            letters: 0.0,
+        },
     }
 }
 
 fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragment {
     let Some(rect) = model.rect(element) else {
-        return Fragment { svg: String::new(), bounds: Rect::default(), local: true, slot: None, size: None, text: None };
+        return Fragment { svg: String::new(), bounds: Rect::default(), local: true, slot: None, size: None, text: None, letters: 0.0 };
     };
     let (w, h) = (rect.width(), rect.height());
     let look = style::look(element, options.colors);
@@ -231,6 +252,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
     let mut local = Rect::new(0.0, 0.0, w, h);
     let mut slot = None;
     let mut text = None;
+    let mut letters = 0.0;
     match element.kind {
         Kind::Shape => {
             let shape = text_of(element, "shapeKind").unwrap_or("rectangle");
@@ -278,6 +300,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
                     .map(|(x, baseline)| (area.x0 + x, baseline))
                     .collect();
                 local = local.union(rich_bounds(&lines, &placed));
+                letters = rich_letters(&lines);
                 rich_text_block(&mut out, &lines, &placed, &look.text, low);
             } else if shapes::supports_label(shape) && !element.text.is_empty() {
                 let (style, lines) = shape_label(element, lw);
@@ -294,6 +317,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
                         placed.baseline + 0.3 * style.size,
                     ));
                 }
+                letters = plain_letters(&element.text, style);
                 text_block(&mut out, &placed, style, &look.text, low);
             }
         }
@@ -312,10 +336,12 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
                 let lines = layout_rich(&paragraphs, font(element, TEXT_SIZE, REGULAR), element.size.map(|size| size.w));
                 let placed = place_rich(&lines, w, 0.0, 0.0, text_of(element, "align").unwrap_or("left"));
                 local = local.union(rich_bounds(&lines, &placed));
+                letters = rich_letters(&lines);
                 rich_text_block(&mut out, &lines, &placed, &look.stroke, low);
             } else {
                 let (style, lines) = text_lines(element);
                 let placed = place(&lines, style, w, 0.0, 0.0, text_of(element, "align").unwrap_or("left"));
+                letters = plain_letters(&element.text, style);
                 text_block(&mut out, &placed, style, &look.stroke, low);
             }
         }
@@ -323,6 +349,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
         Kind::Card => {
             slot = card(&mut out, element, w, h, &look, options);
             let style = font(element, 13.0, REGULAR);
+            letters = plain_letters(&element.text, style).max(CARD_HEADING);
             text = Some(TextFrame {
                 area: Rect::new(0.0, h + 6.0, w.max(style.size), h + 6.0 + style.line_height()),
                 style,
@@ -356,6 +383,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
                 let lines = [line];
                 let placed = place(&lines, style, w, 0.0, top, "left");
                 local = local.union(Rect::new(0.0, top, w, 0.0));
+                letters = plain_letters(&element.text, style);
                 text_block(&mut out, &placed, style, &style::named(MUTED, options.colors), low);
             }
         }
@@ -363,7 +391,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
     }
     let pad = look.width / 2.0;
     let local = Rect::new(local.x0 - pad, local.y0 - pad, local.x1 + pad, local.y1 + pad);
-    Fragment { svg: wrap_opacity(out, look.opacity), bounds: local, local: true, slot, size: Some((w, h)), text }
+    Fragment { svg: wrap_opacity(out, look.opacity), bounds: local, local: true, slot, size: Some((w, h)), text, letters }
 }
 
 /// The mind-map root marker (v1 `MindMapRootMarker`).
@@ -461,6 +489,9 @@ fn placeholder(out: &mut String, w: f64, h: f64, surface: &str, options: &Option
     ));
 }
 
+/// The size of a card's heading.
+const CARD_HEADING: f64 = 15.0;
+
 /// A card: its kind's badge, the target's name and path (or the link's title and address), and
 /// for table and board cards the slot the editor fills with the host's preview (design note 3).
 /// Answers the slot.
@@ -507,7 +538,7 @@ fn card(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, option
         r#"<path d="{glyph}" fill="none" stroke="{glyph_color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#
     ));
     let text_width = (w - 52.0).max(8.0);
-    let title_style = Style::new(15.0, SEMIBOLD, Family::Sans);
+    let title_style = Style::new(CARD_HEADING, SEMIBOLD, Family::Sans);
     let detail_style = Style::new(12.0, REGULAR, Family::Sans);
     let heading = [ellipsized(&heading, title_style, text_width)];
     text_block(out, &place(&heading, title_style, w, 40.0, 13.0 - 0.1 * title_style.size, "left"), title_style, &look_text(options), low);
@@ -559,7 +590,7 @@ fn look_text(options: &Options<'_>) -> String {
 fn stroke(element: &Element, options: &Options<'_>) -> Fragment {
     let look = style::look(element, options.colors);
     let Some(path) = route::smooth(&element.points) else {
-        return Fragment { svg: String::new(), bounds: Rect::default(), local: false, slot: None, size: None, text: None };
+        return Fragment { svg: String::new(), bounds: Rect::default(), local: false, slot: None, size: None, text: None, letters: 0.0 };
     };
     let d = path.d();
     let mut out = format!(
@@ -568,7 +599,7 @@ fn stroke(element: &Element, options: &Options<'_>) -> Fragment {
     );
     out.push_str(&format!(r#"<path d="{d}" fill="none"{}/>"#, stroke_attrs(&look)));
     let bounds = grow(Rect::of_points(&path.hull()).unwrap_or_default(), look.width.max(14.0) / 2.0);
-    Fragment { svg: wrap_opacity(out, look.opacity), bounds, local: false, slot: None, size: None, text: None }
+    Fragment { svg: wrap_opacity(out, look.opacity), bounds, local: false, slot: None, size: None, text: None, letters: 0.0 }
 }
 
 fn grow(rect: Rect, by: f64) -> Rect {
@@ -744,6 +775,7 @@ pub fn connector_drawn(element: &Element, route_points: &[Point], sides: [Option
             slot: None,
             size: None,
             text: None,
+            letters: 0.0,
         };
         return DrawnConnector { fragment, path: None, corners, heads: Vec::new() };
     };
@@ -809,7 +841,8 @@ pub fn connector_drawn(element: &Element, route_points: &[Point], sides: [Option
         text_block(&mut out, &shifted, style, &look.stroke, options.lod == Lod::Low);
         bounds = bounds.union(rect);
     }
-    let fragment = Fragment { svg: wrap_opacity(out, look.opacity), bounds, local: false, slot: None, size: None, text: Some(text) };
+    let letters = plain_letters(&element.text, style);
+    let fragment = Fragment { svg: wrap_opacity(out, look.opacity), bounds, local: false, slot: None, size: None, text: Some(text), letters };
     DrawnConnector { fragment, path: Some(path), corners, heads }
 }
 

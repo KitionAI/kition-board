@@ -780,6 +780,13 @@ try {
     median(full.gaps) <= 39 && full.fetches === 0,
     `frame median ${median(full.gaps).toFixed(1)} / p95 ${p95(full.gaps).toFixed(1)} ms, work p95 ${p95(full.work).toFixed(2)} ms, ${full.fetches} fetches, ${full.mounts} mounts, ${full.shown} shown`,
   )
+  // As far out as the nodes' labels (16 units) are still letters: the most of them there can be.
+  const letters = await pan(0.4)
+  step(
+    'pan at 5,000 elements, 40% (labels still letters): median frame ≤ 39 ms and no fragment fetch',
+    median(letters.gaps) <= 39 && letters.fetches === 0,
+    `frame median ${median(letters.gaps).toFixed(1)} / p95 ${p95(letters.gaps).toFixed(1)} ms, work p95 ${p95(letters.work).toFixed(2)} ms, ${letters.fetches} fetches, ${letters.mounts} mounts, ${letters.shown} shown`,
+  )
   const low = await pan(0.25)
   step(
     'pan at 5,000 elements, 25% (low detail): median frame ≤ 39 ms and no fragment fetch',

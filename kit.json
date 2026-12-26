@@ -118,7 +118,7 @@
     "elementSvg": {
       "params": ["request: string"],
       "returns": "string",
-      "description": "Fragments by appearance revision: { ids, lod?, known? } -> { fragments: [{ id, rev, svg, box, frame, size?, slot? }], unchanged, missing, fontEpoch } (design note 4.2)"
+      "description": "Fragments by appearance revision: { ids, lod?, known? } -> { fragments: [{ id, rev, svg, box, frame, size?, slot?, text?, letters? }], unchanged, missing, fontEpoch } (design note 4.2)"
     },
     "textMetrics": {
       "params": ["request: string"],

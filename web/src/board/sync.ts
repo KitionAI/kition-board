@@ -89,12 +89,14 @@ export type Fragment = {
   size: { w: number; h: number } | null
   slot: Rect | null
   text: TextFrame | null
+  /** The size of the largest letters it draws, in board units; 0 when it draws none. */
+  letters: number
 }
 
 type TextAnswer = Omit<TextFrame, 'area'> & { area: [number, number, number, number] }
 
 type Answer = {
-  fragments: Array<{ id: string; rev: number; svg: string; box: [number, number, number, number]; frame: 'local' | 'world'; size?: [number, number]; slot?: [number, number, number, number]; text?: TextAnswer }>
+  fragments: Array<{ id: string; rev: number; svg: string; box: [number, number, number, number]; frame: 'local' | 'world'; size?: [number, number]; slot?: [number, number, number, number]; text?: TextAnswer; letters?: number }>
   unchanged: string[]
   missing: string[]
   fontEpoch: number
@@ -139,6 +141,7 @@ export class FragmentStore {
           size: item.size ? { w: item.size[0], h: item.size[1] } : null,
           slot: item.slot ? box(item.slot) : null,
           text: item.text ? { ...item.text, area: box(item.text.area) } : null,
+          letters: item.letters ?? 0,
         })
         changed.add(item.id)
       }
@@ -204,7 +207,7 @@ export class BoardSync {
     return () => this.listeners.delete(listener)
   }
 
-  /** The low-detail fragments, fetched for every element the first time the zoom drops below 50%. */
+  /** The low-detail fragments, fetched for every element the first time one is drawn too small to read (`ElementLayer`). */
   async loadLow() {
     if (this.lowLoaded) return
     this.lowLoaded = true

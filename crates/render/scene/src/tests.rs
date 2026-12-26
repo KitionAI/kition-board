@@ -181,6 +181,31 @@ fn low_detail_draws_bars_instead_of_glyphs() {
     assert!(!low.contains("<text") && low.contains("fill-opacity=\"0.35\""), "{low}");
 }
 
+/// The editor draws bars for letters too small on screen to read, so a fragment says how large its
+/// largest letters are, and only one that draws some does.
+#[test]
+fn a_fragment_says_how_large_its_letters_are() {
+    let mut board = Board::new();
+    let frame = json!({ "x": 0, "y": 0, "width": 320, "height": 200 });
+    let made = [
+        (json!({ "kind": "shape", "frame": frame, "text": "Plan" }), Some(16.0)),
+        (json!({ "kind": "shape", "frame": frame }), None),
+        (json!({ "kind": "text", "frame": frame, "text": "Roadmap", "fontSize": 44 }), Some(44.0)),
+        (json!({ "kind": "text", "frame": frame, "text": "# Roadmap\n\nFour streams", "textFormat": "markdown", "fontSize": 10 }), Some(20.0)),
+        (json!({ "kind": "frame", "frame": frame, "text": "Sprint" }), Some(14.0)),
+        (json!({ "kind": "stroke", "points": [[0, 0], [40, 20], [80, 0]] }), None),
+    ];
+    for (element, expected) in made {
+        let id = board.create(element.clone());
+        for lod in ["full", "low"] {
+            let answer = Revisions::default().answer(board.model(), &json!({ "ids": [id], "lod": lod }), &board.blobs).unwrap();
+            assert_eq!(answer["fragments"][0].get("letters").and_then(Value::as_f64), expected, "{element} ({lod})");
+        }
+    }
+    let card = board.run("card.add", json!({ "file": "notes/Plan.ktable", "frame": frame }))["id"].as_str().unwrap().to_owned();
+    assert_eq!(board.fragment(&card, Lod::Full, Pictures::Reference).letters, 15.0, "a card's heading");
+}
+
 #[test]
 fn revisions_move_with_the_look_not_the_place() {
     let mut board = Board::new();

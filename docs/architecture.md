@@ -361,9 +361,9 @@ The page holds kit-editor's shell, the board editor (`web/src`: the canvas, its 
 elementSvg(request: string) -> string          // JSON in, JSON out (extras, K6)
 
 request:  { "ids": ["<element id>", ...],      // at most 500 per call
-            "lod": "full" | "low",             // "low" at low zoom: no text shaping, simplified paths
+            "lod": "full" | "low",             // "low": text as bars, for letters too small on screen to read
             "known": { "<id>": <rev>, ... } }  // fragments the page already has
-answer:   { "fragments": [ { "id", "rev", "svg", "box": [x0, y0, x1, y1], "frame": "local" | "world", "size"?: [w, h], "slot"?: [x0, y0, x1, y1], "text"?: { ... } } ],
+answer:   { "fragments": [ { "id", "rev", "svg", "box": [x0, y0, x1, y1], "frame": "local" | "world", "size"?: [w, h], "slot"?: [x0, y0, x1, y1], "text"?: { ... }, "letters"?: n } ],
             "unchanged": ["<id>", ...],
             "missing": ["<id>", ...],
             "fontEpoch": n }
@@ -373,9 +373,10 @@ answer:   { "fragments": [ { "id", "rev", "svg", "box": [x0, y0, x1, y1], "frame
 | --- | --- |
 | Coordinates | `svg` of a boxed kind is in the element's **local** frame: origin at the frame's top-left corner, unturned. The editor places it with a transform from the page KDM state, so a move or rotation needs no new fragment. Connectors and strokes have world coordinates (their geometry is their appearance) |
 | `rev` (appearance revision) | moves whenever a fragment's text or box changes; an element's own position and rotation are not in a local fragment, so moving it keeps its revision; a connector's route is, so moving its target moves it. Revisions come from one counter per document and never repeat |
-| Cache | the editor caches fragments by `(id, rev)` and asks only for the visible elements whose `rev` it lacks, so panning and zooming within one LOD fetch nothing |
+| Cache | the editor caches fragments by `(id, rev)` and asks only for the visible elements whose `rev` it lacks, so panning and zooming fetch nothing |
 | Colours | tokens are emitted as CSS custom properties with a literal fallback (`fill="var(--kb-stroke-purple, #5645d4)"`); a theme change restyles without invalidating the cache. Hex colours are literal. In the host's dark scheme `web/src/app.css` gives the properties the engine's dark palette (`style::DARK_PALETTE`: lines and text at WCAG AA on the dark paper `#1e1e1e`), and the minimap is drawn with the extra `renderScheme(scheme, x, y, scale, width, height)`; `render`, `renderArea`, `file.render` and `file.export` are always light, and nothing about the scheme is stored |
 | Text | shaped and wrapped by the engine with real font metrics, one `tspan` per line with explicit `x` and `y` |
+| Level of detail | per element, by the size of its letters on screen: `letters` is the size of the largest ones a fragment draws (absent when it draws none), and an element whose letters are smaller than 6 screen pixels is drawn `low` (`READABLE` in `web/src/board/layer.ts`), so a title is still a title in a view of the whole board while its small print is bars. The low fragments of every element are fetched once, the first time one is needed |
 | Text frame | a fragment that holds text has `text`: `{ area: [x0, y0, x1, y1], size, weight, family, lineHeight, align, valign, wrap, color }`, where its text is laid out (a shape's label inside its label box's padding, centred top to bottom; a text from its top, wrapping only with a fixed width; a frame's title above it; a card's caption under it; a connector's label centred on its place along the route, in world coordinates). `family` is the CSS `font-family` list the SVG names. The editor's text box takes its geometry from here (4.3); it moves the revision like the drawing does |
 | Slots | a table or board card's fragment has a `slot` rectangle (3.5) |
 | Images | the fragment carries the picture's asset reference (`<image data-asset="kition-asset:<sha256>">` over the missing-picture placeholder, `<g data-placeholder>`), never the bytes; the editor resolves it through the host's asset store (`web/src/board/pictures.ts`) and hides the placeholder once the picture shows. What the engine draws itself (`render`, `renderScheme`, `file.render`, `file.export`, `file.print`) inlines the bytes the editor handed it with the `addPicture(reference, bytes)` extra (`wantedPictures()` lists the shown pictures it lacks); without them (headless) it draws the placeholder |
