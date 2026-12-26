@@ -3,7 +3,8 @@
  * root with a leading `/`.
  */
 
-const steps = (path: string) => path.split('/').filter((step) => step && step !== '.')
+/** The steps of a path, from the folder down. */
+export const steps = (path: string) => path.split('/').filter((step) => step && step !== '.')
 
 /** `path` (a workspace path) as seen from the folder of `from` (the board's workspace path). */
 export function relativePath(from: string, path: string): string {

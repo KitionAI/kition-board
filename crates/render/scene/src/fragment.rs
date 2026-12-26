@@ -389,6 +389,18 @@ fn root_marker(out: &mut String, h: f64, color: &str) {
     }
 }
 
+/// The type the bytes of a picture are of, which their first bytes tell; else the one it is stored
+/// with. Two pictures can name the same bytes, one of them with another type.
+pub(crate) fn picture_type<'a>(stored: &'a str, bytes: &[u8]) -> &'a str {
+    match bytes {
+        [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, ..] => "image/png",
+        [0xff, 0xd8, 0xff, ..] => "image/jpeg",
+        [b'G', b'I', b'F', b'8', b'7' | b'9', b'a', ..] => "image/gif",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "image/webp",
+        _ => stored,
+    }
+}
+
 /// A picture: the asset it names, or a placeholder where it cannot show. In [`Pictures::Reference`]
 /// the placeholder is drawn under a reference the editor resolves through the host; in
 /// [`Pictures::Inline`] the bytes the engine holds, else the placeholder (a picture whose `image`
@@ -414,7 +426,7 @@ fn image(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, optio
         }
         (Pictures::Inline, _, Some((image, bytes))) => {
             out.push_str(&format!(r#"<rect width="{}" height="{}" rx="8" fill="{surface}"/>"#, num(w), num(h)));
-            out.push_str(&picture(format!(r#"href="data:{};base64,{}""#, esc(&image.mime), base64(&bytes))));
+            out.push_str(&picture(format!(r#"href="data:{};base64,{}""#, esc(picture_type(&image.mime, &bytes)), base64(&bytes))));
         }
         _ => placeholder(out, w, h, &surface, options),
     }

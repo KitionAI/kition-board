@@ -4,11 +4,11 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
-- A connector's label typed while others are on the board is written. It was dropped when the box closed.
+- A connector's label typed while others are on the board is written. It was dropped when the box closed. When someone else changed the label meanwhile, theirs stays and the editor says so.
 - A paste places what is on the clipboard. After a copy on the board, words copied elsewhere brought the older elements back.
-- A file card pasted on a board in another folder still names its file.
+- A file card pasted on a board in another folder still names its file. A card of the board it is pasted on is left out.
 - Cutting more than a paste takes, ten thousand elements, is refused before anything is deleted. The elements were deleted and the paste was refused.
-- An export waits for the board's pictures and names those it could not draw, in a notice and in the answer an agent reads. It drew empty boxes and said nothing, and one picture that could not be read took the others out of a PDF.
+- An export waits, for at most ten seconds, for the pictures it draws and names those it could not draw, in a notice and in the answer an agent reads. It drew empty boxes and said nothing, and one picture that could not be read took the others out of a PDF.
 - A card's caption of several lines is no longer cut off at the page's edge in an export.
 
 ## 0.2.2026122601

@@ -12,15 +12,18 @@
  * again.
  *
  * A card names a workspace file relative to its board's folder, so what travels names it from the
- * workspace's root (`/Folder/Plan.md`), and a paste names it relative to the board it lands on.
+ * workspace's root (`/Folder/Plan.md`), and a paste names it relative to the board it lands on. A
+ * card that names its file from the root itself travels marked (`//Shared/Plan.md`) and stays so.
  */
 import type { Point } from './geometry'
 import type { PictureValue } from './pictures'
-import { relativePath, rootedPath } from './paths.ts'
+import { relativePath, rootedPath, steps } from './paths.ts'
 
 export const PAYLOAD_MIME = 'application/x-kition-board+json'
 /** What a board payload on the system clipboard starts with. */
 const PREFIX = 'kition-board:'
+/** The most elements a paste takes (the engine's `MAX_OBJECTS`), counting what is inside frames and groups. */
+export const PASTE_LIMIT = 10_000
 /** How far each repeated paste at the same place goes from the one before. */
 export const PASTE_STEP = 16
 /** How far each further picture of one paste or drop goes from the one before. */
@@ -84,7 +87,7 @@ export function copy(query: Query, ids: readonly string[], board: string): Promi
   const run = (async () => {
     const copied = await query('edit.copy', { ids: [...ids] })
     if (!isPayload(copied)) return false
-    const payload = withPaths(copied, (path) => rootedPath(board, path))
+    const payload = withPaths(copied, (path) => (path.startsWith('/') ? `/${path}` : rootedPath(board, path)))
     held = payload
     repeat = null
     reachedSystem = false
@@ -157,7 +160,18 @@ export async function payloadFor(from: Carried | null, board: string): Promise<P
   if (copying) await copying
   const seen = from != null && from.read && !from.stale && (reachedSystem || !held)
   const payload = seen ? parse(from.text) : held
-  return payload && withPaths(payload, (path) => (path.startsWith('/') ? relativePath(board, path) : path))
+  return payload && withPaths(payload, (path) => (path.startsWith('//') ? path.slice(1) : path.startsWith('/') ? relativePath(board, path) : path))
+}
+
+/** `payload` without the board cards that show the board at the workspace path `board` itself. */
+export function withoutBoard(payload: Payload, board: string): Payload {
+  const own = `/${steps(board).join('/')}`
+  const shows = (element: unknown) => {
+    const card = (element as { card?: { kind?: unknown; target?: { path?: unknown } } } | null)?.card
+    const path = card?.target?.path
+    return card?.kind === 'board' && typeof path === 'string' && rootedPath(board, path) === own
+  }
+  return { ...payload, elements: payload.elements.filter((element) => !shows(element)) }
 }
 
 /** Where a paste at `at` puts the copies' top-left: one step further for each paste in a row at the same place. */

@@ -13,7 +13,7 @@
  *   address it answers (`url`), and the engine, which draws the minimap, thumbnails and the
  *   exports to PNG, SVG and PDF itself, is handed the bytes of the pictures it shows
  *   (`feedEngine`: `wantedPictures`, then `addPicture`; not an edit, never saved). An export, a
- *   print and an agent's look wait for that ([`drawnWithPictures`]).
+ *   print and an agent's look wait for the pictures they draw ([`drawnWithPictures`], `hand`).
  *
  * The host's services come in as an [`AssetStore`] (the SDK's `putAsset`, `getAsset`, `assetUrl`
  * and `hostKeepsAssets`, wired in `App.tsx`), so this module runs without a browser in
@@ -153,6 +153,35 @@ export class PictureResolver {
     return this.feeding
   }
 
+  /**
+   * Hands the engine the bytes of the pictures `refs`, read side by side; what has not come after
+   * `wait` milliseconds is left to the next feed. Answers whether the engine took any.
+   */
+  async hand(refs: readonly string[], wait = DRAW_WAIT_MS): Promise<boolean> {
+    const { store, engine } = this
+    if (!store || !engine || !store.keeps() || !refs.length) return false
+    const queue = [...refs]
+    let [took, late] = [false, false]
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        late = true
+        resolve()
+      }, wait)
+    })
+    const read = async () => {
+      while (!late) {
+        const ref = queue.shift()
+        if (ref === undefined) return
+        const asset = await store.get(ref).catch(() => null)
+        if (asset && (await engine.give(ref, new Uint8Array(asset.bytes)).catch(() => false))) took = true
+      }
+    }
+    await Promise.race([deadline, Promise.all(Array.from({ length: DRAW_READS }, read))])
+    clearTimeout(timer)
+    return took
+  }
+
   private async feedOnce(): Promise<boolean> {
     if (!this.store || !this.engine || !this.store.keeps()) return false
     const wanted = await this.engine.wanted().catch(() => [] as string[])
@@ -165,22 +194,43 @@ export class PictureResolver {
   }
 }
 
+/** How long a drawing waits for its pictures, all of them together, and how many it reads at once. */
+const DRAW_WAIT_MS = 10_000
+const DRAW_READS = 8
+
 /** The commands that answer what the engine draws with the board's pictures. */
 const DRAWN: ReadonlySet<string> = new Set(['file.export', 'file.print', 'file.render'])
 
 /** The engine's `execute`; `origin` is absent for what the person does. */
 type Execute = (command: string, params?: Record<string, unknown>, origin?: Origin, ...rest: never[]) => Promise<string>
 
+/** What a drawing command means when it is asked for: the ids of the pages it names (null: none) and the pictures it draws that the engine lacks. */
+export type Drawn = { pages: string[] | null; pictures: string[] }
+
+/** What waiting for the pictures needs: the engine's `drawnBy` and `pageRange`, and the resolver's `hand`. */
+export type Drawing = {
+  drawnBy(command: string, params: Record<string, unknown>): Promise<Drawn>
+  pageRange(ids: string[]): Promise<string>
+  hand(refs: string[]): Promise<unknown>
+}
+
 /**
- * `execute`, drawing only after `feed` handed the engine the bytes of the pictures the board shows.
- * `leftOut` gets the engine's sentence on the pictures it still had to draw as empty boxes (the
- * answer's `note`) when the person asked; an agent reads it in the answer.
+ * `execute`, drawing only after the engine was handed the bytes of the pictures the command draws.
+ * The board can change while it waits, so the pages it names by number are the ones it named when it
+ * was asked. `leftOut` gets the engine's sentence on the pictures it still had to draw as empty boxes
+ * (the answer's `note`) when the person asked; an agent reads it in the answer.
  */
-export function drawnWithPictures<E extends Execute>(execute: E, feed: () => Promise<unknown>, leftOut: (note: string) => void): E {
+export function drawnWithPictures<E extends Execute>(execute: E, drawing: Drawing, leftOut: (note: string) => void): E {
   const run: Execute = async (command, params, origin, ...rest) => {
     if (!DRAWN.has(command)) return execute(command, params, origin, ...rest)
-    await feed()
-    const answer = await execute(command, params, origin, ...rest)
+    // Parameters the engine cannot take are its own to refuse, when it runs the command.
+    const drawn = await drawing.drawnBy(command, params ?? {}).catch(() => null)
+    let given = params
+    if (drawn?.pictures.length) {
+      await drawing.hand(drawn.pictures)
+      if (drawn.pages) given = { ...params, pages: await drawing.pageRange(drawn.pages) }
+    }
+    const answer = await execute(command, given, origin, ...rest)
     const { note } = JSON.parse(answer) as { note?: unknown }
     if (!origin && typeof note === 'string') leftOut(note)
     return answer

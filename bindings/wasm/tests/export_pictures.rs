@@ -127,3 +127,73 @@ fn a_long_list_is_cut() {
     assert!(note.starts_with("12 pictures are drawn as empty boxes, because their data is not here or cannot be read: \"0.png\", "), "{note}");
     assert!(note.ends_with("\"9.png\" and 2 more."), "{note}");
 }
+
+/// The same bytes named twice, once with a type they are not of: the bytes say what they are, and
+/// what stands outside the frame has no say in what the frame shows.
+#[test]
+fn a_picture_stored_with_the_wrong_type_takes_no_other_with_it() {
+    let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+    let logo = png();
+    assert!(doc.add_picture(&reference(&logo), &logo).is_ok());
+    picture(&mut doc, &logo, "image/jpeg", Some("wrong.jpg"), 0.0);
+    let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 600, "y": 0, "width": 300, "height": 200 }, "text": "Later" }));
+    let inside = picture(&mut doc, &logo, "image/png", Some("logo.png"), 650.0);
+    run(&mut doc, "element.reparent", json!({ "ids": [inside], "parent": frame["id"] }));
+    for params in [json!({ "format": "pdf", "frame": frame["id"] }), json!({ "format": "pdf" })] {
+        let answer = run(&mut doc, "file.export", params.clone());
+        assert!(images_in(&answer) > 0, "{params}: the frame's picture is there");
+        assert!(answer.get("note").is_none(), "{params}: {}", answer["note"]);
+    }
+}
+
+#[test]
+fn a_picture_that_names_no_asset_is_counted() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/check-image-no-asset.kboard");
+    let mut doc = BoardDocument::open("Pictures.kboard", &std::fs::read(path).unwrap()).unwrap();
+    let one = run(&mut doc, "file.export", json!({ "format": "svg" }));
+    assert!(one["note"].as_str().unwrap().starts_with("1 picture is drawn as an empty box"), "{}", one["note"]);
+    picture(&mut doc, b"not given", "image/png", Some("plan.png"), 400.0);
+    let two = run(&mut doc, "file.print", json!({}));
+    assert!(two["note"].as_str().unwrap().starts_with("2 pictures are drawn as empty boxes"), "{}", two["note"]);
+}
+
+#[test]
+fn a_long_description_is_cut() {
+    let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+    let absent = picture(&mut doc, b"not given", "image/png", None, 0.0);
+    run(&mut doc, "image.setAlt", json!({ "id": absent, "altText": "图".repeat(50_000) }));
+    let note = run(&mut doc, "file.export", json!({ "format": "svg" }))["note"].as_str().unwrap().to_owned();
+    assert!(note.ends_with(&format!("\"{}…\".", "图".repeat(80))), "{} letters", note.chars().count());
+}
+
+/// What the editor waits for: the pictures of the pages and the frame an export draws, not those of
+/// the rest of the board; and the pages it meant, wherever they stand when the wait is over.
+#[test]
+fn an_export_names_the_pictures_it_waits_for_and_keeps_its_page() {
+    let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+    let (here, there) = (b"on the first page".to_vec(), b"on the second page".to_vec());
+    picture(&mut doc, &here, "image/png", None, 0.0);
+    let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": 600, "y": 0, "width": 300, "height": 200 }, "text": "Empty" }));
+    let first = doc.model().pages()[0].id.as_str().to_owned();
+    let second = run(&mut doc, "page.add", json!({ "name": "Later" }))["id"].as_str().unwrap().to_owned();
+    run(&mut doc, "page.activate", json!({ "page": second }));
+    picture(&mut doc, &there, "image/png", None, 0.0);
+    let drawn = |doc: &BoardDocument, command: &str, params: Value| doc.drawn_by(command, &params).unwrap();
+    let only =
+        |page: &str, pictures: &[&Vec<u8>]| json!({ "pages": [page], "pictures": pictures.iter().map(|bytes| reference(bytes)).collect::<Vec<_>>() });
+    assert_eq!(drawn(&doc, "file.export", json!({ "format": "png", "pages": "1" })), only(&first, &[&here]));
+    assert_eq!(drawn(&doc, "file.export", json!({ "format": "png" })), only(&second, &[&there]));
+    assert_eq!(drawn(&doc, "file.export", json!({ "format": "png", "pages": "1", "frame": frame["id"] })), only(&first, &[]));
+    let print = drawn(&doc, "file.print", json!({}));
+    assert!(print["pages"].is_null() && print["pictures"].as_array().unwrap().len() == 2, "{print}");
+    assert!(doc.add_picture(&reference(&here), &here).unwrap());
+    assert_eq!(drawn(&doc, "file.export", json!({ "format": "png", "pages": "1" })), only(&first, &[]));
+    assert!(doc.drawn_by("file.export", &json!({ "pages": "7" })).is_err());
+
+    let pages = [first.clone()];
+    assert_eq!(doc.page_range(&pages).unwrap(), "1");
+    run(&mut doc, "page.move", json!({ "page": first }));
+    assert_eq!(doc.page_range(&pages).unwrap(), "2", "the page moved while the export waited");
+    run(&mut doc, "page.delete", json!({ "page": first }));
+    assert!(doc.page_range(&pages).unwrap_err().starts_with("not-found:"));
+}

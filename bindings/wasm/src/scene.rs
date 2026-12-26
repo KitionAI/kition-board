@@ -326,13 +326,19 @@ impl BoardDocument {
     /// caller of the tools, by the id the reads give. `None` when every picture is drawn.
     pub(crate) fn left_out_note(&self, pictures: &[ObjectId], origin: &Origin) -> Option<String> {
         const NAMED: usize = 10;
+        const LETTERS: usize = 80;
         let tools = kition_kit::dispatch::role().is_some() || kition_kit::dispatch::takes_listed_form(origin.kind);
         let named = |id: &ObjectId| {
             let element = self.session.model().element(id);
             let name = element
                 .and_then(|element| element.image.as_ref()?.name.as_deref().or_else(|| element.register("altText")?.as_str()))
                 .filter(|name| !name.is_empty())
-                .map(|name| format!("\"{name}\""));
+                // A picture's description can be a page long.
+                .map(|name| {
+                    let shown: String = name.chars().take(LETTERS).collect();
+                    let more = if shown.len() < name.len() { "…" } else { "" };
+                    format!("\"{shown}{more}\"")
+                });
             let shape = kition_board_model::ids::shape(id.as_str());
             match (name, tools) {
                 (Some(name), true) => format!("{name} ({shape})"),
@@ -435,6 +441,50 @@ impl BoardDocument {
             None => export_pdf(model, &pages, &self.blobs)?,
         };
         Ok((format, exported))
+    }
+
+    /// What `command` (`file.export`, `file.print`, `file.render`) with `params` draws, which the
+    /// editor asks before it waits for the pictures: `{ pages, pictures }`. `pages` are the ids of
+    /// the pages an export or a `pages` parameter means now, `null` when the command names none;
+    /// `pictures` are the references of those it draws whose bytes the engine was not given.
+    pub fn drawn_by(&self, command: &str, params: &Value) -> Result<Value, String> {
+        let model = self.session.model();
+        let pages = match (command, params.get("pages")) {
+            ("file.export" | "file.print", Some(Value::String(range))) => Some(self.pages_in(range)?),
+            ("file.export", _) => Some(vec![self.active_page().ok_or("not-found: the board has no page")?]),
+            _ => None,
+        };
+        let Some(pages) = pages else {
+            return Ok(json!({ "pages": null, "pictures": self.wanted_pictures() }));
+        };
+        let frame = params.get("frame").and_then(Value::as_str).map(|id| ObjectId::from_string(id)).filter(|id| model.element(id).is_some());
+        let inside: Option<std::collections::HashSet<ObjectId>> = frame.map(|frame| model.with_descendants(&frame).into_iter().collect());
+        let mut pictures = std::collections::BTreeSet::new();
+        for page in &pages {
+            for element in model.elements_of(page) {
+                if let Some(image) = &element.image
+                    && inside.as_ref().is_none_or(|ids| ids.contains(&element.id))
+                    && !self.blobs.contains(&image.hash)
+                {
+                    pictures.insert(image.reference());
+                }
+            }
+        }
+        Ok(json!({ "pages": pages.iter().map(|page| page.id.as_str()).collect::<Vec<_>>(), "pictures": pictures }))
+    }
+
+    /// The pages `ids` name as the `pages` parameter writes them (`"1,3"`), as the board has them
+    /// now.
+    pub fn page_range(&self, ids: &[String]) -> Result<String, String> {
+        let all = self.session.model().pages();
+        let numbers: Result<Vec<String>, String> = ids
+            .iter()
+            .map(|id| {
+                let at = all.iter().position(|page| page.id.as_str() == id);
+                at.map(|at| (at + 1).to_string()).ok_or_else(|| "not-found: a page to draw was deleted meanwhile".to_owned())
+            })
+            .collect();
+        Ok(numbers?.join(","))
     }
 
     /// `file.print { pages?, copies? }` → the pages (every page when `pages` is absent) as one PDF,
@@ -561,6 +611,19 @@ mod web {
         #[wasm_bindgen(js_name = wantedPictures)]
         pub fn wanted_pictures(&self) -> String {
             serde_json::Value::from(self.0.wanted_pictures()).to_string()
+        }
+
+        /// What a drawing command with `params` (JSON) draws: its pages and the pictures it lacks, as JSON.
+        #[wasm_bindgen(js_name = drawnBy)]
+        pub fn drawn_by(&self, command: &str, params: &str) -> Result<String, JsError> {
+            let params = serde_json::from_str(params).map_err(|error| JsError::new(&error.to_string()))?;
+            self.0.drawn_by(command, &params).map(|drawn| drawn.to_string()).map_err(|error| JsError::new(&error))
+        }
+
+        /// The pages with these ids as a `pages` parameter writes them now.
+        #[wasm_bindgen(js_name = pageRange)]
+        pub fn page_range(&self, ids: Vec<String>) -> Result<String, JsError> {
+            self.0.page_range(&ids).map_err(|error| JsError::new(&error))
         }
 
         /// Gives the engine a picture's bytes from the host's asset store; not an edit.

@@ -12,12 +12,12 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use kition_board_kdm::pictures::PictureCache;
-use kition_board_kdm::{BoardModel, Element, PageView, Point, Rect};
+use kition_board_kdm::{BoardModel, Element, Kind, PageView, Point, Rect};
 use kition_kit::kdm::ObjectId;
 use kition_kit::session::BlobSource;
 use resvg::{tiny_skia, usvg};
 
-use crate::fragment::{Lod, Options, Pictures, fragment};
+use crate::fragment::{Lod, Options, Pictures, fragment, picture_type};
 use crate::raster::{MARGIN, MIN_HEIGHT, MIN_WIDTH, fonts, scene_svg};
 use crate::style::Colors;
 
@@ -117,7 +117,8 @@ fn drawn(model: &BoardModel, page: &PageView) -> Option<Rect> {
     let hidden = kition_board_kdm::mindmap::hidden(model, page);
     model
         .elements_of(page)
-        .filter(|element| !hidden.contains(&element.id))
+        // A group draws nothing of its own, and its box is measured from all that is inside it.
+        .filter(|element| element.kind != Kind::Group && !hidden.contains(&element.id))
         .filter_map(|element| {
             let piece = fragment(model, element, &options);
             if piece.svg.is_empty() {
@@ -136,13 +137,14 @@ fn drawn(model: &BoardModel, page: &PageView) -> Option<Rect> {
         .reduce(Rect::union)
 }
 
-/// The pictures of `page` among those `include` takes that `blobs` has no bytes of, in the board's
-/// order; what a collapsed mind-map node hides is not drawn at all.
+/// The pictures of `page` among those `include` takes that are drawn as placeholders, in the board's
+/// order: `blobs` has no bytes of them, or they name none. What a collapsed mind-map node hides is
+/// not drawn at all.
 pub fn pictures_without(model: &BoardModel, page: &PageView, blobs: &dyn BlobSource, include: &dyn Fn(&Element) -> bool) -> Vec<ObjectId> {
     let hidden = kition_board_kdm::mindmap::hidden(model, page);
     model
         .elements_of(page)
-        .filter(|element| element.image.as_ref().is_some_and(|image| blobs.get(&image.hash).is_none()))
+        .filter(|element| element.kind == Kind::Image && element.image.as_ref().is_none_or(|image| blobs.get(&image.hash).is_none()))
         .filter(|element| !hidden.contains(&element.id) && include(element))
         .map(|element| element.id.clone())
         .collect()
@@ -165,12 +167,9 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
             left_out: left_out(blobs),
         }),
         Format::Png => {
-            let mut scale = if request.scale.is_finite() && request.scale > 0.0 { request.scale } else { 1.0 };
-            if request.fit {
-                scale = scale.min(MAX_SIDE / w).min(MAX_SIDE / h).min((MAX_PIXELS / (w * h)).sqrt());
-            }
-            let (pw, ph) = ((w * scale).ceil(), (h * scale).ceil());
-            if pw > MAX_SIDE || ph > MAX_SIDE || pw * ph > MAX_PIXELS {
+            let scale = if request.scale.is_finite() && request.scale > 0.0 { request.scale } else { 1.0 };
+            let (pw, ph, scale) = if request.fit { fitted(w, h, scale) } else { ((w * scale).ceil(), (h * scale).ceil(), scale) };
+            if too_large(pw, ph) {
                 return Err(format!(
                     "invalid-params: a {pw} × {ph} picture is larger than an export may be ({MAX_SIDE} on a side, {} megapixels); give a smaller scale or a frame",
                     MAX_PIXELS / 1_048_576.0
@@ -182,33 +181,59 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
             Ok(Exported { bytes, width: pw, height: ph, left_out: left_out(blobs) })
         }
         Format::Pdf => {
-            let readable = Without::unreadable(model, &[page], blobs);
+            let readable = Without::unreadable(model, &[page], blobs, &include);
             let bytes = pdf_pages(&[(tree_of(&readable)?, pdf_size(w, h)?)])?;
             Ok(Exported { bytes, width: w, height: h, left_out: left_out(&readable) })
         }
     }
 }
 
+fn too_large(width: f64, height: f64) -> bool {
+    width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS
+}
+
+/// The largest picture of `w` × `h` units at `scale` or less that an export may be: its sides in
+/// whole pixels, and its scale.
+fn fitted(w: f64, h: f64, scale: f64) -> (f64, f64, f64) {
+    let mut scale = scale.min(MAX_SIDE / w).min(MAX_SIDE / h).min((MAX_PIXELS / (w * h)).sqrt());
+    let sides = |scale: f64| ((w * scale).ceil(), (h * scale).ceil());
+    let (mut pw, mut ph) = sides(scale);
+    // Each side is rounded up, which can take the picture past the limit again: a pixel less on one
+    // side at a time.
+    for _ in 0..64 {
+        if !too_large(pw, ph) {
+            break;
+        }
+        scale = ((pw - 1.0) / w).max((ph - 1.0) / h) * (1.0 - f64::EPSILON * 4.0);
+        (pw, ph) = sides(scale);
+    }
+    (pw, ph, scale)
+}
+
 /// `pages` as one PDF, a PDF page for each board page (its content with a margin), on white.
 pub fn export_pdf(model: &BoardModel, pages: &[&PageView], blobs: &dyn BlobSource) -> Result<Exported, String> {
-    let first = pages.first().ok_or("invalid-params: no page to write")?;
-    let first_view = covered(model, first, None);
-    let readable = Without::unreadable(model, pages, blobs);
+    if pages.is_empty() {
+        return Err("invalid-params: no page to write".to_owned());
+    }
+    let readable = Without::unreadable(model, pages, blobs, &|_: &Element| true);
     let mut trees = Vec::with_capacity(pages.len());
-    let mut left_out = Vec::new();
+    let (mut left_out, mut named) = (Vec::new(), HashSet::new());
+    let mut size = None;
     for page in pages {
         let view = covered(model, page, None);
         let (w, h) = (view.width().max(1.0), view.height().max(1.0));
+        size = size.or(Some((w, h)));
         let svg = scene_svg(model, page, view, (w, h), Some("#ffffff"), &readable, &|_: &Element| true);
         trees.push((parsed(svg.as_bytes())?, pdf_size(w, h)?));
         // A page printed several times names its pictures once.
         for id in pictures_without(model, page, &readable, &|_: &Element| true) {
-            if !left_out.contains(&id) {
+            if named.insert(id.clone()) {
                 left_out.push(id);
             }
         }
     }
-    Ok(Exported { bytes: pdf_pages(&trees)?, width: first_view.width().max(1.0), height: first_view.height().max(1.0), left_out })
+    let (width, height) = size.unwrap_or_default();
+    Ok(Exported { bytes: pdf_pages(&trees)?, width, height, left_out })
 }
 
 /// An SVG document as resvg draws it, with the engine's faces.
@@ -243,7 +268,7 @@ fn writer_takes(mime: &str, bytes: &[u8]) -> bool {
     use krilla::image::Image;
     let Some(size) = krilla::geom::Size::from_wh(1.0, 1.0) else { return false };
     let data = || krilla::Data::from(bytes.to_vec());
-    let image = match mime {
+    let image = match picture_type(mime, bytes) {
         "image/png" => Image::from_png(data(), false),
         "image/jpeg" => Image::from_jpeg(data(), false),
         "image/gif" => Image::from_gif(data(), false),
@@ -267,12 +292,15 @@ struct Without<'a> {
 }
 
 impl<'a> Without<'a> {
-    /// `blobs` without the pictures of `pages` the PDF writer does not take ([`writer_takes`]).
-    fn unreadable(model: &BoardModel, pages: &[&PageView], blobs: &'a dyn BlobSource) -> Self {
+    /// `blobs` without the pictures of `pages` among those `include` takes that the PDF writer does
+    /// not take ([`writer_takes`]). One picture's bytes are read alike wherever they are named
+    /// ([`picture_type`]).
+    fn unreadable(model: &BoardModel, pages: &[&PageView], blobs: &'a dyn BlobSource, include: &dyn Fn(&Element) -> bool) -> Self {
         let mut seen: HashSet<&str> = HashSet::new();
         let refused = pages
             .iter()
             .flat_map(|page| model.elements_of(page))
+            .filter(|element| include(element))
             .filter_map(|element| element.image.as_ref())
             .filter(|image| seen.insert(image.hash.as_str()))
             .filter(|image| blobs.get(&image.hash).is_some_and(|bytes| !writer_takes(&image.mime, &bytes)))
@@ -285,5 +313,25 @@ impl<'a> Without<'a> {
 impl BlobSource for Without<'_> {
     fn get(&self, hash: &str) -> Option<Arc<[u8]>> {
         if self.refused.contains(hash) { None } else { self.inner.get(hash) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Both sides are rounded up to whole pixels, so the scale that fits exactly can come to more.
+    #[test]
+    fn a_fitted_picture_is_within_the_limits_once_its_sides_are_whole() {
+        for (w, h, scale) in
+            [(4096.0, 4096.0, 2.0), (4096.0, 4103.25, 2.0), (4016.3, 8033.7, 8.0), (1.0, 900_000.0, 8.0), (16_384.1, 4096.1, 1.0), (3.0, 7.0, 8.0)]
+        {
+            let (pw, ph, fitted) = fitted(w, h, scale);
+            assert!(!too_large(pw, ph), "{w} × {h}: {pw} × {ph}");
+            assert_eq!((pw, ph), ((w * fitted).ceil(), (h * fitted).ceil()));
+            assert!(fitted <= scale);
+            let wanted = (w * scale).min(MAX_SIDE).min((MAX_PIXELS * w / h).sqrt()).min(MAX_SIDE * w / h);
+            assert!(pw >= wanted - 4.0, "{w} × {h}: {pw} pixels wide of {wanted}");
+        }
     }
 }

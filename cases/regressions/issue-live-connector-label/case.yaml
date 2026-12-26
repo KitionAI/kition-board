@@ -3,7 +3,8 @@ id: regressions/issue-live-connector-label
 feature: board.collab.live
 intent: >-
   In a live-editing session a text is written while it is typed, and a connector's label when its box
-  closes: every text typed is written once, by the one or the other. Before, a label typed on a connector in
+  closes: every text typed is written once, by the one or the other. A box nobody typed in writes nothing,
+  and a label that someone else changed meanwhile stays theirs, with a notice. Before, a label typed on a connector in
   a live session was dropped when its box closed.
 layer: gate
 dimension: collab

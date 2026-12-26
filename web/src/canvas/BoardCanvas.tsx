@@ -940,7 +940,7 @@ export function BoardCanvas(props: Props) {
       const rich = (element.kind === 'shape' || element.kind === 'text') && sync.textFormat(id) !== 'markdown'
       const marks = rich ? (typed == null ? marksOf(sync.textRuns(id)) : []) : null
       sessions.current += 1
-      setEditing({ session: sessions.current, id, kind: element.kind as TextEditing['kind'], value: typed ?? element.text, marks, typed: typed != null })
+      setEditing({ session: sessions.current, id, kind: element.kind as TextEditing['kind'], value: typed ?? element.text, opened: element.text, marks, typed: typed != null })
     },
     [openNewText, sync],
   )
@@ -993,6 +993,10 @@ export function BoardCanvas(props: Props) {
       if (!element) return
       const id = current.id
       const write = textCommit(liveText, current, value, element.text)
+      if (write === 'stale') {
+        toast('error', latest.current.t('labelChanged'), value)
+        return
+      }
       if (!write) {
         if (marks.length) void commitMarks(id, value, marks)
         return
@@ -1052,7 +1056,7 @@ export function BoardCanvas(props: Props) {
   /** Copies `ids`; answers whether there is a copy, and tells the person when there is none. */
   const copyIds = async (ids: readonly string[]) => {
     const copied = await clipboard.copy(latest.current.query, ids, host.init.document.path)
-    if (!copied) toast('error', latest.current.t('copyFailed'), latest.current.t('copyFailedHint'))
+    if (!copied) toast('error', latest.current.t('copyFailed'))
     return copied
   }
   /** Whether something among `ids`, or inside them, is locked: Cut and Delete do not apply (the canvas menu has them off). */
@@ -1060,6 +1064,11 @@ export function BoardCanvas(props: Props) {
   /** Cut: nothing at all (no copy, the selection kept) when something in it is locked. */
   const cutIds = (ids: readonly string[]) => {
     if (lockedIn(ids)) return
+    // What a paste would refuse is not taken away.
+    if (new Set(ids.flatMap((id) => sync.view.withDescendants(id))).size > clipboard.PASTE_LIMIT) {
+      toast('error', latest.current.t('cutTooMany'), latest.current.t('cutTooManyHint'))
+      return
+    }
     const key = boardScope(sync.view, page, 'edit.delete', { ids })
     void withObjectLease(host, key, async () => {
       if (await copyIds(ids)) await commit('edit.delete', { ids: [...ids] })
@@ -1071,10 +1080,15 @@ export function BoardCanvas(props: Props) {
    * the workspace shows here too.
    */
   const pasteBoard = async (from: clipboard.Carried | null, at: Point) => {
-    const payload = await clipboard.payloadFor(from, host.init.document.path)
-    if (!payload || latest.current.readOnly) return
-    const place = clipboard.pastePlace(at)
+    const board = host.init.document.path
+    const found = await clipboard.payloadFor(from, board)
+    if (!found || latest.current.readOnly) return
     const t = latest.current.t
+    // A board's card on that board itself is what `card.add` refuses: the rest is pasted.
+    const payload = clipboard.withoutBoard(found, board)
+    if (payload.elements.length < found.elements.length) toast('error', t('pasteOwnCard'))
+    if (!payload.elements.length) return
+    const place = clipboard.pastePlace(at)
     const answer = await commit('edit.paste', { ...onPage(), payload, at: [place.x, place.y] }, undefined, (reason) => toast('error', t('pasteFailed'), reason))
     selectMade(createdOf(answer))
   }

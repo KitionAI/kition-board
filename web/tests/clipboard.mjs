@@ -3,7 +3,7 @@
 // a clipboard that cannot be read or that the copy never reached. A file card names its file
 // relative to its board's folder, so one pasted into a board of another folder names the same file
 // from there (web/src/board/clipboard.ts, web/src/board/paths.ts).
-import { copy, carried, payloadFor, systemText } from '../src/board/clipboard.ts'
+import { copy, carried, payloadFor, systemText, withoutBoard } from '../src/board/clipboard.ts'
 import { relativePath, rootedPath } from '../src/board/paths.ts'
 
 let failures = 0
@@ -87,6 +87,15 @@ step('a target above the workspace stays as it is', (await between('../../Plan.m
 const link = { id: 'l', kind: 'card', card: { target: { url: 'https://example.com/a' } } }
 await copy(engine(link), ['l'], BOARD)
 step('a link card stays as it is', JSON.stringify(target(await payloadFor(carried(event()), 'Overview.kboard'))) === '{"url":"https://example.com/a"}')
+
+step("one named from the workspace's root stays so, on the same board", (await between('/Shared/Plan.md', 'Plans/Launch.kboard')).path === '/Shared/Plan.md')
+step('and in another folder', (await between('/Shared/Plan.md', 'Reviews/Q4.kboard')).path === '/Shared/Plan.md')
+const boardCard = (path, kind = 'board') => ({ id: 'b', kind: 'card', card: { kind, target: { path } } })
+await copy(engine(boardCard('Plans/Launch.kboard'), shape('s')), ['b', 's'], 'Index.kboard')
+const landed = await payloadFor(carried(event()), BOARD)
+step('a card of a board pasted into that board is left out', ids(withoutBoard(landed, BOARD)) === 's', JSON.stringify(landed))
+step('and stays on any other', ids(withoutBoard(await payloadFor(carried(event()), 'Plans/Other.kboard'), 'Plans/Other.kboard')) === 'b,s')
+step('a file card of that name stays', ids(withoutBoard({ elements: [boardCard('Launch.kboard', 'file')] }, BOARD)) === 'b')
 
 // 6. The two ways a path is written.
 step('a workspace path from a leading slash', rootedPath('/Plans/Launch.kboard', './a/../Plan.md') === '/Plans/Plan.md')

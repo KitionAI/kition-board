@@ -42,7 +42,7 @@ import { elementLabel, pinPage, pinSpot, type PinAnchor } from './board/comments
 import { useBoardViewState } from './board/viewState'
 import { pictureMime, pictureParams, type KeepPicture } from './board/clipboard'
 import { relativePath } from './board/paths'
-import { PictureResolver, PicturesUnavailable, drawnWithPictures, keepPicture as keepInStore, type AssetStore } from './board/pictures'
+import { PictureResolver, PicturesUnavailable, drawnWithPictures, keepPicture as keepInStore, type AssetStore, type Drawn } from './board/pictures'
 import { engineManifest } from './engine'
 import { CATALOGS, counted, summary } from './strings'
 import { styleParams, type Style } from './board/style'
@@ -252,10 +252,14 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   useEffect(() => {
     if (!doc || !pictures) return undefined
     const { execute } = doc
-    const feed = async () => {
-      if (await pictures.feedEngine()) setPicturesGiven((count) => count + 1)
+    const drawing = {
+      drawnBy: async (command: string, params: Record<string, unknown>) => JSON.parse(await doc.invoke<string>('drawnBy', command, JSON.stringify(params))) as Drawn,
+      pageRange: (ids: string[]) => doc.invoke<string>('pageRange', ids),
+      hand: async (refs: string[]) => {
+        if (await pictures.hand(refs)) setPicturesGiven((count) => count + 1)
+      },
     }
-    doc.execute = drawnWithPictures(execute.bind(doc), feed, (note) => toast.warning(t('picturesLeftOut'), { description: note }))
+    doc.execute = drawnWithPictures(execute.bind(doc), drawing, (note) => toast.warning(t('picturesLeftOut'), { description: note }))
     return () => {
       doc.execute = execute
     }

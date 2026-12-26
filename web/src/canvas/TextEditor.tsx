@@ -49,6 +49,8 @@ export type TextEditing = {
   id: string | null
   kind: 'shape' | 'text' | 'frame' | 'connector' | 'card' | 'new-text'
   value: string
+  /** The element's text when the box opened over it; absent for a new text. */
+  opened?: string
   /** The marks the text has, when the box offers the marks bar; `null`: no bar (Markdown, titles, captions). */
   marks: readonly TextMark[] | null
   /**
