@@ -243,7 +243,7 @@ features:
     paths: [web/src/canvas/TextEditor.tsx, web/src/canvas/BoardCanvas.tsx, web/src/board/layer.ts, web/src/board/sync.ts, web/src/app.css, crates/render/scene/src/fragment.rs, crates/render/scene/src/cache.rs, web/tests/hand/text.mjs]
     target: "Miro"
     gap: "Bold, italic and links show in the box only after the commit (the box is a plain text box, so a label with bold words may wrap a little differently while it is edited); a shape's text colour is its line colour (strokeColor), so the bar's colour also colours the shape's outline; a label longer than its shape grows the box downward while the committed label stays centred on the shape, as the engine draws it."
-    cases: [board.editor.text-box/size-colour, board.editor.text-box/input-method, regressions/issue-label-box, regressions/issue-marks-bar-off-shape, regressions/issue-note-box, regressions/issue-label-box-zoom-rotate, regressions/issue-escape-commits, regressions/issue-escape-before-focus]
+    cases: [board.editor.text-box/size-colour, board.editor.text-box/input-method, regressions/issue-label-box, regressions/issue-marks-bar-off-shape, regressions/issue-note-box, regressions/issue-label-box-zoom-rotate, regressions/issue-escape-commits, regressions/issue-escape-before-focus, regressions/issue-first-letters-kept]
     since: "2026-11-28"
   - id: board.editor.text-tool
     title: "The text tool: a click makes an auto-width text (no wrapping; Shift+Enter for a new line), a drag across makes a fixed-width text that wraps at that width, as it wrapped while typed; a text's left or right handle gives it a fixed width"

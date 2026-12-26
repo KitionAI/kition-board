@@ -1,0 +1,31 @@
+format: 1
+id: regressions/issue-first-letters-kept
+feature: board.editor.text-box
+intent: >-
+  However a text box is opened (a double-click, the Text tool's press on a text or on the empty
+  canvas, a new sticky note), it has the focus and its text is selected in the step that shows it, so
+  every letter typed after it is kept and the first one replaces the old text. Before, a box opened by
+  a press took the focus and selected its text one timer after it showed: letters typed before that
+  went to the canvas or were typed over, and "Ideas" was stored as "as" or not at all.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "repeated runs of web/tests/hand/canvas.mjs (frame-title) on a build machine"
+  license: owned
+input: []
+steps:
+  - flow:
+      spec: web/tests/hand/text.mjs
+      scenario: focus-as-it-shows
+      browsers: [chromium, webkit]
+  - flow:
+      spec: web/tests/hand/canvas.mjs
+      scenario: frame-title
+      browsers: [chromium, webkit]
+expected:
+  - { actual: "out:flow", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

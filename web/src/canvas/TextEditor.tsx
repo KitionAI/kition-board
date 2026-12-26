@@ -53,10 +53,7 @@ export type TextEditing = {
   opened?: string
   /** The marks the text has, when the box offers the marks bar; `null`: no bar (Markdown, titles, captions). */
   marks: readonly TextMark[] | null
-  /**
-   * Opened by a typed character (`value` is that character): the box takes the focus at once, so
-   * the characters typed after it land in it, with the caret after the text (no selection).
-   */
+  /** Opened by a typed character (`value` is that character): the caret is after it, nothing selected. */
   typed?: boolean
   /** A new text: its top-left corner on the board. */
   at?: Point
@@ -207,23 +204,17 @@ export function TextEditor({
     if (w !== barSize.w || h !== barSize.h) setBarSize({ w, h })
   })
 
-  // Focused once the pointer press that opened the box is over: the Text tool opens a new box on
-  // the press, and the press's own default action then focuses the canvas; a box focused at once
-  // would lose focus to it and close empty (leaving the box commits).
-  // A box opened by a key has no press to wait for: it takes the focus before the next key.
+  // The box takes the focus as it appears, in the step that draws it: no key is pressed while it
+  // shows and the canvas still has the keys, and its text is selected before anything is typed (a
+  // box opened by a typed character has the caret after it instead). A press that opened the box (the
+  // Text tool on a text) does not take the focus away again: the canvas stops that press's own
+  // default, which would focus the canvas (`onMouseDown` in BoardCanvas.tsx).
   useLayoutEffect(() => {
-    if (!editing.typed) return
     const box = field.current
-    box?.focus({ preventScroll: true })
-    box?.setSelectionRange(box.value.length, box.value.length)
-  }, [editing.typed])
-  useEffect(() => {
-    if (editing.typed) return undefined
-    const id = window.setTimeout(() => {
-      field.current?.focus({ preventScroll: true })
-      field.current?.select()
-    }, 0)
-    return () => window.clearTimeout(id)
+    if (!box) return
+    box.focus({ preventScroll: true })
+    if (editing.typed) box.setSelectionRange(box.value.length, box.value.length)
+    else box.select()
   }, [editing.typed])
 
   function publish(next: string) {

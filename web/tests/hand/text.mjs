@@ -8,7 +8,8 @@
 // covering it and sets the text size and colour. Input methods: both Enter orders still do not
 // commit, and the text being composed is in the box. Escape commits what
 // was typed (a label, a note, a mind-map node, a new text), and a new text left empty is not made;
-// an Escape before a just-opened box took the focus is the box's too.
+// an Escape right after the double-click that opened a box is the box's too. A box has the focus from
+// the moment it shows, so no letter typed after it is lost.
 // The cases under cases/board.editor.text-box, board.editor.text-tool, board.text and
 // cases/regressions name these scenarios.
 import { open } from './harness.mjs'
@@ -443,11 +444,82 @@ await h.run([
     step('a new text left empty is not made', (await h.shown()).length === 1 && !(await editorOpen()), JSON.stringify(await h.shown()))
     await page.keyboard.press('Escape')
   }],
-  // An Escape pressed right after a double-click opened a text box, before
-  // the box took the focus (it does once the press is over), closes the box as an Escape in it does,
-  // and the next Escape clears the selection. Before, that first Escape was dropped (the box stayed
-  // open) and the next one only closed the box. Chromium runs this with its processor slowed six times
-  // so the box is always still waiting for the focus; WebKit has no such switch.
+  // However a box is opened, it has the focus and its text is selected in the step that shows it, so
+  // what is typed next is the whole text. Before, a box a press opened took the focus and selected its
+  // text one timer later: letters typed before that went to the canvas, or were selected and typed over
+  // ("Ideas" was stored as "as", or not at all). An observer reads the box in the step that puts it on
+  // the page, before any timer, so this fails whatever the machine's speed.
+  ['focus-as-it-shows', async () => {
+    const [shape, text] = await fresh([
+      { kind: 'shape', frame: { x: 200, y: 160, width: 160, height: 100 }, text: 'Plan' },
+      { kind: 'text', frame: { x: 500, y: 180 }, text: 'Notes' },
+    ])
+    await board(() => {
+      window.kitBoardBoxes = []
+      const seen = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            const field = node instanceof Element ? node.querySelector('[data-testid="board-text-editor"]') : null
+            if (field) window.kitBoardBoxes.push({ focused: document.activeElement === field, selected: field.value.slice(field.selectionStart, field.selectionEnd) })
+          }
+        }
+      })
+      seen.observe(document.querySelector('[data-testid="board-canvas"]'), { childList: true, subtree: true })
+    })
+    /** The boxes shown since the last call. */
+    const shownBoxes = () => board(() => window.kitBoardBoxes.splice(0))
+    const focused = () => editor.evaluate((field) => field.ownerDocument.activeElement === field)
+    for (const word of ['Ideas', 'Goals', 'Risks', 'Dates', 'Costs']) {
+      const before = (await storedOne(shape))?.text
+      const at = await centre(shape)
+      await page.mouse.dblclick(at.x, at.y)
+      await page.keyboard.type(word)
+      await page.keyboard.press('Enter')
+      const boxes = await shownBoxes()
+      step(`a double-click opens the box with the focus and "${before}" selected; "${word}" typed at once is the whole label`, same(boxes, [{ focused: true, selected: before }]) && (await until(async () => (await storedOne(shape))?.text === word)), `${JSON.stringify(boxes)} ${JSON.stringify((await storedOne(shape))?.text)}`)
+    }
+    await page.keyboard.press('Escape')
+    // The Text tool opens a text on the press itself: the rest of that press leaves the box the focus.
+    await page.keyboard.press('t')
+    await until(async () => (await tool()) === 'text', 20)
+    const on = await centre(text)
+    await page.mouse.move(on.x, on.y)
+    await page.mouse.down()
+    const pressed = await shownBoxes()
+    await page.mouse.up()
+    step("the Text tool's press on a text opens it with the focus, which stays after the press", same(pressed, [{ focused: true, selected: 'Notes' }]) && (await editorOpen()) && (await focused()), JSON.stringify(pressed))
+    await page.keyboard.type('Minutes')
+    await page.keyboard.press('Enter')
+    step('and typing replaces its text', await until(async () => (await storedOne(text))?.text === 'Minutes'), JSON.stringify((await storedOne(text))?.text))
+    await page.keyboard.press('Escape')
+    // A new text, and a sticky note the engine makes first.
+    const before = await h.shown()
+    await page.keyboard.press('t')
+    await until(async () => (await tool()) === 'text', 20)
+    const spot = await screen(300, 450)
+    await page.mouse.click(spot.x, spot.y)
+    await page.keyboard.type('New')
+    const empty = await shownBoxes()
+    await page.keyboard.press('Enter')
+    let made = null
+    await until(async () => (made = (await h.shown()).find((id) => !before.includes(id)) ?? null) != null)
+    step('a new text has the focus as it shows and keeps every letter', same(empty, [{ focused: true, selected: '' }]) && (await storedOne(made))?.text === 'New', `${JSON.stringify(empty)} ${JSON.stringify((await storedOne(made))?.text)}`)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('n')
+    await until(async () => (await tool()) === 'note', 20)
+    const beside = await screen(700, 450)
+    await page.mouse.click(beside.x, beside.y)
+    await until(editorOpen, 40)
+    const note = await shownBoxes()
+    step('so has a new sticky note', same(note, [{ focused: true, selected: '' }]) && (await focused()), JSON.stringify(note))
+    await close()
+    await page.keyboard.press('Escape')
+  }],
+  // An Escape pressed right after a double-click opened a text box closes the box as an Escape in it
+  // does, and the next Escape clears the selection. Before, that first Escape was dropped (the box
+  // stayed open) and the next one only closed the box. Chromium runs this with its processor slowed
+  // six times, as a slow machine; WebKit has no such switch.
   ['escape-before-focus', async () => {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     const [shape] = await fresh([{ kind: 'shape', frame: { x: 200, y: 160, width: 160, height: 100 }, text: 'Plan' }])

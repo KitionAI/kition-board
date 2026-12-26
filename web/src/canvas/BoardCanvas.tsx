@@ -1871,10 +1871,9 @@ export function BoardCanvas(props: Props) {
       group: () => editRows.current?.group(),
       ungroup: () => editRows.current?.ungroup(),
       keyDown: (event: KeyboardEvent) => {
-        // A text box open while the canvas still holds the keys (a box opened by a press or a double-click
-        // takes the focus once that press is over, which a slow machine can leave for later): Escape and
-        // Enter are the box's, and commit it as they do in it; they were dropped before (CI run
-        // 46208639889: the Escape after a double-click was lost and the next one closed the box).
+        // A text box has the keys from the moment it shows. Escape and Enter that reach the canvas while
+        // one is open (its element cannot show it, or the focus was moved here) still close it as they do
+        // in it, and no other key does anything here.
         if (editing) {
           const inBox = (event.target as Element | null)?.closest?.('[data-testid="board-text-box"], [data-testid="board-text-marks"]')
           if (!inBox && !event.isComposing && (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey))) {
@@ -2329,6 +2328,11 @@ export function BoardCanvas(props: Props) {
         className="board-svg"
         data-testid="board-svg"
         onPointerDown={onPointerDown}
+        // A press that opened a text box is the box's: its default action would focus the canvas, and
+        // a box that loses the focus commits and closes.
+        onMouseDown={(event) => {
+          if (editingNow.current) event.preventDefault()
+        }}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => {
