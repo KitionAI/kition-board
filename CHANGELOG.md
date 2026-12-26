@@ -4,6 +4,13 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A connector's label typed while others are on the board is written. It was dropped when the box closed.
+- A paste places what is on the clipboard. After a copy on the board, words copied elsewhere brought the older elements back.
+- A file card pasted on a board in another folder still names its file.
+- Cutting more than a paste takes, ten thousand elements, is refused before anything is deleted. The elements were deleted and the paste was refused.
+- An export waits for the board's pictures and names those it could not draw, in a notice and in the answer an agent reads. It drew empty boxes and said nothing, and one picture that could not be read took the others out of a PDF.
+- A card's caption of several lines is no longer cut off at the page's edge in an export.
+
 ## 0.2.2026122601
 
 - The editor loads only the fonts a board's text needs: Inter for a board in Latin letters, and Droid Sans Fallback and Nanum Gothic once a board has Chinese, Japanese or Korean text. Every board loaded Droid Sans Fallback (3.8 MB) before. A diagram or a mind map waits for the font of its labels, so its boxes are as wide as they are drawn.
