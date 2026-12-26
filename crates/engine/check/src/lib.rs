@@ -136,7 +136,7 @@ fn check_page(model: &BoardModel, page: &PageView, part: &str, out: &mut Vec<Dia
             _ => {}
         }
         label_overflow(model, element, part, out);
-        missing_glyphs(element, part, out);
+        missing_glyphs(model, element, part, out);
         if element.kind == Kind::Shape && matches!(text_of(element, "shapeStyle"), Some("flowNode" | "mindNode")) && element.text.trim().is_empty() {
             out.push(diagnostic(
                 "board.missing-label",
@@ -302,10 +302,11 @@ fn label_overflow(model: &BoardModel, element: &Element, part: &str, out: &mut V
 /// The most characters `board.missing-glyphs` names; the rest are counted.
 const NAMED: usize = 8;
 
-/// Characters of an element's text that no font of the kit has. The editor's page may find one on the
-/// computer; what the engine draws (a preview, a thumbnail, an export) has an empty box for each.
-fn missing_glyphs(element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
-    let missing = missing_characters(element);
+/// Characters an element draws that no font of the kit has. The editor's page may find one on the
+/// computer; what the engine draws (a preview, a thumbnail, an export) has an empty box for each. A title
+/// or a card's line cut off with an ellipsis draws only what is before it.
+fn missing_glyphs(model: &BoardModel, element: &Element, part: &str, out: &mut Vec<Diagnostic>) {
+    let missing = missing_characters(model, element);
     if missing.is_empty() {
         return;
     }

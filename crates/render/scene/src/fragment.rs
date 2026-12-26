@@ -153,6 +153,17 @@ pub fn text_lines(element: &Element) -> (Style, Vec<Line>) {
     (style, layout(&element.text, style, max))
 }
 
+/// The font of a frame's title.
+fn title_style(element: &Element) -> Style {
+    font(element, 14.0, 500)
+}
+
+/// The line drawn over a frame `w` wide: its title's first paragraph, cut to the frame's width.
+fn frame_title(element: &Element, w: f64) -> Line {
+    let style = title_style(element);
+    ellipsized(element.text.lines().next().unwrap_or_default(), style, w.max(style.size))
+}
+
 /// The size of the largest letters in `text` set plainly in `style`; 0 when it has none.
 fn plain_letters(text: &str, style: Style) -> f64 {
     if text.trim().is_empty() { 0.0 } else { style.size }
@@ -368,7 +379,7 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
         Kind::Frame => {
             let paint = paint_attrs(&look, look.fill.as_deref(), 1.0);
             out.push_str(&format!(r#"<rect width="{}" height="{}" rx="6" {paint}/>"#, num(w), num(h)));
-            let style = font(element, 14.0, 500);
+            let style = title_style(element);
             text = Some(TextFrame {
                 area: Rect::new(0.0, -style.line_height() - 4.0, w.max(style.size), -4.0),
                 style,
@@ -378,9 +389,8 @@ fn boxed(model: &BoardModel, element: &Element, options: &Options<'_>) -> Fragme
                 color: style::named(MUTED, options.colors),
             });
             if !element.text.is_empty() {
-                let line = ellipsized(element.text.lines().next().unwrap_or_default(), style, w.max(style.size));
                 let top = -style.line_height() - 4.0;
-                let lines = [line];
+                let lines = [frame_title(element, w)];
                 let placed = place(&lines, style, w, 0.0, top, "left");
                 local = local.union(Rect::new(0.0, top, w, 0.0));
                 letters = plain_letters(&element.text, style);
@@ -508,22 +518,40 @@ fn card_words(element: &Element) -> (String, String) {
     }
 }
 
+/// The style of a card's heading and of the line under it.
+fn card_styles() -> (Style, Style) {
+    (Style::new(CARD_HEADING, SEMIBOLD, Family::Sans), Style::new(12.0, REGULAR, Family::Sans))
+}
+
+/// The two lines a card `w` by `h` draws in its box ([`card_words`]), each cut to its width; the second
+/// only where there is one and the card is tall enough for it.
+fn card_lines(element: &Element, w: f64, h: f64) -> (Line, Option<Line>) {
+    let (heading, detail) = card_words(element);
+    let (heading_style, detail_style) = card_styles();
+    let max = (w - 52.0).max(8.0);
+    let detail = (!detail.is_empty() && h >= 56.0).then(|| ellipsized(&detail, detail_style, max));
+    (ellipsized(&heading, heading_style, max), detail)
+}
+
 /// The characters `element` draws that no font of the kit has ([`kition_board_text::missing_characters`]):
-/// an empty box each in a picture or an export.
-pub fn missing_characters(element: &Element) -> Vec<char> {
-    let mut words = match element.kind {
+/// an empty box each in a picture or an export. What is cut off (the rest of a frame's title or of a card's
+/// lines) is not drawn, so it is not among them.
+pub fn missing_characters(model: &BoardModel, element: &Element) -> Vec<char> {
+    let rect = model.rect(element).unwrap_or_default();
+    let words = match element.kind {
         Kind::Shape if !shapes::supports_label(text_of(element, "shapeKind").unwrap_or("rectangle")) => return Vec::new(),
         Kind::Shape | Kind::Text => match element.styled_text() {
             Some(paragraphs) => paragraphs.into_iter().flatten().map(|run| run.text).collect::<String>(),
             None => element.text.clone(),
         },
-        _ => element.text.clone(),
+        Kind::Frame => frame_title(element, rect.width()).text,
+        Kind::Card => {
+            let (heading, detail) = card_lines(element, rect.width(), rect.height());
+            [heading.text, detail.map(|line| line.text).unwrap_or_default(), element.text.clone()].concat()
+        }
+        Kind::Connector => element.text.clone(),
+        Kind::Image | Kind::Stroke | Kind::Group => return Vec::new(),
     };
-    if element.kind == Kind::Card {
-        let (heading, detail) = card_words(element);
-        words.push_str(&heading);
-        words.push_str(&detail);
-    }
     kition_board_text::missing_characters(&words)
 }
 
@@ -532,7 +560,6 @@ pub fn missing_characters(element: &Element) -> Vec<char> {
 /// Answers the slot.
 fn card(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, options: &Options<'_>) -> Option<Rect> {
     let kind = element.card.as_ref().and_then(|card| card.get("kind")).and_then(Value::as_str).unwrap_or("file");
-    let (heading, detail) = card_words(element);
     let low = options.lod == Lod::Low;
     let paint = paint_attrs(look, look.fill.as_deref(), 1.0);
     out.push_str(&format!(r#"<rect width="{}" height="{}" rx="12" {paint}/>"#, num(w), num(h)));
@@ -562,13 +589,12 @@ fn card(out: &mut String, element: &Element, w: f64, h: f64, look: &Look, option
     out.push_str(&format!(
         r#"<path d="{glyph}" fill="none" stroke="{glyph_color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#
     ));
-    let text_width = (w - 52.0).max(8.0);
-    let title_style = Style::new(CARD_HEADING, SEMIBOLD, Family::Sans);
-    let detail_style = Style::new(12.0, REGULAR, Family::Sans);
-    let heading = [ellipsized(&heading, title_style, text_width)];
-    text_block(out, &place(&heading, title_style, w, 40.0, 13.0 - 0.1 * title_style.size, "left"), title_style, &look_text(options), low);
-    if !detail.is_empty() && h >= 56.0 {
-        let detail = [ellipsized(&detail, detail_style, text_width)];
+    let (heading_style, detail_style) = card_styles();
+    let (heading, detail) = card_lines(element, w, h);
+    let heading = [heading];
+    text_block(out, &place(&heading, heading_style, w, 40.0, 13.0 - 0.1 * heading_style.size, "left"), heading_style, &look_text(options), low);
+    if let Some(detail) = detail {
+        let detail = [detail];
         text_block(out, &place(&detail, detail_style, w, 40.0, 33.0, "left"), detail_style, &style::named(MUTED, options.colors), low);
     }
     if h < 72.0 {

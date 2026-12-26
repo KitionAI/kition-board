@@ -55,6 +55,36 @@ fn a_character_no_font_of_the_kit_has_is_reported() {
     assert_eq!(messages(&cards).len(), 1);
 }
 
+/// A frame's title and a card's lines are cut to their width with an ellipsis: what is cut off is in no
+/// picture, so it is not reported, and it is once the box is wide enough to draw it.
+#[test]
+fn a_character_cut_off_with_the_rest_of_its_line_is_not() {
+    kition_board_kit::fonts_from_package();
+    let nothing: [String; 0] = [];
+
+    let frame = |text: &str, width: u32| json!({ "kind": "frame", "frame": { "x": 0, "y": 0, "width": width, "height": 300 }, "text": text });
+    let title = "A plan for the whole of next year \u{1F680}";
+    assert_eq!(found(frame(title, 100)), nothing);
+    assert_eq!(found(frame(title, 600)).len(), 1);
+    // The title is one line: its first.
+    assert_eq!(found(frame("Plan\n\u{1F680}", 600)), nothing);
+
+    let card = |url: &str, title: &str, width: u32, height: u32| {
+        let mut doc = BoardDocument::create("Card.kboard", 1920, 1080).unwrap();
+        let frame = json!({ "x": 0, "y": 0, "width": width, "height": height });
+        doc.execute("card.add", json!({ "url": url, "title": title, "frame": frame })).unwrap();
+        messages(&doc)
+    };
+    let plain = "https://example.com";
+    assert_eq!(card(plain, title, 120, 200), nothing);
+    assert_eq!(card(plain, title, 600, 200).len(), 1);
+    // The address under the heading: cut to the same width, and left out of a low card.
+    let address = "https://example.com/a-plan-for-the-whole-of-next-year/\u{1F680}";
+    assert_eq!(card(address, "Plan", 120, 200), nothing);
+    assert_eq!(card(address, "Plan", 600, 200).len(), 1);
+    assert_eq!(card(address, "Plan", 600, 50), nothing);
+}
+
 #[test]
 fn what_the_kits_fonts_have_and_what_draws_nothing_are_not() {
     kition_board_kit::fonts_from_package();
