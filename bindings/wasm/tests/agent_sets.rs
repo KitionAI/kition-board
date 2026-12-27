@@ -70,6 +70,8 @@ const SHARED: &[&str] = &[
     "comment.reply",
     "comment.edit",
     "comment.resolve",
+    "comment.move",
+    "comment.delete",
     "edit.undo",
     "edit.redo",
     "file.inspect",
