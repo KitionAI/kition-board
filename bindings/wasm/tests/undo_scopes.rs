@@ -123,8 +123,8 @@ fn a_save_that_failed_leaves_the_file_as_it_was() {
     assert!(done(doc.execute("edit.undo", json!({})).unwrap()));
     assert!(!doc.dirty(), "the file holds the first shape alone");
 
-    // The file is read again after a save that failed and that nobody told of: what that save gave is not
-    // what the file holds.
+    // The file is read again before anybody tells of a save that failed: what that save gave is not what
+    // the file holds.
     shape(&mut doc, 200.0, None);
     doc.save(None).unwrap();
     assert!(done(doc.execute("edit.undo", json!({})).unwrap()));
@@ -132,7 +132,8 @@ fn a_save_that_failed_leaves_the_file_as_it_was() {
     other.execute("element.setText", json!({ "id": first, "text": "Theirs" })).unwrap();
     let fresh = BoardDocument::open("Plan.kboard", &other.save(None).unwrap()).unwrap();
     assert!(doc.reconcile_reread(&fresh).unwrap());
-    doc.mark_saved();
+    assert!(doc.dirty(), "the bytes given before may yet be written over the file");
+    doc.save_dropped();
     assert!(!doc.dirty());
     shape(&mut doc, 300.0, None);
     assert!(doc.dirty());
