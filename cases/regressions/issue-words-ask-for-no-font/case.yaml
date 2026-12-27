@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-words-ask-for-no-font
+feature: board.text
+intent: >-
+  The face for serif, for monospace and for code is asked for by what sets it (a `fontFamily`, a Markdown
+  text with code in it), never by the words: a plain text that says `serif`, or has a backtick in it, made
+  a board read a font it does not draw with.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/serif_and_mono.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: serif_and_mono, filter: the_words_of_a_text_ask_for_no_face }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

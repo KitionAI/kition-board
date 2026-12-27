@@ -158,3 +158,40 @@ fn a_face_that_could_not_be_read_leaves_its_text_in_the_next() {
     assert!((box_width(&serif) - box_width(&sans)).abs() < 1e-9);
     assert!(drawn(&serif) == drawn(&sans));
 }
+
+/// A face is asked for by what sets it, never by the words of a text.
+#[test]
+fn the_words_of_a_text_ask_for_no_face() {
+    let _turn = fonts();
+    let asked = |doc: &BoardDocument, command: &str, params: Value| -> Vec<String> {
+        doc.command_fonts(command, &params).into_iter().map(|font| font.font_family).collect()
+    };
+    let nothing: [&str; 0] = [];
+    let mut doc = board();
+    give(INTER);
+    for words in ["serif", "mono", "Run `make`"] {
+        assert_eq!(asked(&doc, "element.add", text(words, "sans")), nothing, "{words}");
+        let plain = doc.execute("element.add", text(words, "sans")).unwrap()["ids"][0].clone();
+        assert_eq!(asked(&doc, "element.setText", json!({ "id": plain, "text": words })), nothing, "{words}");
+    }
+    assert_eq!(wanted(&doc), nothing);
+
+    // Code in a text that is Markdown already, or that becomes it.
+    let written = |doc: &mut BoardDocument, format: &str, words: &str| {
+        let text = json!({ "kind": "text", "frame": { "x": 0, "y": 0 }, "text": words, "textFormat": format });
+        doc.execute("element.add", json!({ "elements": [text] })).unwrap()["ids"][0].clone()
+    };
+    let markdown = written(&mut doc, "markdown", "Run it");
+    assert_eq!(asked(&doc, "element.setText", json!({ "id": markdown, "text": "Run it" })), nothing);
+    let typed = json!(format!("shape:{}", markdown.as_str().unwrap()));
+    assert_eq!(asked(&doc, "element.setText", json!({ "id": typed, "text": "Run `make`" })), ["JetBrains Mono"]);
+    let plain = written(&mut doc, "plain", "Run `make`");
+    let set = json!({ "id": plain, "set": { "textFormat": "markdown" } });
+    assert_eq!(asked(&doc, "element.set", set.clone()), ["JetBrains Mono"]);
+    // In a batch, by a command and by the field itself.
+    let batch = |op: Value| json!({ "ops": [op] });
+    let field = json!({ "op": "set", "target": plain, "field": "fontFamily", "value": "serif" });
+    assert_eq!(asked(&doc, "model.batch", batch(field)), ["Lora"]);
+    assert_eq!(asked(&doc, "model.batch", batch(json!({ "op": "command", "id": "element.set", "params": set }))), ["JetBrains Mono"]);
+    assert_eq!(asked(&doc, "element.style", json!({ "ids": [plain], "style": { "fontFamily": "serif" } })), ["Lora"]);
+}

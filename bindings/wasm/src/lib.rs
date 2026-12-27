@@ -678,7 +678,7 @@ impl KitDocument for BoardDocument {
 
     /// Only fonts of the package, in a page: a command may store what it measured its text with.
     fn command_fonts(&self, _command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
-        Self::want_command_fonts(params).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+        self.want_command_fonts(params).into_iter().map(kition_kit::fonts::FontUse::family).collect()
     }
 
     fn exports() -> Vec<&'static str> {
