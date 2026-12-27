@@ -190,7 +190,7 @@ fn an_edit_of_another_person_and_its_undo_leave_nothing_unsaved() {
         let changes = theirs.session().export_changes(&doc.version()).unwrap();
         KitSessionDocument::import_changes(&mut doc, &changes).unwrap();
         let model = doc.model();
-        (model.elements_of(&model.pages()[0]).into_iter().count(), doc.dirty())
+        (model.elements_of(&model.pages()[0]).count(), doc.dirty())
     };
     let other = shape(&mut theirs, 100.0, None);
     assert!(has(&theirs, &mine) && has(&theirs, &other));
