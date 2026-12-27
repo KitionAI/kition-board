@@ -808,6 +808,9 @@ impl KitSessionDocument for BoardDocument {
         if command == "file.render" {
             self.typed_view(&mut result);
         }
+        if command == "comment.list" {
+            typed_anchors(&mut result);
+        }
         // The answer names objects as the agent reads them (`shape:…`, `page:…`): what a create
         // made (`id`, `ids`), which a later step of the run takes by `as`, also in the guard's
         // premise plan, and what a delete removed (gone, so typed as the elements they were).
@@ -944,6 +947,24 @@ impl BoardDocument {
                 }
                 Ok(value)
             }
+        }
+    }
+}
+
+/// The places of the threads `comment.list` answers as an agent writes them, the elements and the page
+/// by their typed ids (`shape:…`, `page:…`), those deleted since too.
+fn typed_anchors(answer: &mut Result<Value, String>) {
+    let threads = answer.as_mut().ok().and_then(|answer| answer.get_mut("threads")).and_then(Value::as_array_mut);
+    for anchor in threads.into_iter().flatten().filter_map(|thread| thread.get_mut("anchor")) {
+        for id in anchor.get_mut("ids").and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(text) = id.as_str().filter(|text| !text.starts_with(kition_board_model::ids::SHAPE)) {
+                *id = json!(kition_board_model::ids::shape(text));
+            }
+        }
+        if let Some(page) = anchor.get_mut("page")
+            && let Some(text) = page.as_str().filter(|text| !text.starts_with(kition_board_model::ids::PAGE))
+        {
+            *page = json!(kition_board_model::ids::page(text));
         }
     }
 }

@@ -119,7 +119,7 @@ your draft of the board; only the person merges or discards a draft.
 | Pages | `page.add {name?, before?}` → `{id}`; `page.rename {page, name}`; `page.duplicate {page}` → `{id}`; `page.move {page, before?}`; `page.delete {page}` |
 | Pictures, cards | `image.insert {page, image, frame?}`, `card.add {page, file \| url, frame?}` |
 | The board's title | `file.properties {set: {title}}` |
-| Comments | `comment.list`, `comment.add {anchor, body}` → `{id}`, `comment.reply {id, body}`, `comment.edit {id, body}`, `comment.resolve {id}` |
+| Comments | `comment.list`, `comment.add {anchor, body}` → `{id}`, `comment.reply {id, body}`, `comment.edit {id, body}`, `comment.resolve {id, resolved?}`, `comment.move {id, anchor}`, `comment.delete {id}` (a comment, or a thread with all of its comments) |
 | Undo your own step | `edit.undo`, `edit.redo` |
 
 A mind map is shapes with `shapeStyle: "mindNode"` joined by branches: make its root with

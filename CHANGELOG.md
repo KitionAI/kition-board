@@ -20,6 +20,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - `board_check` gives a `fix` only where it runs as it is. A node without a label and a connector end whose element is gone have none any more: their commands lacked the value only the author can give, and were refused. The message says which command takes it.
 - `board_check` gives no `fix` where a lock would refuse it: `layout.stack` for two overlapping nodes or texts when the one it moves is locked, `frame.fit` when the frame is. The message says what is locked.
 - A Markdown task list is drawn with □ and ✓, which the kit's fonts have: an export showed the same empty box for a task done and one to do.
+- Agents move and delete comments too: a thread with all of its comments, or one comment. A comment is written as its caller: an agent gives no `author`, `name` or `created`.
 - An undo back to what the file holds leaves nothing unsaved. A failed agent call that was taken back left the board unsaved, and the agent's earlier steps could not be undone.
 - The minimap and a thumbnail show an empty box for a picture that cannot be read, as an export does. Its place was blank.
 - The fonts the kit brings are all installed with it, so a board set in serif, in monospace or in Chinese looks right without a network; the editor still reads a font only when a board needs it.

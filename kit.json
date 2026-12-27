@@ -85,9 +85,7 @@
       "page.activate": "nothing: name the page in each command's own `page` (`page:…`)",
       "page.add#activate": "page.add {name?, before?}, then name the new page in each command's own `page`",
       "page.move#placement": "page.move {page, before?}: before the page `before` names, last without it",
-      "file.print": "board_export {path, format: \"pdf\"}",
-      "comment.move": "comment.resolve {id}, then comment.add {anchor, body} at the new place",
-      "comment.delete": "comment.resolve {id}: a thread that is dealt with is resolved, not deleted"
+      "file.print": "board_export {path, format: \"pdf\"}"
     },
     "describe": {
       "noun": "board",
