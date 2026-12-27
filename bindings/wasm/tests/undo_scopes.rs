@@ -110,6 +110,61 @@ fn an_undo_back_to_the_save_leaves_nothing_unsaved() {
     assert!(doc.dirty());
 }
 
+// regressions/issue-failed-run-undo
+#[test]
+fn a_save_that_failed_leaves_the_file_as_it_was() {
+    let mut doc = board();
+    let first = shape(&mut doc, 10.0, None);
+    let file = doc.save(None).unwrap();
+    doc.mark_saved();
+    shape(&mut doc, 100.0, None);
+    doc.save(None).unwrap();
+    doc.save_dropped();
+    assert!(done(doc.execute("edit.undo", json!({})).unwrap()));
+    assert!(!doc.dirty(), "the file holds the first shape alone");
+
+    // The file is read again after a save that failed and that nobody told of: what that save gave is not
+    // what the file holds.
+    shape(&mut doc, 200.0, None);
+    doc.save(None).unwrap();
+    assert!(done(doc.execute("edit.undo", json!({})).unwrap()));
+    let mut other = BoardDocument::open("Plan.kboard", &file).unwrap();
+    other.execute("element.setText", json!({ "id": first, "text": "Theirs" })).unwrap();
+    let fresh = BoardDocument::open("Plan.kboard", &other.save(None).unwrap()).unwrap();
+    assert!(doc.reconcile_reread(&fresh).unwrap());
+    doc.mark_saved();
+    assert!(!doc.dirty());
+    shape(&mut doc, 300.0, None);
+    assert!(doc.dirty());
+    assert!(done(doc.execute("edit.undo", json!({})).unwrap()));
+    assert!(!doc.dirty(), "the board is the file read again");
+}
+
+// regressions/issue-failed-run-undo
+#[test]
+fn comments_the_host_stored_are_no_edit() {
+    use kition_kit::kdm::comments_part::{CommentsRole, KitionComments};
+    let mut doc = board();
+    let id = shape(&mut doc, 10.0, None);
+    doc.execute("comment.add", json!({ "anchor": { "ids": [id] }, "body": "Look" })).unwrap();
+    let file = doc.save(None).unwrap();
+    // The host's copy is newer than the file's.
+    let mut list = doc.execute("comment.list", json!({})).unwrap();
+    list["threads"][0]["comments"][0]["body"] = json!("Look again");
+    let part = KitionComments::from_list(CommentsRole::Home, &"0".repeat(64), &list).unwrap();
+
+    let mut opened = BoardDocument::open("Plan.kboard", &file).unwrap();
+    KitSessionDocument::reconcile_comments(&mut opened, &part).unwrap();
+    let body = |doc: &mut BoardDocument| doc.execute("comment.list", json!({})).unwrap()["threads"][0]["comments"][0]["body"].clone();
+    assert_eq!(body(&mut opened), "Look again");
+    assert!(!opened.dirty());
+    shape(&mut opened, 100.0, None);
+    assert!(opened.dirty());
+    assert!(done(opened.execute("edit.undo", json!({})).unwrap()));
+    assert!(!opened.dirty(), "the board is what was opened");
+    assert_eq!(body(&mut opened), "Look again");
+}
+
 #[test]
 fn the_last_value_of_a_gesture_is_taken_back_alone() {
     let mut doc = board();

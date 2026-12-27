@@ -194,6 +194,16 @@ fn the_words_of_a_text_ask_for_no_face() {
     assert_eq!(asked(&doc, "model.batch", batch(field)), ["Lora"]);
     assert_eq!(asked(&doc, "model.batch", batch(json!({ "op": "command", "id": "element.set", "params": set }))), ["JetBrains Mono"]);
     assert_eq!(asked(&doc, "element.style", json!({ "ids": [plain], "style": { "fontFamily": "serif" } })), ["Lora"]);
+    // By the letters put into the text: the format is that of the element they go into.
+    let insert =
+        |target: &Value, index: usize, words: &str| json!({ "op": "text.insert", "target": target, "field": "text", "index": index, "text": words });
+    assert_eq!(asked(&doc, "model.batch", batch(insert(&markdown, 6, " or `make`"))), ["JetBrains Mono"]);
+    assert_eq!(asked(&doc, "model.batch", batch(insert(&markdown, 6, " or make"))), nothing);
+    assert_eq!(asked(&doc, "model.batch", batch(insert(&plain, 0, "Do `make`. "))), nothing);
+    let half = written(&mut doc, "markdown", "Run `make it");
+    assert_eq!(asked(&doc, "model.batch", batch(insert(&half, 9, "`"))), ["JetBrains Mono"], "code with what is there");
+    let format = json!({ "op": "set", "target": plain, "field": "textFormat", "value": "markdown" });
+    assert_eq!(asked(&doc, "model.batch", batch(format)), ["JetBrains Mono"]);
 }
 
 /// A label's box is measured in semibold, and a picture draws it in semibold (board.text/label-weight).

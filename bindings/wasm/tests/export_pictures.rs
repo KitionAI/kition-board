@@ -205,6 +205,13 @@ fn a_picture_that_cannot_be_read_is_an_empty_box_in_the_minimap() {
         [map("light"), map("dark"), doc.render(0.0, 0.0, 1.0, 1920, 1080).unwrap()]
     };
     let absent = looks(&doc);
+    // The empty box at 200 is on every picture: something is drawn at its left edge that is not beside it.
+    for (picture, scale) in absent.iter().zip([0.5, 0.5, 1.0]) {
+        let width = if scale < 1.0 { 960 } else { 1920 };
+        let at = |x: f64, y: f64| (0..4).map(|n| picture[((y * scale) as usize * width + (x * scale) as usize) * 4 + n]).collect::<Vec<u8>>();
+        let edge = (196..206).any(|x| (20..80).any(|y| at(f64::from(x), f64::from(y)) != at(180.0, f64::from(y))));
+        assert!(edge, "an empty box is drawn at {scale}");
+    }
     assert!(doc.add_picture(&reference(&broken), &broken).unwrap());
     assert!(looks(&doc) == absent, "drawn as one whose data is not here");
     assert!(doc.add_picture(&reference(&logo), &logo).unwrap());

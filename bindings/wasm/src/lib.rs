@@ -15,7 +15,7 @@ use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{BoardModel, DanglingEnd, PageView};
 use kition_board_scene::{Raster, Revisions};
 use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin, UndoScope, Version};
-use kition_kit::session::{Damage, KitSession, KitSessionDocument, history_scope};
+use kition_kit::session::{Damage, KitSession, KitSessionDocument, SavedState, history_scope};
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 
@@ -92,11 +92,8 @@ pub struct BoardDocument {
     /// now: an undo of that creation takes them back there. Cleared when they show another page.
     came_from: Option<ObjectId>,
     revision: u64,
-    /// The revision the file holds: a board at another one has unsaved changes.
-    saved: u64,
-    /// What the file holds: an undo or a redo that comes back to it leaves nothing unsaved (engine
-    /// contract E4). It shares the board's objects, those changed since aside.
-    saved_state: KdmState,
+    /// Whether the board has changes its file does not (engine contract E4).
+    saved: SavedState,
     /// The appearance revisions `elementSvg` handed out.
     revisions: Mutex<Revisions>,
     /// The raster of the shown page, kept until the board, the page, the fonts or the picture bytes change.
@@ -151,7 +148,7 @@ impl BoardDocument {
     }
 
     fn new(session: KitSession<BoardModel>, blobs: PictureCache, base: Option<FileBase>) -> Result<Self, String> {
-        let saved_state = session.kdm_state().fork(session.kdm_state().actor()).map_err(|error| error.to_string())?;
+        let saved = SavedState::opened(session.kdm_state());
         Ok(Self {
             session,
             blobs,
@@ -164,8 +161,7 @@ impl BoardDocument {
             fallback: None,
             came_from: None,
             revision: 0,
-            saved: 0,
-            saved_state,
+            saved,
             revisions: Mutex::new(Revisions::default()),
             raster: Mutex::new(None),
             dark_raster: Mutex::new(None),
@@ -246,18 +242,15 @@ impl BoardDocument {
     fn changed(&mut self, damage: &Damage) {
         if *damage != Damage::None {
             self.revision += 1;
+            self.saved.changed();
         }
         self.settle();
     }
 
-    /// [`Self::changed`] by an undo, a redo or a step taken back: a board that is again what its file
-    /// holds has no unsaved changes (engine contract E4), so a failed agent call that is taken back
-    /// leaves the agent's earlier steps to undo (KHP A53).
+    /// [`Self::changed`] by an undo, a redo or a step taken back.
     fn stepped(&mut self, damage: &Damage) {
         self.changed(damage);
-        if self.session.kdm_state().same_state(&self.saved_state) {
-            self.saved = self.revision;
-        }
+        self.saved.stepped(self.session.kdm_state());
     }
 
     /// `file.inspect` → the structure of the whole board: its title, its pages in order (id, name,
@@ -558,7 +551,7 @@ impl KitDocument for BoardDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.revision != self.saved
+        self.saved.unsaved()
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -643,6 +636,7 @@ impl KitDocument for BoardDocument {
         if let Ok(mut saving) = self.saving.lock() {
             *saving = Some(saved.base);
         }
+        self.saved.gave(self.session.kdm_state());
         Ok(saved.bytes)
     }
 
@@ -725,6 +719,7 @@ impl KitDocument for BoardDocument {
         if let Ok(mut saving) = self.saving.lock() {
             *saving = None;
         }
+        self.saved.took_in(self.session.kdm_state(), true);
         Ok(true)
     }
 
@@ -740,11 +735,15 @@ impl KitDocument for BoardDocument {
         if let Some(base) = self.saving.get_mut().ok().and_then(Option::take) {
             self.base = Some(base);
         }
-        let kdm_state = self.session.kdm_state();
-        if let Ok(state) = kdm_state.fork(kdm_state.actor()) {
-            self.saved_state = state;
+        self.saved.saved(self.session.kdm_state());
+    }
+
+    /// The bytes of the last save did not reach the file, which holds what it held before.
+    fn save_dropped(&mut self) {
+        if let Ok(saving) = self.saving.get_mut() {
+            *saving = None;
         }
-        self.saved = self.revision;
+        self.saved.dropped();
     }
 }
 
@@ -854,6 +853,15 @@ impl KitSessionDocument for BoardDocument {
         let damage = self.session.restore_state(snapshot, origin)?;
         self.fonts_looked.set(false);
         self.changed(&damage);
+        Ok(damage)
+    }
+
+    /// The comments the host stored for the board, which a board opened a moment ago holds beside its
+    /// file: they are no edit.
+    fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Damage, String> {
+        let same = !self.saved.unsaved();
+        let damage = self.session.reconcile_comments(part)?;
+        self.saved.took_in(self.session.kdm_state(), same);
         Ok(damage)
     }
 

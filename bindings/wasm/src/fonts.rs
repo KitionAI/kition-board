@@ -20,6 +20,18 @@ fn strings<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
     }
 }
 
+/// The text of `element` once `fields` are written to it: their `text` in place of its own, or among it when
+/// they are a batch's `text.insert` (`index` counts characters).
+fn written(fields: &serde_json::Map<String, Value>, element: Option<&Element>) -> String {
+    let before = element.map(|element| element.text.as_str()).unwrap_or_default();
+    let Some(text) = fields.get("text").and_then(Value::as_str) else { return before.to_owned() };
+    if fields.get("op").and_then(Value::as_str) != Some("text.insert") {
+        return text.to_owned();
+    }
+    let index = fields.get("index").and_then(Value::as_u64).and_then(|index| usize::try_from(index).ok()).unwrap_or(usize::MAX);
+    before.chars().take(index).chain(text.chars()).chain(before.chars().skip(index)).collect()
+}
+
 impl BoardDocument {
     /// The files the board's text needs and the engine has not got: the first font, for the words
     /// written next, and those of all its text, looked through once it is open and after a change
@@ -62,14 +74,15 @@ impl BoardDocument {
             Value::Array(items) => items.iter().for_each(|item| self.families(item, element, set)),
             Value::Object(fields) => {
                 let field = |name: &str| fields.get(name).and_then(Value::as_str);
-                let element = field("id").and_then(|id| self.session.model().element(&ObjectId::from_string(id))).or(element);
-                // A batch names a field it sets by `field`, with its `value`.
+                // An operation of a batch names the element by `target`, and what it sets by `field`.
+                let named = |key: &str| field(key).and_then(|id| self.session.model().element(&ObjectId::from_string(id)));
+                let element = named("target").or_else(|| named("id")).or(element);
                 let family = field("fontFamily").or_else(|| field("value").filter(|_| field("field") == Some("fontFamily")));
                 set.extend(family.map(|family| Family::parse(Some(family))));
-                if fields.contains_key("text") || fields.contains_key("textFormat") {
-                    let format = field("textFormat").or_else(|| element?.register("textFormat")?.as_str());
-                    let text = field("text").or_else(|| element.map(|element| element.text.as_str())).unwrap_or_default();
-                    if format == Some("markdown") && markdown::has_code(text) {
+                let format = field("textFormat").or_else(|| field("value").filter(|_| field("field") == Some("textFormat")));
+                if fields.contains_key("text") || format.is_some() {
+                    let format = format.or_else(|| element?.register("textFormat")?.as_str());
+                    if format == Some("markdown") && markdown::has_code(&written(fields, element)) {
                         set.push(Family::Mono);
                     }
                 }
