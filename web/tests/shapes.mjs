@@ -197,7 +197,8 @@ try {
   // 5. Saved through the host and opened again, the five keep their shapes.
   await kit.getByTestId('board-canvas').focus()
   await page.keyboard.press(`${mod}+s`)
-  await until(async () => (await page.evaluate(() => window.devHost.files.get('Sample.kboard')?.version ?? 0)) > 1)
+  // A save the editor made by itself while the shapes were drawn holds a part of them: wait for the last.
+  await until(async () => page.evaluate(() => window.devHost.changes.at(-1)?.dirty === false && (window.devHost.files.get('Sample.kboard')?.version ?? 0) > 1))
   const saved = (await page.evaluate(() => window.devHost.files.get('Sample.kboard')?.version ?? 0)) > 1
   await page.evaluate(async () => window.devHost.open('Sample.kboard', window.devHost.files.get('Sample.kboard').bytes))
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
