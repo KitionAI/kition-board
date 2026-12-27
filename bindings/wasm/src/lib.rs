@@ -247,7 +247,7 @@ impl BoardDocument {
         self.settle();
     }
 
-    /// [`Self::changed`] by an undo, a redo or a step taken back.
+    /// [`Self::changed`] by an undo, a redo, a step taken back or what another person did.
     fn stepped(&mut self, damage: &Damage) {
         self.changed(damage);
         self.saved.stepped(self.session.kdm_state());
@@ -835,7 +835,8 @@ impl KitSessionDocument for BoardDocument {
     fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
         let damage = self.session.import_changes(bytes)?;
         self.fonts_looked.set(false);
-        self.changed(&damage);
+        // Another person's undo may bring the board back to what its file holds.
+        self.stepped(&damage);
         Ok(damage)
     }
 

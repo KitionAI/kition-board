@@ -601,7 +601,7 @@ features:
     status: has
     commands: [edit.undo, edit.redo]
     paths: [bindings/wasm/src/lib.rs, bindings/wasm/tests/undo_cancelled_group.rs, web/tests/proof.mjs]
-    cases: [regressions/issue-undo-cancelled-group, board.history/editor, regressions/issue-failed-run-undo]
+    cases: [regressions/issue-undo-cancelled-group, board.history/editor, regressions/issue-failed-run-undo, regressions/issue-peer-undo-unsaved]
     since: "2026-11-17"
   - id: board.review.comments
     title: "Comment threads on elements and points of a page: the frame's comments button and panel, a pin on the canvas that follows its element and shows its thread beside it, replies, edits by the author, resolve, move and delete; by hand, a thread on the selected elements (quoting the words selected in a text box), at a point pressed on the board, from the panel, Mod+Alt+M, the canvas menu, the selection bar and the text box's bar; a person who may only comment comments"

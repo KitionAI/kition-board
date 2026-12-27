@@ -203,7 +203,18 @@ fn the_words_of_a_text_ask_for_no_face() {
     let half = written(&mut doc, "markdown", "Run `make it");
     assert_eq!(asked(&doc, "model.batch", batch(insert(&half, 9, "`"))), ["JetBrains Mono"], "code with what is there");
     let format = json!({ "op": "set", "target": plain, "field": "textFormat", "value": "markdown" });
-    assert_eq!(asked(&doc, "model.batch", batch(format)), ["JetBrains Mono"]);
+    assert_eq!(asked(&doc, "model.batch", batch(format.clone())), ["JetBrains Mono"]);
+    // An operation finds the text as those before it leave it, also that of an element the batch makes.
+    let empty = written(&mut doc, "plain", "Later");
+    let ops = |ops: &[Value]| json!({ "ops": ops });
+    let mut format = format;
+    format["target"] = empty.clone();
+    assert_eq!(asked(&doc, "model.batch", ops(&[format.clone(), insert(&empty, 5, ": `make`")])), ["JetBrains Mono"]);
+    assert_eq!(asked(&doc, "model.batch", ops(&[insert(&empty, 5, ": `make"), insert(&empty, 12, "`"), format.clone()])), ["JetBrains Mono"]);
+    let cut = json!({ "op": "text.delete", "target": empty, "field": "text", "index": 5, "count": 8 });
+    assert_eq!(asked(&doc, "model.batch", ops(&[insert(&empty, 5, ": `make`"), cut, format.clone()])), nothing);
+    let made = json!({ "op": "create", "type": "Element", "ref": "$note", "fields": { "text": "", "textFormat": "markdown" } });
+    assert_eq!(asked(&doc, "model.batch", ops(&[made, insert(&json!("$note"), 0, "Run `make`")])), ["JetBrains Mono"]);
 }
 
 /// A label's box is measured in semibold, and a picture draws it in semibold (board.text/label-weight).

@@ -3,6 +3,8 @@
 //! map's boxes are stored as wide as their labels, so a command's text is looked through before it
 //! runs, and all of the board's once it is open.
 
+use std::collections::BTreeMap;
+
 use kition_board_kdm::Element;
 use kition_board_text::{Family, markdown, package};
 use kition_kit::kdm::ObjectId;
@@ -20,16 +22,45 @@ fn strings<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
     }
 }
 
-/// The text of `element` once `fields` are written to it: their `text` in place of its own, or among it when
-/// they are a batch's `text.insert` (`index` counts characters).
-fn written(fields: &serde_json::Map<String, Value>, element: Option<&Element>) -> String {
-    let before = element.map(|element| element.text.as_str()).unwrap_or_default();
-    let Some(text) = fields.get("text").and_then(Value::as_str) else { return before.to_owned() };
-    if fields.get("op").and_then(Value::as_str) != Some("text.insert") {
-        return text.to_owned();
+/// The texts a command writes, by the element's id or the name a batch gives it (`$note`): each as the
+/// operations so far leave it, with its `textFormat`.
+#[derive(Default)]
+struct Texts(BTreeMap<String, (String, Option<String>)>);
+
+impl Texts {
+    /// The text of `target`, whose words and format before the command are `before`.
+    fn of(&mut self, target: &str, before: Option<&Element>) -> &mut (String, Option<String>) {
+        self.0.entry(target.to_owned()).or_insert_with(|| before.map(text_and_format).unwrap_or_default())
     }
-    let index = fields.get("index").and_then(Value::as_u64).and_then(|index| usize::try_from(index).ok()).unwrap_or(usize::MAX);
-    before.chars().take(index).chain(text.chars()).chain(before.chars().skip(index)).collect()
+}
+
+fn text_and_format(element: &Element) -> (String, Option<String>) {
+    (element.text.clone(), element.register("textFormat").and_then(Value::as_str).map(str::to_owned))
+}
+
+/// Writes to `text` what `fields` say of it: `text` and `textFormat` themselves, or an operation of a batch
+/// that sets one of them (`field`, `value`) or changes letters (`index` and `count` count characters).
+/// Answers whether they say anything.
+fn write_text((text, format): &mut (String, Option<String>), fields: &serde_json::Map<String, Value>) -> bool {
+    let field = |name: &str| fields.get(name).and_then(Value::as_str);
+    let number = |name: &str| fields.get(name).and_then(Value::as_u64).and_then(|number| usize::try_from(number).ok()).unwrap_or(usize::MAX);
+    let set = |name: &str| field(name).or_else(|| field("value").filter(|_| field("field") == Some(name)));
+    let (words, new) = (set("text"), set("textFormat"));
+    if let Some(new) = new {
+        *format = Some(new.to_owned());
+    }
+    let (index, count) = (number("index"), number("count"));
+    match (field("op"), words) {
+        (Some("text.insert"), Some(words)) => {
+            *text = text.chars().take(index).chain(words.chars()).chain(text.chars().skip(index)).collect();
+        }
+        (Some("text.delete"), _) if field("field") == Some("text") => {
+            *text = text.chars().take(index).chain(text.chars().skip(index.saturating_add(count))).collect();
+        }
+        (_, Some(words)) => words.clone_into(text),
+        _ => return new.is_some(),
+    }
+    true
 }
 
 impl BoardDocument {
@@ -60,7 +91,7 @@ impl BoardDocument {
     pub(crate) fn want_command_fonts(&self, params: &Value) -> Vec<&'static str> {
         let (mut found, mut set) = (Vec::new(), Vec::new());
         strings(params, &mut found);
-        self.families(&kition_board_model::ids::lenient("", params), None, &mut set);
+        self.families(&kition_board_model::ids::lenient("", params), None, &mut Texts::default(), &mut set);
         let mut families = package::want_for(found);
         families.extend([Family::Serif, Family::Mono].into_iter().filter(|family| set.contains(family)).filter_map(package::want_family));
         families
@@ -68,25 +99,26 @@ impl BoardDocument {
 
     /// The families of the text a command writes, `element` the one it writes to: what a `fontFamily`
     /// of it names, and monospace for code in Markdown. Whether a text is Markdown says the `textFormat`
-    /// beside it, or that of the element. The words of a text name no family.
-    fn families(&self, value: &Value, element: Option<&Element>, set: &mut Vec<Family>) {
+    /// beside it, or that of the element, as the operations before it in a batch leave it (`texts`). The
+    /// words of a text name no family.
+    fn families(&self, value: &Value, element: Option<&str>, texts: &mut Texts, set: &mut Vec<Family>) {
         match value {
-            Value::Array(items) => items.iter().for_each(|item| self.families(item, element, set)),
+            Value::Array(items) => items.iter().for_each(|item| self.families(item, element, texts, set)),
             Value::Object(fields) => {
                 let field = |name: &str| fields.get(name).and_then(Value::as_str);
-                // An operation of a batch names the element by `target`, and what it sets by `field`.
-                let named = |key: &str| field(key).and_then(|id| self.session.model().element(&ObjectId::from_string(id)));
-                let element = named("target").or_else(|| named("id")).or(element);
+                let on_board = |id: &str| self.session.model().element(&ObjectId::from_string(id));
+                // An operation of a batch names the element by `target`, or by the `ref` it gives a new one,
+                // and what it sets by `field`.
+                let named = |key: &str| field(key).filter(|id| id.starts_with('$') || on_board(id).is_some());
+                let element = named("target").or_else(|| named("ref")).or_else(|| named("id")).or(element);
                 let family = field("fontFamily").or_else(|| field("value").filter(|_| field("field") == Some("fontFamily")));
                 set.extend(family.map(|family| Family::parse(Some(family))));
-                let format = field("textFormat").or_else(|| field("value").filter(|_| field("field") == Some("textFormat")));
-                if fields.contains_key("text") || format.is_some() {
-                    let format = format.or_else(|| element?.register("textFormat")?.as_str());
-                    if format == Some("markdown") && markdown::has_code(&written(fields, element)) {
-                        set.push(Family::Mono);
-                    }
+                let mut alone = Default::default();
+                let text = element.map_or(&mut alone, |id| texts.of(id, on_board(id)));
+                if write_text(text, fields) && text.1.as_deref() == Some("markdown") && markdown::has_code(&text.0) {
+                    set.push(Family::Mono);
                 }
-                fields.values().for_each(|field| self.families(field, element, set));
+                fields.values().for_each(|field| self.families(field, element, texts, set));
             }
             _ => {}
         }

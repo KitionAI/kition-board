@@ -177,3 +177,25 @@ fn the_last_value_of_a_gesture_is_taken_back_alone() {
     )
     .unwrap();
 }
+
+// regressions/issue-peer-undo-unsaved
+#[test]
+fn an_edit_of_another_person_and_its_undo_leave_nothing_unsaved() {
+    let mut doc = board();
+    let mine = shape(&mut doc, 10.0, None);
+    doc.save(Some("Plan.kboard")).unwrap();
+    doc.mark_saved();
+    let mut theirs = BoardDocument::open_with_kdm_state("Plan.kboard", &[], &kition_kit::session::__snapshot(&doc).unwrap(), &[]).unwrap();
+    let mut take_in = |theirs: &BoardDocument| {
+        let changes = theirs.session().export_changes(&doc.version()).unwrap();
+        KitSessionDocument::import_changes(&mut doc, &changes).unwrap();
+        let model = doc.model();
+        (model.elements_of(&model.pages()[0]).into_iter().count(), doc.dirty())
+    };
+    let other = shape(&mut theirs, 100.0, None);
+    assert!(has(&theirs, &mine) && has(&theirs, &other));
+    let (shapes, unsaved) = take_in(&theirs);
+    assert!(unsaved, "the file lacks what came in");
+    assert!(done(theirs.execute("edit.undo", json!({})).unwrap()));
+    assert_eq!(take_in(&theirs), (shapes - 1, false), "the board is what its file holds");
+}
