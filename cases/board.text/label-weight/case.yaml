@@ -1,0 +1,18 @@
+format: 1
+id: board.text/label-weight
+feature: board.text
+intent: >-
+  A node's label, a frame's title and a table's header are drawn in a picture in the semibold their boxes
+  are measured in, in each of the kit's families.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/serif_and_mono.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: serif_and_mono, filter: a_label_is_drawn_in_the_weight_it_is_measured_in }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

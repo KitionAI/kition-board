@@ -195,3 +195,34 @@ fn the_words_of_a_text_ask_for_no_face() {
     assert_eq!(asked(&doc, "model.batch", batch(json!({ "op": "command", "id": "element.set", "params": set }))), ["JetBrains Mono"]);
     assert_eq!(asked(&doc, "element.style", json!({ "ids": [plain], "style": { "fontFamily": "serif" } })), ["Lora"]);
 }
+
+/// A label's box is measured in semibold, and a picture draws it in semibold (board.text/label-weight).
+#[test]
+fn a_label_is_drawn_in_the_weight_it_is_measured_in() {
+    let _turn = fonts();
+    [INTER, LORA, JETBRAINS].into_iter().for_each(give);
+    // The columns the label of a node takes, whose outline is outside the rows and columns looked at.
+    let ink = |words: &str, family: &str| {
+        let mut doc = board();
+        let frame = json!({ "x": 0, "y": 0, "width": SIDE.0, "height": SIDE.1 });
+        let node = json!({ "kind": "shape", "shapeStyle": "flowNode", "frame": frame, "text": words, "fontFamily": family, "fontSize": 80 });
+        doc.execute("element.add", json!({ "elements": [node] })).unwrap();
+        let picture = drawn(&doc);
+        let dark = picture.chunks(4).enumerate().filter(|(_, pixel)| pixel[0] < 128 && pixel[1] < 128);
+        let (rows, columns) = (20..SIDE.1 - 20, 40..SIDE.0 - 40);
+        let label = dark.map(|(at, _)| (at as u32 / SIDE.0, at as u32 % SIDE.0)).filter(|(y, x)| rows.contains(y) && columns.contains(x));
+        let xs: Vec<u32> = label.map(|(_, x)| x).collect();
+        f64::from(xs.iter().max().unwrap() - xs.iter().min().unwrap())
+    };
+    let width = |words: &str, family: &str, weight: u16| {
+        let asked = json!({ "texts": [{ "text": words, "size": 80, "weight": weight, "family": family }] });
+        let answer: Value = serde_json::from_str(&board().text_metrics(&asked.to_string()).unwrap()).unwrap();
+        answer["results"][0]["width"].as_f64().unwrap()
+    };
+    for (family, letters_grow) in [("sans", true), ("serif", true), ("mono", false)] {
+        let of = |weight: u16| width("HReport 12H", family, weight) - width("H", family, weight);
+        let shown = ink("HReport 12H", family) - ink("H", family);
+        assert!((of(600) - shown).abs() <= 2.0, "{family}: measured {}, drawn {shown}", of(600));
+        assert_eq!(of(600) - of(400) > 6.0, letters_grow, "{family}: a semibold line is wider, or the letters are all as wide");
+    }
+}
