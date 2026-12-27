@@ -440,6 +440,7 @@ export function BoardCanvas(props: Props) {
       zoomTo: (z) => zoomAt(z / viewport.current.zoom),
       zoomBy: (factor) => zoomAt(factor),
       panTo: (x, y) => applyView({ x, y }),
+      redraw: () => applyView({}),
       retryRender: async () => true,
     }),
     [applyView, contentBox, show, zoomAt],
