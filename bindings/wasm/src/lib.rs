@@ -14,7 +14,7 @@ use kition_board_kdm::file::{self, FileBase};
 use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{BoardModel, DanglingEnd, PageView};
 use kition_board_scene::{Raster, Revisions};
-use kition_kit::kdm::{ActorId, ObjectId, Origin, UndoScope, Version};
+use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin, UndoScope, Version};
 use kition_kit::session::{Damage, KitSession, KitSessionDocument, history_scope};
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
@@ -90,7 +90,11 @@ pub struct BoardDocument {
     /// now: an undo of that creation takes them back there. Cleared when they show another page.
     came_from: Option<ObjectId>,
     revision: u64,
+    /// The revision the file holds: a board at another one has unsaved changes.
     saved: u64,
+    /// What the file holds: an undo or a redo that comes back to it leaves nothing unsaved (engine
+    /// contract E4). It shares the board's objects, those changed since aside.
+    saved_state: KdmState,
     /// The appearance revisions `elementSvg` handed out.
     revisions: Mutex<Revisions>,
     /// The raster of the shown page, kept until the board, the page, the fonts or the picture bytes change.
@@ -144,8 +148,9 @@ impl BoardDocument {
         SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect())
     }
 
-    fn new(session: KitSession<BoardModel>, blobs: PictureCache, base: Option<FileBase>) -> Self {
-        Self {
+    fn new(session: KitSession<BoardModel>, blobs: PictureCache, base: Option<FileBase>) -> Result<Self, String> {
+        let saved_state = session.kdm_state().fork(session.kdm_state().actor()).map_err(|error| error.to_string())?;
+        Ok(Self {
             session,
             blobs,
             base,
@@ -157,19 +162,20 @@ impl BoardDocument {
             came_from: None,
             revision: 0,
             saved: 0,
+            saved_state,
             revisions: Mutex::new(Revisions::default()),
             raster: Mutex::new(None),
             dark_raster: Mutex::new(None),
             area: Mutex::new(None),
             fonts_looked: std::cell::Cell::new(false),
-        }
+        })
     }
 
     /// A document over `kdm_state`, holding no picture bytes yet.
-    fn attach(kdm_state: kition_kit::kdm::KdmState, base: Option<FileBase>) -> Result<Self, String> {
+    fn attach(kdm_state: KdmState, base: Option<FileBase>) -> Result<Self, String> {
         let blobs = PictureCache::default();
         let session = KitSession::from_kdm_state(kdm_state, Box::new(blobs.clone()))?;
-        Ok(Self::new(session, blobs, base))
+        Self::new(session, blobs, base)
     }
 
     /// The view.
@@ -239,6 +245,16 @@ impl BoardDocument {
             self.revision += 1;
         }
         self.settle();
+    }
+
+    /// [`Self::changed`] by an undo, a redo or a step taken back: a board that is again what its file
+    /// holds has no unsaved changes (engine contract E4), so a failed agent call that is taken back
+    /// leaves the agent's earlier steps to undo (KHP A53).
+    fn stepped(&mut self, damage: &Damage) {
+        self.changed(damage);
+        if self.session.kdm_state().same_state(&self.saved_state) {
+            self.saved = self.revision;
+        }
     }
 
     /// `file.inspect` → the structure of the whole board: its title, its pages in order (id, name,
@@ -554,6 +570,16 @@ impl KitDocument for BoardDocument {
         self.execute_as(command, params, &local_person())
     }
 
+    fn undo_step(&self) -> Option<u64> {
+        Some(self.session.undo_step(UndoScope::Person))
+    }
+
+    fn take_back_step(&mut self, step: u64) -> Result<bool, String> {
+        let (taken, damage) = self.session.take_back_step(UndoScope::Person, step)?;
+        self.stepped(&damage);
+        Ok(taken)
+    }
+
     fn inspect(&self) -> Result<Value, String> {
         let model = self.session.model();
         Ok(json!({
@@ -711,6 +737,10 @@ impl KitDocument for BoardDocument {
         if let Some(base) = self.saving.get_mut().ok().and_then(Option::take) {
             self.base = Some(base);
         }
+        let kdm_state = self.session.kdm_state();
+        if let Ok(state) = kdm_state.fork(kdm_state.actor()) {
+            self.saved_state = state;
+        }
         self.saved = self.revision;
     }
 }
@@ -832,13 +862,13 @@ impl KitSessionDocument for BoardDocument {
     // The agent's scope keeps the board's views current too, as the person's does.
     fn undo_in(&mut self, scope: UndoScope) -> Result<(bool, Damage), String> {
         let (done, damage) = self.session.undo_in(scope)?;
-        self.changed(&damage);
+        self.stepped(&damage);
         Ok((done, damage))
     }
 
     fn redo_in(&mut self, scope: UndoScope) -> Result<(bool, Damage), String> {
         let (done, damage) = self.session.redo_in(scope)?;
-        self.changed(&damage);
+        self.stepped(&damage);
         Ok((done, damage))
     }
 }

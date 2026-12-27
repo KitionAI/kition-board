@@ -20,6 +20,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - `board_check` gives a `fix` only where it runs as it is. A node without a label and a connector end whose element is gone have none any more: their commands lacked the value only the author can give, and were refused. The message says which command takes it.
 - `board_check` gives no `fix` where a lock would refuse it: `layout.stack` for two overlapping nodes or texts when the one it moves is locked, `frame.fit` when the frame is. The message says what is locked.
 - A Markdown task list is drawn with □ and ✓, which the kit's fonts have: an export showed the same empty box for a task done and one to do.
+- An undo back to what the file holds leaves nothing unsaved. A failed agent call that was taken back left the board unsaved, and the agent's earlier steps could not be undone.
 
 ## 0.2.2026122601
 

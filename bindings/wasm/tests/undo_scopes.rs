@@ -1,6 +1,7 @@
 //! Undo scopes (KitModel 1.1 M12a, engine rule E14a): the person's Undo takes back only the person's
 //! steps and an agent's only the agent's, whichever is on top; `edit.undo` and `edit.redo` work in
-//! the scope their `scope` parameter names, else the runner's.
+//! the scope their `scope` parameter names, else the runner's. An undo back to what the file holds
+//! leaves nothing unsaved (E4), and one step alone can be taken back (E14b).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_board_kit::BoardDocument;
@@ -75,4 +76,49 @@ fn an_agent_undo_under_the_persons_later_step_keeps_the_persons_edit() {
     assert!(!has(&doc, &theirs), "the agent's undo takes back its own step");
     assert!(has(&doc, &mine), "and keeps the person's later one");
     assert!(doc.execute("edit.undo", json!({ "scope": "nobody" })).is_err(), "a scope is the person's or the agent's");
+}
+
+// regressions/issue-failed-run-undo
+#[test]
+fn an_undo_back_to_the_save_leaves_nothing_unsaved() {
+    let mut doc = board();
+    shape(&mut doc, 10.0, Some(&agent()));
+    assert!(doc.dirty());
+    // A save whose write failed is none.
+    doc.save(None).unwrap();
+    doc.save_dropped();
+    assert!(doc.dirty());
+    doc.save(None).unwrap();
+    doc.mark_saved();
+    assert!(!doc.dirty());
+
+    // A second step that is taken back, as a failed run is: the first is still the agent's to undo.
+    let again = json!({ "scope": "agent" });
+    shape(&mut doc, 100.0, Some(&agent()));
+    assert!(doc.dirty());
+    assert!(done(doc.execute("edit.undo", again.clone()).unwrap()));
+    assert!(!doc.dirty(), "the board is what its file holds");
+    assert!(done(doc.execute("edit.redo", again.clone()).unwrap()));
+    assert!(doc.dirty());
+    assert!(done(doc.execute("edit.undo", again.clone()).unwrap()));
+    assert!(!doc.dirty());
+    assert!(done(doc.execute("edit.undo", again.clone()).unwrap()), "the step before the save");
+    assert!(doc.dirty(), "the file holds what was undone");
+    assert!(done(doc.execute("edit.redo", again).unwrap()));
+    assert!(!doc.dirty());
+    shape(&mut doc, 200.0, None);
+    assert!(doc.dirty());
+}
+
+#[test]
+fn the_last_value_of_a_gesture_is_taken_back_alone() {
+    let mut doc = board();
+    let id = shape(&mut doc, 10.0, None);
+    let run = |doc: &mut BoardDocument, command: &str, params: Value| doc.execute(command, params).map(|_| ());
+    kition_kit::testing::check_take_back(
+        &mut doc,
+        |doc| run(doc, "element.move", json!({ "ids": [id], "delta": [50, 0] })),
+        |doc| run(doc, "element.style", json!({ "ids": [id], "style": { "opacity": 0.5 } })),
+    )
+    .unwrap();
 }
