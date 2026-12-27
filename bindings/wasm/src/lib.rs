@@ -66,6 +66,8 @@ pub struct BoardDocument {
     /// The picture bytes the editor handed the engine (a clone is the session's blob store), for
     /// what the engine draws: never saved, never exchanged.
     blobs: PictureCache,
+    /// Which of those pictures the raster can draw.
+    tried: kition_board_scene::export::Tried,
     /// What the file holds: a save of its version writes the same bytes.
     base: Option<FileBase>,
     /// The connector ends the file had dangling, which opening detached (`board_check` reports
@@ -153,6 +155,7 @@ impl BoardDocument {
         Ok(Self {
             session,
             blobs,
+            tried: kition_board_scene::export::Tried::default(),
             base,
             detached: Vec::new(),
             saving: Mutex::new(None),

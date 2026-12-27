@@ -21,6 +21,7 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - `board_check` gives no `fix` where a lock would refuse it: `layout.stack` for two overlapping nodes or texts when the one it moves is locked, `frame.fit` when the frame is. The message says what is locked.
 - A Markdown task list is drawn with □ and ✓, which the kit's fonts have: an export showed the same empty box for a task done and one to do.
 - An undo back to what the file holds leaves nothing unsaved. A failed agent call that was taken back left the board unsaved, and the agent's earlier steps could not be undone.
+- The minimap and a thumbnail show an empty box for a picture that cannot be read, as an export does. Its place was blank.
 
 ## 0.2.2026122601
 

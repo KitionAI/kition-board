@@ -193,6 +193,28 @@ fn a_picture_that_cannot_be_read_is_an_empty_box_wherever_it_is_drawn() {
     }
 }
 
+/// So was its place in the minimap and a thumbnail, which draw the page the editor shows.
+#[test]
+fn a_picture_that_cannot_be_read_is_an_empty_box_in_the_minimap() {
+    let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+    let (logo, broken) = (png(), cut_gif());
+    picture(&mut doc, &logo, "image/png", Some("logo.png"), 0.0);
+    picture(&mut doc, &broken, "image/gif", Some("cut.gif"), 200.0);
+    let looks = |doc: &BoardDocument| {
+        let map = |scheme: &str| doc.render_scheme(scheme, 0.0, 0.0, 0.5, 960, 540).unwrap();
+        [map("light"), map("dark"), doc.render(0.0, 0.0, 1.0, 1920, 1080).unwrap()]
+    };
+    let absent = looks(&doc);
+    assert!(doc.add_picture(&reference(&broken), &broken).unwrap());
+    assert!(looks(&doc) == absent, "drawn as one whose data is not here");
+    assert!(doc.add_picture(&reference(&logo), &logo).unwrap());
+    let whole = looks(&doc);
+    assert!(whole.iter().zip(&absent).all(|(whole, absent)| whole != absent), "the one that can be read is drawn");
+    run(&mut doc, "element.add", json!({ "elements": [{ "kind": "text", "frame": { "x": 0, "y": 200 }, "text": "Later" }] }));
+    run(&mut doc, "edit.undo", json!({}));
+    assert!(looks(&doc) == whole, "and after an edit");
+}
+
 /// A JPEG that can be read is no broken one. One stored as RGB stays in an SVG and a PDF, which hold its
 /// data as it is; the raster cannot read it, so a PNG and a preview draw an empty box and name it.
 #[test]

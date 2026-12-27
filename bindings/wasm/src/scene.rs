@@ -8,10 +8,12 @@ use std::sync::Arc;
 
 use kition_board_kdm::Kind;
 use kition_board_model::fields::{SHAPE_GROUPS, STYLE_FIELDS, uses};
+use kition_board_scene::export::Without;
 use kition_board_scene::style::{PALETTE, Scheme, field_default};
 use kition_board_scene::{Area, Raster, area};
 use kition_board_text::{Family, LABEL_SIZE, REGULAR, Style, layout};
 use kition_kit::kdm::{ObjectId, Origin};
+use kition_kit::session::BlobSource;
 use serde_json::{Value, json};
 
 use crate::{BoardDocument, RasterKey};
@@ -65,11 +67,22 @@ impl BoardDocument {
         {
             return Ok(raster.clone());
         }
-        let raster = Arc::new(Raster::build(self.session.model(), self.active_page(), &self.blobs)?);
+        let raster = Arc::new(self.drawn_in(Scheme::Light)?);
         if let Ok(mut cache) = self.raster.lock() {
             *cache = Some((key, raster.clone()));
         }
         Ok(raster)
+    }
+
+    /// Draws the shown page in `scheme`, a picture whose data cannot be read as an empty box.
+    fn drawn_in(&self, scheme: Scheme) -> Result<Raster, String> {
+        let (model, page) = (self.session.model(), self.active_page());
+        let readable = page.map(|page| Without::undrawn(model, page, &self.blobs, &|_| true, &self.tried));
+        let blobs: &dyn BlobSource = match &readable {
+            Some(readable) => readable,
+            None => &self.blobs,
+        };
+        Raster::build_in(scheme, model, page, blobs)
     }
 
     /// The shown page's raster in `scheme`: the light one is [`Self::raster`]; the dark one is kept
@@ -85,7 +98,7 @@ impl BoardDocument {
         {
             return Ok(raster.clone());
         }
-        let raster = Arc::new(Raster::build_in(scheme, self.session.model(), self.active_page(), &self.blobs)?);
+        let raster = Arc::new(self.drawn_in(scheme)?);
         if let Ok(mut cache) = self.dark_raster.lock() {
             *cache = Some((key, raster.clone()));
         }

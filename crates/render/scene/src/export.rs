@@ -8,9 +8,10 @@
 //! bytes are not here, or that what writes the format cannot read, is drawn as its placeholder and named
 //! in [`Exported::left_out`].
 
-use std::collections::HashSet;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use kition_board_kdm::asset::ImageRef;
 use kition_board_kdm::pictures::PictureCache;
 use kition_board_kdm::{BoardModel, Element, Kind, PageView, Point, Rect};
 use kition_kit::kdm::ObjectId;
@@ -163,7 +164,7 @@ pub fn export(model: &BoardModel, page: &PageView, request: &Request<'_>, blobs:
         Format::Svg => viewer_takes,
         Format::Pdf => writer_takes,
     };
-    let readable = Without::unreadable(model, &[page], blobs, &include, takes);
+    let readable = Without::unreadable(model, &[page], blobs, &include, |image, bytes| takes(&image.mime, bytes));
     let tree = || parsed(scene_svg(model, page, view, (w, h), background, &readable, &include).as_bytes());
     let left_out = pictures_without(model, page, &readable, &include);
     match request.format {
@@ -216,7 +217,7 @@ pub fn export_pdf(model: &BoardModel, pages: &[&PageView], blobs: &dyn BlobSourc
     if pages.is_empty() {
         return Err("invalid-params: no page to write".to_owned());
     }
-    let readable = Without::unreadable(model, pages, blobs, &|_: &Element| true, writer_takes);
+    let readable = Without::unreadable(model, pages, blobs, &|_: &Element| true, |image, bytes| writer_takes(&image.mime, bytes));
     let mut trees = Vec::with_capacity(pages.len());
     let (mut left_out, mut named) = (Vec::new(), HashSet::new());
     let mut size = None;
@@ -322,6 +323,23 @@ fn draws(mime: &str, bytes: &[u8]) -> bool {
     pixmap.data().iter().any(|byte| *byte != 0)
 }
 
+/// Which pictures the raster takes ([`raster_takes`]), by their hash, each tried once: trying one decodes
+/// it, and the minimap is drawn again after every edit.
+#[derive(Debug, Default)]
+pub struct Tried(Mutex<HashMap<String, bool>>);
+
+impl Tried {
+    fn takes(&self, image: &ImageRef, bytes: &[u8]) -> bool {
+        let mut tried = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(takes) = tried.get(&image.hash) {
+            return *takes;
+        }
+        let takes = raster_takes(&image.mime, bytes);
+        tried.insert(image.hash.clone(), takes);
+        takes
+    }
+}
+
 /// A blob store without the `refused` blobs.
 pub struct Without<'a> {
     inner: &'a dyn BlobSource,
@@ -331,8 +349,8 @@ pub struct Without<'a> {
 impl<'a> Without<'a> {
     /// `blobs` without the pictures of `page` among those `include` takes that a PNG of the board
     /// would leave blank: they are drawn as placeholders, and [`pictures_without`] names them.
-    pub fn undrawn(model: &BoardModel, page: &PageView, blobs: &'a dyn BlobSource, include: &dyn Fn(&Element) -> bool) -> Self {
-        Self::unreadable(model, &[page], blobs, include, raster_takes)
+    pub fn undrawn(model: &BoardModel, page: &PageView, blobs: &'a dyn BlobSource, include: &dyn Fn(&Element) -> bool, tried: &Tried) -> Self {
+        Self::unreadable(model, &[page], blobs, include, |image, bytes| tried.takes(image, bytes))
     }
 
     /// `blobs` without the pictures of `pages` among those `include` takes that `takes` refuses
@@ -343,7 +361,7 @@ impl<'a> Without<'a> {
         pages: &[&PageView],
         blobs: &'a dyn BlobSource,
         include: &dyn Fn(&Element) -> bool,
-        takes: fn(&str, &[u8]) -> bool,
+        takes: impl Fn(&ImageRef, &[u8]) -> bool,
     ) -> Self {
         let mut seen: HashSet<&str> = HashSet::new();
         let refused = pages
@@ -352,7 +370,7 @@ impl<'a> Without<'a> {
             .filter(|element| include(element))
             .filter_map(|element| element.image.as_ref())
             .filter(|image| seen.insert(image.hash.as_str()))
-            .filter(|image| blobs.get(&image.hash).is_some_and(|bytes| !takes(&image.mime, &bytes)))
+            .filter(|image| blobs.get(&image.hash).is_some_and(|bytes| !takes(image, &bytes)))
             .map(|image| image.hash.clone())
             .collect();
         Self { inner: blobs, refused }

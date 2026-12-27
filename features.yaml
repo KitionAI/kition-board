@@ -528,7 +528,7 @@ features:
     paths: [crates/kdm/kdm-model/src/asset.rs, crates/engine/model/src/cards.rs, crates/engine/check/src/lib.rs, bindings/wasm/src/lib.rs, web/src/board/pictures.ts]
     target: "Miro"
     gap: "An agent cannot insert a picture headless: image.insert takes the reference the host's asset store answered, and kition-board has no asset store, so it also draws pictures (renders, exports) as placeholders."
-    cases: [board.images/save-reopen, regressions/issue-picture-paste]
+    cases: [board.images/save-reopen, regressions/issue-picture-paste, regressions/issue-minimap-broken-picture]
     since: "2026-11-17"
   - id: board.layout
     title: "Align, distribute and stack elements"
