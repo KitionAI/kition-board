@@ -1608,7 +1608,7 @@ await h.run([
     await kit.getByTestId('ribbon-tab-Edit').click()
   }],
   // View: Zoom in, Zoom out, Zoom to fit, Actual size (the frame's zoom commands), Minimap and
-  // Style panel (shown or hidden).
+  // Style panel (shown or hidden), and the three choices of Document theme.
   ['view-rows', async () => {
     await fresh([{ ...RECT, frame: { ...RECT.frame, x: 2400, y: 1600 } }])
     const zoom = () => board(() => window.kitBoard.viewport().zoom)
@@ -1618,7 +1618,7 @@ await h.run([
     }
     await kit.getByTestId('ribbon-tab-View').click()
     const listed = await kit.locator('[data-testid^="board-cmd-"], [data-testid^="board-control-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')))
-    step('View lists Zoom in, Zoom out, Zoom to fit, Actual size, Minimap and Style panel', JSON.stringify(listed) === JSON.stringify(['zoomIn', 'zoomOut', 'zoomToFit', 'zoomToActual', 'minimap', 'stylePanel'].map((name) => `board-control-view.${name}`)), JSON.stringify(listed))
+    step('View lists Zoom in, Zoom out, Zoom to fit, Actual size, Minimap, Style panel and the document themes', JSON.stringify(listed) === JSON.stringify([...['zoomIn', 'zoomOut', 'zoomToFit', 'zoomToActual', 'minimap', 'stylePanel'].map((name) => `board-control-view.${name}`), ...['app', 'light', 'dark'].map((theme) => `board-control-document-theme-${theme}`)]), JSON.stringify(listed))
     const z0 = await zoom()
     await row('zoomIn')
     const zoomedIn = await until(async () => (await zoom()) > z0 * 1.1, 20)

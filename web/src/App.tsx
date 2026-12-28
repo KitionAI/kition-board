@@ -35,7 +35,7 @@ import { BoardCanvas, type BoardCanvasApi } from './canvas/BoardCanvas'
 import type { PlaceRequest } from './canvas/CommentPins'
 import type { Point } from './board/geometry'
 import type { DocumentArea } from './canvas/Minimap'
-import { useColorScheme } from './colorScheme'
+import { useDocumentTheme } from './documentTheme'
 import { BoardSync, type BoardEngine } from './board/sync'
 import { agentParams, boardScope, installBoardLeases } from './board/leases'
 import { elementLabel, pinPage, pinSpot, type PinAnchor } from './board/comments'
@@ -54,7 +54,7 @@ import { PresetGallery } from './panels/PresetGallery'
 import { MindMapSection, type MindNodeState } from './panels/MindMapSection'
 import { ShapeLibrary, isPreviews, type ShapeDrag } from './panels/ShapeLibrary'
 import { boardShortcuts } from './shortcuts'
-import { INSERT_ENGINE_ROWS, INSERT_TOOLS, MENU_ORDER, ORDER_ROWS, VIEW_MENUS, boardMenus, kitRowEdits } from './menus'
+import { DOCUMENT_THEME_ROWS, INSERT_ENGINE_ROWS, INSERT_TOOLS, MENU_ORDER, ORDER_ROWS, VIEW_MENUS, boardMenus, kitRowEdits } from './menus'
 import manifest from '../../kit.json'
 import { StylePanel, type ShapeChoice, type StyleContext, type StyleTarget } from './panels/StylePanel'
 import { HIGHLIGHT_STYLE, PICTURE_EXTENSIONS, TOOLS, shapeIcon, type Tool } from './tools'
@@ -386,7 +386,17 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   // The view's toggles (View › Minimap, Style panel): what the person sees, never saved.
   const [minimapShown, setMinimapShown] = useState(true)
   const [panelShown, setPanelShown] = useState(true)
-  const checked = useCallback((command: string) => (command === 'kit:view.minimap' ? minimapShown : command === 'kit:view.stylePanel' ? panelShown : undefined), [minimapShown, panelShown])
+  // The board's color scheme: the host's, or the person's choice for the document area alone (View › Document theme).
+  const { theme: documentTheme, setTheme: setDocumentTheme, scheme } = useDocumentTheme('kit.board')
+  const checked = useCallback(
+    (command: string) => {
+      if (command === 'kit:view.minimap') return minimapShown
+      if (command === 'kit:view.stylePanel') return panelShown
+      const row = DOCUMENT_THEME_ROWS.find(({ name }) => command === `kit:${name}`)
+      return row && row.theme === documentTheme
+    },
+    [documentTheme, minimapShown, panelShown],
+  )
   // A read-only board's menus hold no row that edits (Page's Add page, Insert's tools, …): absent, not disabled.
   const editingRow = useCallback((row: MenuRow) => (row.command.startsWith('kit:') ? kitRowEdits(row.command) : byId.get(row.command)?.mutates === true), [byId])
   const menus = useMemo(() => boardMenus(t), [t])
@@ -893,9 +903,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     if (mindNode) canvasApi.current?.grow(mindNode.id, sibling)
   }, [mindNode])
 
-  // The minimap is the engine's raster in the host's color scheme (a view concern: never saved);
+  // The minimap is the engine's raster in the board's color scheme (a view concern: never saved);
   // a new scheme is a new callback, so the minimap draws itself again.
-  const scheme = useColorScheme()
   const render = useCallback(
     (x: number, y: number, scale: number, width: number, height: number) => {
       const open = latest.current.doc
@@ -917,14 +926,15 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
   // board, so a commit does not render them again (the commit budget).
   const rail = useMemo(() => (readOnly ? null : <ToolRail tools={tools} active={activeTool} onSelect={selectRail} />), [activeTool, readOnly, selectRail, tools])
   // The editor's own menu rows (menus.ts): what the keys, the rail and the canvas menu do, the
-  // dialogs, the stacking order on the selection, the frame's zoom and the view's toggles. The keys
-  // go back to the canvas after each (a menu took the focus).
+  // dialogs, the stacking order on the selection, the frame's zoom, the view's toggles and the
+  // document's theme. The keys go back to the canvas after each (a menu took the focus).
   kitRow.current = (command: string) => {
     const name = command.slice('kit:'.length)
     const api = canvasApi.current
     const ids = selectionRef.current
     const order = ORDER_ROWS.find((item) => item.name === name)
     const insert = INSERT_TOOLS.find((item) => item.name === name)
+    const documentRow = DOCUMENT_THEME_ROWS.find((item) => item.name === name)
     // Insert's Card and Picture run the rail's tools.
     const engineRow = INSERT_ENGINE_ROWS.find((item) => item.command === name)
     if (engineRow) return railRow.current(engineRow.rail)
@@ -938,7 +948,8 @@ function BoardEditor({ board, session, selection, onSelection, selectionRef, phr
     if (insert) return railRow.current(insert.rail)
     if (order) {
       if (ids.length) void editor.run(order.name, { ids })
-    } else if (name.startsWith('view.zoom')) void editor.run(name)
+    } else if (documentRow) setDocumentTheme(documentRow.theme)
+    else if (name.startsWith('view.zoom')) void editor.run(name)
     else
       switch (name) {
         case 'edit.cut':

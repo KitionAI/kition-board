@@ -1,6 +1,6 @@
 /**
  * Tessera icons for the board's menu rows (menus.ts), by command id; the editor's own rows (`kit:`)
- * by their name, and the Order and Align submenus by their menu path. Registered once, when the
+ * by their name, and the Order, Align and Document theme submenus by their menu path. Registered once, when the
  * editor loads (`main.tsx`); menus, the generated ribbon and the command palette draw them. The
  * Insert rows show the rail's icons, so a row and its tool look alike.
  */
@@ -25,6 +25,8 @@ import {
   LayoutArrowRightIcon,
   LayoutTemplateIcon,
   LockIcon,
+  MonitorIcon,
+  MoonIcon,
   PanelRightIcon,
   PencilLineIcon,
   RatioIcon,
@@ -35,6 +37,8 @@ import {
   SendToBackIcon,
   ShapesIcon,
   SquareDashedMousePointerIcon,
+  SunIcon,
+  SunMoonIcon,
   TrashIcon,
   UngroupIcon,
   ZoomInIcon,
@@ -93,4 +97,8 @@ registerCommandIcons({
   'view.zoomToActual': RatioIcon,
   'view.minimap': CompassIcon,
   'view.stylePanel': PanelRightIcon,
+  'View/Document theme': SunMoonIcon,
+  'document-theme-app': MonitorIcon,
+  'document-theme-light': SunIcon,
+  'document-theme-dark': MoonIcon,
 })

@@ -1,8 +1,9 @@
 /**
  * The host's color scheme (Kit UI protocol `KitTheme.colorScheme`), as kit-editor's `applyTheme`
  * marks it on the root element (`data-color-scheme`): read at first, then followed while the host
- * changes it (no reload). The canvas follows it through app.css's `--kb-*` properties; the minimap,
- * a raster, is drawn again in it (`renderScheme`).
+ * changes it (no reload). The board is drawn in it unless the person chose otherwise
+ * (`documentTheme.ts`): the canvas through app.css's `--kb-*` properties; the minimap, a raster, is
+ * drawn again (`renderScheme`).
  */
 import { useEffect, useState } from 'react'
 

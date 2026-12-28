@@ -47,15 +47,19 @@
 }
 
 /*
- * The host's dark scheme (kit-editor marks the root with data-color-scheme): the board has no page,
- * so its canvas, the default ink and every colour token follow the scheme (and the style panel's
+ * The dark scheme, the host's (kit-editor marks the root with data-color-scheme) or the person's
+ * choice for the board alone (document-light, document-dark: src/documentTheme.ts): the board has no
+ * page, so its canvas, the default ink and every colour token follow the scheme (and the style panel's
  * swatches show the colours they paint). These are the engine's
  * dark palette (crates/render/scene/src/style.rs, DARK_PALETTE and DARK_*), value for value; a test
  * there reads this block. A file's own #rrggbb colours are literal in the fragments and never change.
  */
-[data-color-scheme='dark'] .board-canvas,
-[data-color-scheme='dark'] .board-style,
-[data-color-scheme='dark'] .board-ttd-preview {
+:root:not(.document-light)[data-color-scheme='dark'] .board-canvas,
+:root:not(.document-light)[data-color-scheme='dark'] .board-style,
+:root:not(.document-light)[data-color-scheme='dark'] .board-ttd-preview,
+:root.document-dark .board-canvas,
+:root.document-dark .board-style,
+:root.document-dark .board-ttd-preview {
   --kb-paper: #1e1e1e;
   --kb-muted: #a0a0a0;
   --kb-surface: #2a2a2c;
@@ -175,9 +179,10 @@
   pointer-events: none;
 }
 
-/* Where an untitled frame's title goes. */
+/* Where an untitled frame's title goes. (What is written on the paper itself has the paper's muted
+   colour, not the interface's: the two may differ in scheme.) */
 .board-frame-placeholder {
-  fill: var(--kit-text-muted);
+  fill: var(--kb-muted, #6b6b6b);
   font-style: italic;
   opacity: 0.7;
   pointer-events: none;
@@ -231,8 +236,8 @@
 
 /* The eraser's round cursor. */
 .board-eraser-ring {
-  fill: color-mix(in srgb, var(--kit-text-muted) 12%, transparent);
-  stroke: var(--kit-text-muted);
+  fill: color-mix(in srgb, var(--kb-muted, #6b6b6b) 12%, transparent);
+  stroke: var(--kb-muted, #6b6b6b);
   pointer-events: none;
 }
 
@@ -278,7 +283,7 @@
 }
 
 .board-text-editor::placeholder {
-  color: var(--kit-text-muted);
+  color: var(--kb-muted, #6b6b6b);
 }
 
 /* A new text has no element under it yet: a dashed line shows where it goes. */
@@ -796,7 +801,7 @@
   top: 40%;
   z-index: 1;
   max-width: 440px;
-  color: var(--kit-text-muted);
+  color: var(--kb-muted, #6b6b6b);
   font-size: var(--kui-font-size-md);
   line-height: 1.6;
   text-align: center;

@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- View > Document theme draws the board light or dark while the app keeps its own theme. The choice is the person's, for every board, and is not written into the board.
+
 ## 0.2.2026122801
 
 - Text set in serif or in monospace, and code in a Markdown text, is drawn in a font the kit brings, Lora and JetBrains Mono, in the editor, a preview and an export alike, and its box is as wide as its letters. The box was guessed at 0.6 of the size a letter, the editor showed whatever font the browser had, and a preview or an export left the text out. The fonts are read once a board has such text.

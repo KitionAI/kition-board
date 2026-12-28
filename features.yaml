@@ -119,12 +119,12 @@ features:
     cases: [board.platform.display-modes/mode-smoke, board.platform.display-modes/menus, regressions/issue-focus-escape-always-taken, regressions/issue-menus-zh, regressions/issue-menu-rows]
     since: "2026-11-17"
   - id: board.platform.color-scheme
-    title: "The board follows the host's color scheme: in dark, the canvas, the default ink, the colour tokens, the selection handles, the cards (their bodies, preview stand-ins and badge glyphs) and the minimap are drawn for a dark surface, live, nothing moving; a file's own colours, exports, previews and thumbnails stay as they are"
-    dimension: [platform]
+    title: "The board follows the host's color scheme: in dark, the canvas, the default ink, the colour tokens, the selection handles, the cards (their bodies, preview stand-ins and badge glyphs) and the minimap are drawn for a dark surface, live, nothing moving; a file's own colours, exports, previews and thumbnails stay as they are; the person can draw the document area alone light or dark (View > Document theme)"
+    dimension: [platform, function]
     priority: P1
     status: has
-    paths: [crates/render/scene/src/style.rs, crates/render/scene/src/fragment.rs, crates/render/scene/src/raster.rs, bindings/wasm/src/scene.rs, bindings/wasm/tests/color_scheme.rs, web/src/app.css, web/src/colorScheme.ts, web/src/App.tsx, web/tests/scheme.mjs]
-    cases: [board.platform.color-scheme/follows-host, regressions/issue-dark-board, regressions/issue-dark-card-previews, regressions/issue-dark-pastel-sticky-text]
+    paths: [crates/render/scene/src/style.rs, crates/render/scene/src/fragment.rs, crates/render/scene/src/raster.rs, bindings/wasm/src/scene.rs, bindings/wasm/tests/color_scheme.rs, web/src/app.css, web/src/colorScheme.ts, web/src/documentTheme.ts, web/src/menus.ts, web/src/App.tsx, web/tests/scheme.mjs]
+    cases: [board.platform.color-scheme/follows-host, regressions/issue-dark-board, regressions/issue-dark-card-previews, regressions/issue-dark-pastel-sticky-text, regressions/issue-document-theme]
     since: "2026-11-19"
   - id: board.platform.common
     title: "The board conforms to KitCommon 1.0: the common commands (file.inspect, file.render, file.export with pages, file.print, file.properties), the SDK's export dialog, File menu, properties and zoom, and a context menu that starts with Cut, Copy, Paste and Delete"

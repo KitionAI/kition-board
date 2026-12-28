@@ -5,9 +5,10 @@
  * `onCommand`); `kit:` rows are the editor's own and run what its keys, rail and canvas menu run:
  * the clipboard and Select all (the canvas), the Insert rows (the rail's tools, the From text and
  * preset dialogs), the stacking order (`element.reorder` with its `placement`), the frame's zoom
- * commands and the view's toggles.
+ * commands, the view's toggles and the document's theme.
  */
 import type { MenuRow } from '@kition/sdk/editor'
+import type { DocumentTheme } from './documentTheme'
 import { TOOLS } from './tools'
 
 const row = (path: readonly string[], label: string, command: string, shortcut: string | null = null): MenuRow => ({ path, label, command, shortcut })
@@ -21,6 +22,7 @@ const ORDER = ['Arrange', 'Order']
 const ALIGN = ['Arrange', 'Align']
 const PAGE = ['Page']
 const VIEW = ['View']
+const DOCUMENT_THEME = ['View', 'Document theme']
 
 /** The menus in the menu bar's order (after File). */
 export const MENU_ORDER = ['Edit', 'Insert', 'Arrange', 'Page', 'View'] as const
@@ -62,8 +64,15 @@ export const ZOOM_ROWS: ReadonlyArray<{ name: string; label: string; shortcut: s
   { name: 'view.zoomToActual', label: 'menuZoomToActual', shortcut: 'Shift+0' },
 ]
 
+/** The Document theme rows, by the choice each is (`documentTheme.ts`). */
+export const DOCUMENT_THEME_ROWS: ReadonlyArray<{ name: string; theme: DocumentTheme; label: string }> = [
+  { name: 'document-theme-app', theme: 'app', label: 'menuThemeApp' },
+  { name: 'document-theme-light', theme: 'light', label: 'menuThemeLight' },
+  { name: 'document-theme-dark', theme: 'dark', label: 'menuThemeDark' },
+]
+
 /** The `kit:` rows that only look (kept in a read-only board). */
-const LOOKING = new Set(['kit:edit.copy', 'kit:edit.selectAll', 'kit:view.minimap', ...ZOOM_ROWS.map(({ name }) => `kit:${name}`)])
+const LOOKING = new Set(['kit:edit.copy', 'kit:edit.selectAll', 'kit:view.minimap', ...[...ZOOM_ROWS, ...DOCUMENT_THEME_ROWS].map(({ name }) => `kit:${name}`)])
 
 /** Whether a `kit:` row changes the board (or shows what only an editable board has): left out of a read-only board's menus. */
 export function kitRowEdits(command: string) {
@@ -118,5 +127,8 @@ export function boardMenus(t: (key: string) => string): readonly MenuRow[] {
     SEPARATOR(VIEW),
     kit(VIEW, t('menuMinimap'), 'view.minimap'),
     kit(VIEW, t('menuStylePanel'), 'view.stylePanel'),
+    SEPARATOR(VIEW),
+    // The document area alone, light or dark: the person's choice, never written into the board.
+    ...DOCUMENT_THEME_ROWS.map(({ name, label }) => kit(DOCUMENT_THEME, t(label), name)),
   ]
 }
