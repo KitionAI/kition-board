@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122821
+
 - View > Document theme draws the board light or dark while the app keeps its own theme. The choice is the person's, for every board, and is not written into the board.
 
 ## 0.2.2026122801
