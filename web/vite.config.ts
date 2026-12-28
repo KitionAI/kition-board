@@ -7,7 +7,7 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   resolve: {
-    // @kition/base may be linked from a kition-sdk checkout (KITION_LINK=1, .pnpmfile.cjs); one React for the page.
+    // @kition/base may be linked from a kition-base checkout (KITION_LINK=1, .pnpmfile.cjs); one React for the page.
     dedupe: ['react', 'react-dom'],
   },
   // The kit editor's own CommonJS dependency (React's useSyncExternalStore shim) is pre-bundled, or the
@@ -19,7 +19,7 @@ export default defineConfig({
   worker: { format: 'es' },
   server: {
     port: 5191,
-    fs: { allow: [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../../kition-sdk', import.meta.url)), fileURLToPath(new URL('../../kition-tessera', import.meta.url))] },
+    fs: { allow: [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../../kition-base', import.meta.url)), fileURLToPath(new URL('../../kition-tessera', import.meta.url))] },
   },
   build: {
     outDir: 'dist',

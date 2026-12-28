@@ -29,7 +29,7 @@ js-sys = "0.3"
 
 [dev-dependencies]
 # Counted ids for the tests and the sample builders (examples), with `KITION_REPRODUCIBLE_IDS`;
-# never in the shipped engine (kition-sdk data model, reproducible ids).
+# never in the shipped engine (kition-base data model, reproducible ids).
 kition-kit = { workspace = true, features = ["reproducible-ids"] }
 # The showcase sample builder (examples/showcase.rs) saves its thumbnails.
 image = { version = "0.25", default-features = false, features = ["png"] }
