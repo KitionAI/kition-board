@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { Button, ICON_STROKE, toast, useFrameShortcuts, useKitEditor, withObjectLease, type KitPresenceRange, type KitCanvasHandle, type Strings } from '@kition/sdk/editor'
+import { Button, ICON_STROKE, toast, useFrameShortcuts, useKitEditor, withObjectLease, type KitPresenceRange, type KitCanvasHandle, type Strings } from '@kition/base/editor'
 import { LockIcon } from '@kition/tessera/icons/react'
 import { Collaboration } from './Collaboration'
 import { CommentPins, type PlaceRequest } from './CommentPins'

@@ -6,7 +6,7 @@
  */
 import { useState } from 'react'
 import { FileSymlinkIcon as FileSymlink, Link2Icon as Link2, TypeIcon as Type } from '@kition/tessera/icons/react'
-import { Button, Dialog, Field, PanelSection, RibbonButton, TextInput, useKitEditor } from '@kition/sdk/editor'
+import { Button, Dialog, Field, PanelSection, RibbonButton, TextInput, useKitEditor } from '@kition/base/editor'
 
 /**
  * The address a person meant: the field starts with "https://", so an address typed or pasted whole

@@ -20,7 +20,7 @@
  */
 import { useRef, useState } from 'react'
 import { PlusIcon as Plus } from '@kition/tessera/icons/react'
-import { ContextMenu, IconButton, MenuItem, MenuSeparator, useKitEditor, useReadOnly, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, MenuItem, MenuSeparator, useKitEditor, useReadOnly, type ContextMenuPoint } from '@kition/base/editor'
 import { Tabs, type TabChangeHow } from '@kition/tessera/ui'
 
 export type PageTab = { id: string; name: string }

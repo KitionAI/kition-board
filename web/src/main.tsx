@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import { connectHost, createKitStrings, defineKitUi, pageFonts } from '@kition/sdk/editor'
-import '@kition/sdk/editor/styles.css'
+import { connectHost, createKitStrings, defineKitUi, pageFonts } from '@kition/base/editor'
+import '@kition/base/editor/styles.css'
 import './app.css'
 import { App } from './App'
 import './commandIcons'

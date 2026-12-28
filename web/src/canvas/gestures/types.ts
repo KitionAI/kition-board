@@ -12,7 +12,7 @@
  * preview. `up` sends the gesture's one engine command; the preview stays until its change has
  * arrived (`commit`'s `done`).
  */
-import type { Strings } from '@kition/sdk/editor'
+import type { Strings } from '@kition/base/editor'
 import type { Point, Rect } from '../../board/geometry'
 import type { ElementLayer, Override, Viewport } from '../../board/layer'
 import type { SnapGuide } from '../../board/snap'

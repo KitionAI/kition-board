@@ -4,7 +4,7 @@
  * editor loads (`main.tsx`); menus, the generated ribbon and the command palette draw them. The
  * Insert rows show the rail's icons, so a row and its tool look alike.
  */
-import { registerCommandIcons } from '@kition/sdk/editor'
+import { registerCommandIcons } from '@kition/base/editor'
 import {
   AlignCenterHorizontalIcon,
   ArrowDownIcon,

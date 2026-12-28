@@ -19,8 +19,8 @@
  * and `hostKeepsAssets`, wired in `App.tsx`), so this module runs without a browser in
  * `web/tests/pictures.mjs`.
  */
-import { assetHashOf } from '@kition/sdk/protocol'
-import type { Origin } from '@kition/sdk/kdm'
+import { assetHashOf } from '@kition/base/protocol'
+import type { Origin } from '@kition/base/kdm'
 
 /** The host's asset services, as the SDK offers them. */
 export type AssetStore = {

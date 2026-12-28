@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { CommentMarker, useFrameComments, type CommentAnchor } from '@kition/sdk/editor'
+import { CommentMarker, useFrameComments, type CommentAnchor } from '@kition/base/editor'
 import type { BoardSync } from '../board/sync'
 import type { ElementLayer } from '../board/layer'
 import type { Point } from '../board/geometry'

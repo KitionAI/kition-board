@@ -41,7 +41,7 @@ that was not there before.
 | `crates/formats/kboard` | `kition-board-kboard`: the `.kboard` format's parameters for kition-sdk's `kition-container` (the ZIP container, as bytes) |
 | `bindings/wasm` | `kition-board-kit`: `BoardDocument` (`KitDocument`, contract 2 session members, extras), the editor's engine |
 | `bindings/headless` | `kition-board`: the same document over the Kit Protocol, the headless executable |
-| `web/` | The kit's editor on `@kition/sdk/editor`: the canvas draws the engine's fragments over a page KDM state and sends each gesture as one engine command (R2c) |
+| `web/` | The kit's editor on `@kition/base/editor`: the canvas draws the engine's fragments over a page KDM state and sends each gesture as one engine command (R2c) |
 | `agent/` | The agent guide and the check catalogue |
 | `conformance/` | One fixture per check code |
 | `cases/` | The test cases of the feature catalogue (`features.yaml`, beside `kit.json`), and `waivers.yaml` |
@@ -59,10 +59,10 @@ that was not there before.
   New files are `Untitled board.kboard`. The details are in [architecture.md](architecture.md).
 - **One engine everywhere.** The engine implements kition-sdk's `KitDocument` on a KDM session
   (engine contract 2). It runs in the page as WebAssembly in a Web Worker under the kit's own
-  editor (`web/`, on `@kition/sdk/editor`), and headless as `kition-board` for agents, which write
+  editor (`web/`, on `@kition/base/editor`), and headless as `kition-board` for agents, which write
   boards through commands ([writing-format.md](writing-format.md)).
 
-The editor (`web/`) draws on `@kition/sdk/editor` with the host's theme tokens; files go only
+The editor (`web/`) draws on `@kition/base/editor` with the host's theme tokens; files go only
 through the host, and the engine never runs on the page's thread.
 
 ## Never crash
@@ -115,12 +115,12 @@ its SHA-256; the packages have the list and not the fonts, which the host lends.
 WebAssembly, set `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` to an LLVM `clang`
 and `llvm-ar` for the engine build.
 
-By default `pnpm install` in `web/` installs the published `@kition/sdk` and `@kition/tessera`
+By default `pnpm install` in `web/` installs the published `@kition/base` and `@kition/tessera`
 packages from npm, at the versions the committed `web/pnpm-lock.yaml` pins, so the editor needs no
 other checkout. `web/package.json` names them as npm aliases of the rehearsal copies
 (`npm:@kitionstage/sdk@…`, `npm:@kitionstage/tessera@…`), so the code imports the final names. To work against local checkouts instead, run `KITION_LINK=1 pnpm install`
-in `web/`: `web/.pnpmfile.cjs` then links `@kition/sdk` from the kition-sdk checkout
-(`packages/sdk`) and `@kition/tessera` from the kition-tessera checkout (`packages`) next to
+in `web/`: `web/.pnpmfile.cjs` then links `@kition/base` from the kition-sdk checkout
+(`packages/base`) and `@kition/tessera` from the kition-tessera checkout (`packages`) next to
 this repository (or the ones `KITION_SDK` and `KITION_TESSERA` name), each one whose package is
 there. Both packages' `exports` point at their built `dist/`, so run `pnpm build` in those two
 folders first. The linked install rewrites `web/pnpm-lock.yaml`; do not commit that lockfile.

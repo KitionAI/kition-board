@@ -1,4 +1,4 @@
-import type { KitModuleManifest, PageFont } from '@kition/sdk/editor'
+import type { KitModuleManifest, PageFont } from '@kition/base/editor'
 
 /** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
 export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'] as const

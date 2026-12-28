@@ -6,7 +6,7 @@
  * The cards are Tessera's `Gallery` (`cell="card"`), each a button that places its preset.
  */
 import { CalendarRangeIcon as CalendarRange, ClipboardListIcon as ClipboardList, Columns3Icon as Columns3, GitBranchIcon as GitBranch, NetworkIcon as Network, PresentationIcon as Presentation, type IconComponent } from '@kition/tessera/icons/react'
-import { Button, Dialog, ICON_STROKE, useKitEditor } from '@kition/sdk/editor'
+import { Button, Dialog, ICON_STROKE, useKitEditor } from '@kition/base/editor'
 import { Gallery } from '@kition/tessera/ui'
 
 export const PRESETS: ReadonlyArray<{ id: string; icon: IconComponent }> = [

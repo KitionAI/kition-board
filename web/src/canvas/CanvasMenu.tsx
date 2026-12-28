@@ -11,7 +11,7 @@
  * `clipboardItems()`: a board copies through its canvas (the system clipboard and the board's
  * payload), cuts as a copy and `edit.delete`, and its engine has no `edit.cut`.
  */
-import { ContextMenu, MenuItem, MenuSeparator, type ContextMenuPoint, type Strings } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator, type ContextMenuPoint, type Strings } from '@kition/base/editor'
 
 export type CanvasAction = 'copy' | 'cut' | 'paste' | 'duplicate' | 'front' | 'forward' | 'backward' | 'back' | 'group' | 'ungroup' | 'lock' | 'unlock' | 'delete' | 'select-all' | 'comment'
 

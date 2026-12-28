@@ -8,7 +8,7 @@
  * revisions the page already has); everything is fetched once at open, in batches of 500, so
  * panning and zooming fetch nothing.
  */
-import { parseSchema, KdmState, type TextRun } from '@kition/sdk/kdm'
+import { parseSchema, KdmState, type TextRun } from '@kition/base/kdm'
 import schemaJson from '../../../crates/kdm/kdm-model/model/schema.json'
 import type { Rect } from './geometry'
 import { BoardView } from './model'
@@ -26,7 +26,7 @@ const each = (object: unknown, map: (value: Json) => Json): Json =>
 
 /**
  * The schema without the descriptions of its stored values (`definitions`, a field's `type`,
- * `items`, `description`, ..., a member's `unit`, a mark's value), which the `@kition/sdk` the
+ * `items`, `description`, ..., a member's `unit`, a mark's value), which the `@kition/base` the
  * lockfile names (0.1.1-stage.20) predates and refuses. The page never writes its KDM state, so it
  * reads the same document either way; drop this once the lockfile names an sdk that reads them.
  */

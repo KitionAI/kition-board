@@ -1,4 +1,4 @@
-import { kitLeases, type HostConnection, type KitLease, type KitLeases } from '@kition/sdk/editor'
+import { kitLeases, type HostConnection, type KitLease, type KitLeases } from '@kition/base/editor'
 import { graphOf } from './mindmap'
 import { ROOT_ID, type BoardView } from './model'
 

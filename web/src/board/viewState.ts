@@ -8,7 +8,7 @@
  * too; a write the host refuses changes nothing else.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { readViewState, writeViewState, type HostConnection, type KitViewState } from '@kition/sdk/editor'
+import { readViewState, writeViewState, type HostConnection, type KitViewState } from '@kition/base/editor'
 import type { Rect } from './geometry'
 
 export type Camera = { x: number; y: number; zoom: number }

@@ -4,7 +4,7 @@
  * the text's runs, and the ones waiting to be sent. Both follow the typing. No DOM here, so
  * `web/tests/marks.mjs` runs it without a browser.
  */
-import type { TextRun } from '@kition/sdk/kdm'
+import type { TextRun } from '@kition/base/kdm'
 
 export type MarkName = 'bold' | 'italic' | 'link'
 /** A mark's value: `true` (bold, italic), a link's address, or `null` (removed). */

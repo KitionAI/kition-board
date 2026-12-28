@@ -7,7 +7,7 @@
  * preset dialogs), the stacking order (`element.reorder` with its `placement`), the frame's zoom
  * commands, the view's toggles and the document's theme.
  */
-import type { MenuRow } from '@kition/sdk/editor'
+import type { MenuRow } from '@kition/base/editor'
 import type { DocumentTheme } from './documentTheme'
 import { TOOLS } from './tools'
 

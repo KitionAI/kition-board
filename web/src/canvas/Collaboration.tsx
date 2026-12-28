@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type RefObject } from 'react'
-import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitPresenceRange } from '@kition/sdk/editor'
+import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitPresenceRange } from '@kition/base/editor'
 import type { BoardSync } from '../board/sync'
 import type { ElementLayer } from '../board/layer'
 import { parseScope } from '../board/leases'

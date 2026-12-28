@@ -1,4 +1,4 @@
-import { isMac, type KitShortcutRow, type Strings } from '@kition/sdk/editor'
+import { isMac, type KitShortcutRow, type Strings } from '@kition/base/editor'
 
 /** Board's canvas and text gestures. The frame supplies rows for the engine's live command bindings. */
 const GROUPS: ReadonlyArray<{ title: string; rows: ReadonlyArray<{ keys: readonly string[]; does: string }> }> = [

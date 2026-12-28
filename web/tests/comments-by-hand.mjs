@@ -9,7 +9,7 @@
 //
 // Without --record it is a test: every check must pass (exit status 1 otherwise). With --record it
 // goes on after a failed check, takes a PNG of the 1440x900 page after each step into <dir> and
-// writes <dir>/result.json. A check that needs what the installed @kition/sdk lacks is skipped and
+// writes <dir>/result.json. A check that needs what the installed @kition/base lacks is skipped and
 // says so (found from the installed package, not from its version). Needs the engine and fonts
 // built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { execFileSync } from 'node:child_process'
@@ -33,13 +33,13 @@ const commit = (() => {
   }
 })()
 /**
- * Whether the installed @kition/sdk has the shared comment additions of its next release (the
+ * Whether the installed @kition/base has the shared comment additions of its next release (the
  * selection's button, and with it the keyboard given back to the document after a comment field
  * closes, H10).
  */
 const sdkNext = (() => {
   try {
-    const types = readFileSync(fileURLToPath(new URL('../node_modules/@kition/sdk/dist/types/kit-editor/src/index.d.ts', import.meta.url)), 'utf8')
+    const types = readFileSync(fileURLToPath(new URL('../node_modules/@kition/base/dist/types/kit-editor/src/index.d.ts', import.meta.url)), 'utf8')
     return /CommentSelectionButton/.test(types)
   } catch {
     return false
@@ -702,7 +702,7 @@ try {
     const afterSend = await until(async () => (await worldBox(note)).x0 !== was, 15)
     if (!afterSend) {
       const focus = await where()
-      if (!sdkNext) skip('after sending, the next key goes to the board', `the keyboard is in ${focus}: the installed @kition/sdk does not give it back (H10)`)
+      if (!sdkNext) skip('after sending, the next key goes to the board', `the keyboard is in ${focus}: the installed @kition/base does not give it back (H10)`)
       else throw new Check(`after sending, Right Arrow does not reach the board (the keyboard is in ${focus})`)
     }
     await kit.getByTestId('board-canvas').focus()
@@ -716,7 +716,7 @@ try {
     const afterEscape = await until(async () => (await worldBox(note)).x0 !== was, 15)
     if (!afterEscape) {
       const focus = await where()
-      if (!sdkNext) skip('after Escape, the next key goes to the board', `the keyboard is in ${focus}: the installed @kition/sdk does not give it back (H10)`)
+      if (!sdkNext) skip('after Escape, the next key goes to the board', `the keyboard is in ${focus}: the installed @kition/base does not give it back (H10)`)
       else throw new Check(`after Escape, Left Arrow does not reach the board (the keyboard is in ${focus})`)
     }
   })

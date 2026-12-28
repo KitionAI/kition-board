@@ -9,7 +9,7 @@
  * leaves out (Mermaid's `classDef`, `style`, `linkStyle`, `class` and `:::` classes).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, Dialog, Segmented, Textarea, isMac, useKitEditor } from '@kition/sdk/editor'
+import { Button, Dialog, Segmented, Textarea, isMac, useKitEditor } from '@kition/base/editor'
 import { counted } from '../strings'
 
 export type TextFormat = 'outline' | 'mermaid'

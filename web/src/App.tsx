@@ -30,7 +30,7 @@ import {
   type MenuRow,
   type Phrases,
   type RailTool,
-} from '@kition/sdk/editor'
+} from '@kition/base/editor'
 import { BoardCanvas, type BoardCanvasApi } from './canvas/BoardCanvas'
 import type { PlaceRequest } from './canvas/CommentPins'
 import type { Point } from './board/geometry'

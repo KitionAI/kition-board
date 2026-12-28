@@ -21,7 +21,7 @@
  * `BarSeparator`; the swatches' colours are the board's `--kb-*` palette (content).
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { BarSeparator, ColorGrid, IconButton, MenuButton, MenuItem, MenuSeparator, Segmented, type Strings } from '@kition/sdk/editor'
+import { BarSeparator, ColorGrid, IconButton, MenuButton, MenuItem, MenuSeparator, Segmented, type Strings } from '@kition/base/editor'
 import {
   AArrowDownIcon,
   AArrowUpIcon,

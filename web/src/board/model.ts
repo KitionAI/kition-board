@@ -6,7 +6,7 @@
  *
  * The reading rules are those of `crates/kdm/kdm-model/src/view.rs`.
  */
-import type { KdmState } from '@kition/sdk/kdm'
+import type { KdmState } from '@kition/base/kdm'
 import { rect, rectOfPoints, rotatedBounds, union, type Point, type Rect } from './geometry'
 import { outlinePoint, type Outline } from './outline'
 import { hiddenByCollapse, isMindNode } from './mindmap'

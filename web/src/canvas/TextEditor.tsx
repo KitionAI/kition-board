@@ -33,7 +33,7 @@
  * the canvas, laid over the element in the engine's geometry (no Tessera field draws text there).
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { BarSeparator, ColorGrid, IconButton, TextInput, type KitPresenceRange, isMac } from '@kition/sdk/editor'
+import { BarSeparator, ColorGrid, IconButton, TextInput, type KitPresenceRange, isMac } from '@kition/base/editor'
 import { AArrowDownIcon, AArrowUpIcon, BaselineIcon, BoldIcon, ItalicIcon, LinkIcon, MessageSquarePlusIcon, type IconComponent } from '@kition/tessera/icons/react'
 import { rotate, type Point, type Rect } from '../board/geometry'
 import { composingEnter } from '../board/ime'

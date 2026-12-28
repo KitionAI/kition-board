@@ -3,7 +3,7 @@
  * sibling, and collapsing what is below. Each is one engine command.
  */
 import { ArrowDownIcon as ArrowDown, ArrowLeftIcon as ArrowLeft, ArrowLeftRightIcon as ArrowLeftRight, ArrowRightIcon as ArrowRight, ChevronsDownUpIcon as ChevronsDownUp, ChevronsUpDownIcon as ChevronsUpDown, GitBranchPlusIcon as GitBranchPlus, ListPlusIcon as ListPlus } from '@kition/tessera/icons/react'
-import { PanelSection, RibbonButton, Segmented, useKitEditor } from '@kition/sdk/editor'
+import { PanelSection, RibbonButton, Segmented, useKitEditor } from '@kition/base/editor'
 import type { Direction } from '../board/mindmap'
 
 export type MindNodeState = { id: string; root: boolean; direction: Direction; collapsed: boolean; branches: number }

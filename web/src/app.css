@@ -1,5 +1,5 @@
 /*
- * The board editor's own styles; everything else comes from @kition/sdk/editor (Tessera's components)
+ * The board editor's own styles; everything else comes from @kition/base/editor (Tessera's components)
  * and the host's theme tokens. Interface colours, font sizes and radii are tokens only (`--kit-*`,
  * `--kui-*` and Tessera's scales). The board's content colours (its paper, the palette's inks and
  * fills the engine paints with, a preview's paper) are the `--kb-*` properties below: the engine's

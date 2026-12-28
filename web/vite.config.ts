@@ -7,14 +7,14 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   resolve: {
-    // @kition/sdk may be linked from a kition-sdk checkout (KITION_LINK=1, .pnpmfile.cjs); one React for the page.
+    // @kition/base may be linked from a kition-sdk checkout (KITION_LINK=1, .pnpmfile.cjs); one React for the page.
     dedupe: ['react', 'react-dom'],
   },
   // The kit editor's own CommonJS dependency (React's useSyncExternalStore shim) is pre-bundled, or the
   // development server hands the page a module without its named export.
   optimizeDeps: {
-    exclude: ['@kition/sdk'],
-    include: ['@kition/sdk > use-sync-external-store/shim'],
+    exclude: ['@kition/base'],
+    include: ['@kition/base > use-sync-external-store/shim'],
   },
   worker: { format: 'es' },
   server: {

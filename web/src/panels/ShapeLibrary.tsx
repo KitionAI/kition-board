@@ -15,7 +15,7 @@
  * the board takes the drop.
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { TextInput, useKitEditor } from '@kition/sdk/editor'
+import { TextInput, useKitEditor } from '@kition/base/editor'
 import { AnchoredPanel, Gallery, type GalleryItem, type GalleryPointerDragOptions, type LayerAnchor } from '@kition/tessera/ui'
 import { SearchIcon } from '@kition/tessera/icons/react'
 
