@@ -181,7 +181,7 @@ is [agent/guide.md](agent/guide.md).
 
 ## Maturity
 
-Version 0.2.2026122913 · KHP 202612, conformance level `agent-ready`.
+Version 0.2.2026123007 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

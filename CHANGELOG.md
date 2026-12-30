@@ -4,6 +4,10 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026123007
+
+- Changes since 0.2.2026122913.
+
 ## 0.2.2026122913
 
 - Changes since 0.2.2026122821.
