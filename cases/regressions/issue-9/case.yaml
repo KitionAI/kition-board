@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-9
+feature: board.export
+intent: >-
+  A hidden mind-map branch takes no space in a page export or print. A far-off hidden node cannot prevent PNG export, and undoing the fold brings the original extent back.
+layer: gate
+dimension: conversion
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-board/issues/9
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: export_caption, filter: a_folded_mind_map_exports_only_what_is_visible }
+  - cargo-test: { package: kition-board-kit, test: export_caption, filter: a_transparent_shape_keeps_its_place_in_the_export }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+timeout_s: 60
+since: "2027-01-01"

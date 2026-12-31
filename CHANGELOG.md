@@ -4,6 +4,9 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A folded mind-map branch no longer leaves blank space around a page when it is exported or printed.
+  A distant hidden node could even make a small map too large to export as PNG.
+
 ## 0.2.2026123007
 
 - Changes since 0.2.2026122913.
