@@ -117,3 +117,34 @@ fn an_agents_command_naming_no_page_is_refused_and_lands_nowhere() {
     let made = created(&run(&mut doc, "element.add", shape));
     assert_eq!(doc.model().page_of(&ObjectId::from_string(&made[0])).unwrap().id.as_str(), first);
 }
+
+/// A bound end becomes free on another page. It must start at the visible point even after a format change.
+#[test]
+fn copied_ends_follow_the_text_format() {
+    let mut doc = board();
+    let text = created(&run(
+        &mut doc,
+        "element.add",
+        json!({"elements":[{"kind":"text","frame":{"x":0,"y":0},"text":"[Plan](https://example.org/notes)"}]}),
+    ))[0]
+        .clone();
+    let connector = created(&run(&mut doc, "connector.add", json!({"start":{"element":text,"anchor":[1,0.5]},"end":{"point":[600,70]}})))[0].clone();
+    let page = run(&mut doc, "page.add", json!({}))["id"].clone();
+    let plain = start_points(&doc, &connector).1;
+    for format in [json!("markdown"), json!("plain"), json!("markdown"), Value::Null] {
+        run(&mut doc, "element.set", json!({"id":text,"set":{"textFormat":format}}));
+        let (stored, shown) = start_points(&doc, &connector);
+        assert_eq!(shown != plain, format == "markdown");
+        let payload = run(&mut doc, "edit.copy", json!({"ids":[connector]}));
+        let pasted = created(&run(&mut doc, "edit.paste", json!({"page":page,"payload":payload})));
+        let duplicate = created(&run(&mut doc, "edit.duplicate", json!({"page":page,"ids":[connector]})));
+        let reopened = BoardDocument::open("Derived.kboard", &doc.save(None).unwrap()).unwrap();
+        for copy in [&pasted[0], &duplicate[0]] {
+            let free = stored_end(&reopened, copy, "start");
+            assert!(free.binding.is_none());
+            assert_eq!(free.point, shown, "{format}");
+            assert_eq!(stored_end(&reopened, copy, "end").point, Point::new(600.0, 70.0));
+        }
+        assert_eq!(stored, shown);
+    }
+}

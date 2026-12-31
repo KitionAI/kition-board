@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-5
+feature: board.connectors
+intent: >-
+  When a text takes or loses Markdown formatting, the ends attached to it follow the new measured box.
+  A connector copied or duplicated alone to another page keeps those positions after save and reopen.
+layer: gate
+dimension: data-safety
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-board/issues/5
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: engine_derived, filter: copied_ends_follow_the_text_format }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+timeout_s: 60
+since: "2027-01-01"
