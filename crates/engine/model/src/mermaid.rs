@@ -342,6 +342,10 @@ impl Cursor<'_> {
         self.at += 3;
         let start = self.at;
         while self.peek(0).is_some_and(|ch| id_char(ch) || ch == '-') {
+            // Keep hyphens in class names, but leave an adjacent link for link() to read.
+            if self.starts("-.") || (self.starts("--") && self.peek(2).is_some_and(|ch| matches!(ch, '-' | '>') || ch.is_whitespace())) {
+                break;
+            }
             self.at += 1;
         }
         if self.at == start {

@@ -565,7 +565,7 @@ features:
     commands: [diagram.import, diagram.getPreview]
     paths: [crates/engine/model/src/import.rs, crates/engine/model/src/markdown.rs, crates/engine/model/src/mermaid.rs, bindings/wasm/src/scene.rs, bindings/wasm/tests/diagram_import.rs]
     gap: "Only Mermaid's flowchart: other diagram types, click handlers, the shapes the board does not draw and circle or cross ends are refused, and a link's length does not change the layout. An edge into or out of a subgraph is drawn as an automatic elbow between its two nodes' facing sides and can pass over a node inside the frame when that node is not on the frame's facing side (board_check reports it). An outline's inline Markdown (such as **) stays in the text as typed, and an outline with several top-level items and no heading gets a root named Outline."
-    cases: [board.diagram/import, board.diagram/import-errors, board.diagram/preview, board.diagram/import-styling]
+    cases: [board.diagram/import, board.diagram/import-errors, board.diagram/preview, board.diagram/import-styling, regressions/issue-kition-board-2]
     since: "2026-11-28"
   - id: board.pages
     title: "Pages: create, rename, duplicate, delete, reorder, switch"
