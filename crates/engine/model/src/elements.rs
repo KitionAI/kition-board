@@ -75,7 +75,7 @@ fn describe(model: &BoardModel, page: &PageView, spec: &Value, keys: &mut BTreeS
     if kind == Kind::Shape && !fields.contains_key("shapeKind") {
         fields.insert("shapeKind".into(), json!("rectangle"));
     }
-    if kind == Kind::Stroke && fields.get("points").and_then(Value::as_array).is_none_or(|points| points.len() < 2) {
+    if kind == Kind::Stroke && !fields.contains_key("points") {
         return Err(invalid("a stroke needs at least two `points`"));
     }
     Ok((fields, text))

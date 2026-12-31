@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-8
+feature: board.drawing
+intent: >-
+  An edit with fewer than two points leaves a stroke and the rest of the board intact. A two-point edit still works and can be undone.
+layer: gate
+dimension: data-safety
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-board/issues/8
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: round_trip, filter: replacing_a_stroke_with_too_few_points_keeps_the_drawing }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+timeout_s: 60
+since: "2027-01-01"

@@ -175,3 +175,22 @@ fn pictures_and_link_cards_survive_save_and_reopen() {
     assert_eq!(element(&back, &picture_id).register("altText"), Some(&json!("Kition logo")));
     assert_eq!(element(&back, &link).card.unwrap()["url"], json!("https://kition.ai"));
 }
+
+/// A stroke needs at least two points on replacement, just as it does on creation.
+#[test]
+fn replacing_a_stroke_with_too_few_points_keeps_the_drawing() {
+    let mut doc = board();
+    let stroke = ids(&run(&mut doc, "stroke.add", json!({ "points": [[30, 60], [95, 115], [150, 45]] }))).remove(0);
+    let before = state(&doc);
+    for points in [json!([]), json!([[40, 80]]), Value::Null] {
+        let error = doc.execute("element.set", json!({ "id": stroke, "set": { "key": "partial", "points": points } })).unwrap_err();
+        assert!(error.starts_with("invalid-params") && error.contains("at least two"), "{error}");
+        assert_eq!(state(&doc), before);
+    }
+    let mut back = round_trip(&mut doc);
+    assert_eq!(element(&back, &stroke).points.len(), 3);
+    run(&mut back, "element.set", json!({ "id": stroke, "set": { "points": [[30, 60], [240, 100]] } }));
+    assert_eq!(element(&back, &stroke).points.len(), 2);
+    run(&mut back, "edit.undo", json!({}));
+    assert_eq!(state(&back), before);
+}

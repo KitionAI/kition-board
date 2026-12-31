@@ -477,7 +477,7 @@ features:
     priority: P0
     status: has
     commands: [stroke.add]
-    cases: [board.drawing/save-reopen, regressions/issue-3]
+    cases: [board.drawing/save-reopen, regressions/issue-3, regressions/issue-8]
     since: "2026-11-17"
   - id: board.connectors
     title: "Connectors bound to elements, with labels and waypoints"

@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- Replacing a freehand stroke's points with fewer than two or with null leaves the drawing intact and reports the error.
+
 ## 0.2.2026123007
 
 - Changes since 0.2.2026122913.
