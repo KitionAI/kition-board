@@ -946,8 +946,9 @@ pub fn reparent_into(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Res
             Some(before)
         }
     };
-    for id in &ids {
-        tx.set(id, "parent", parent.as_ref().map_or(Value::Null, |parent| json!(parent.as_str())))?;
+    // Paste returns the container and its members. Only the selected roots change parent.
+    for id in roots(model, &ids) {
+        tx.set(&id, "parent", parent.as_ref().map_or(Value::Null, |parent| json!(parent.as_str())))?;
     }
     let order: Vec<ObjectId> = tx.list_items(&page.id, "elements")?;
     let picked: Vec<ObjectId> = order.iter().filter(|id| moving.contains(id)).cloned().collect();

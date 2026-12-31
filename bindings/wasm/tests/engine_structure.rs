@@ -122,3 +122,44 @@ fn rotation_follows_the_kinds_and_turns_a_group_as_one() {
     assert!(close(after(&b), cb.rotate(centre, 90.0)));
     assert_eq!((element(&doc, &a).rotation, element(&doc, &b).rotation), (90.0, 90.0));
 }
+
+/// Paste answers every id it made. Moving that list into a frame must not dissolve the group.
+#[test]
+fn reparenting_pasted_ids_keeps_the_group() {
+    let mut doc = board();
+    let (a, b) = (shape(&mut doc, 20.0, 20.0), shape(&mut doc, 150.0, 20.0));
+    let group = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["id"].clone();
+    let payload = run(&mut doc, "edit.copy", json!({"ids":[group]}));
+    let page = run(&mut doc, "page.add", json!({}))["id"].clone();
+    let frame = run(&mut doc, "frame.add", json!({"page":page,"frame":{"x":0,"y":0,"width":400,"height":200}}))["id"].clone();
+    let paste = run(&mut doc, "edit.paste", json!({"page":page,"payload":payload}));
+    let ids = paste["ids"].as_array().unwrap();
+    assert_eq!(ids.len(), 3);
+    let copied = ids[0].as_str().unwrap();
+    let before = doc.model().clone();
+    run(&mut doc, "element.reparent", json!({"ids":ids,"parent":frame}));
+    let reopened = BoardDocument::open("Structure.kboard", &doc.save(None).unwrap()).unwrap();
+    assert_eq!(reopened.model().element_count(), before.element_count());
+    assert_eq!(parent(&reopened, copied).as_deref(), frame.as_str());
+    for member in &ids[1..] {
+        assert_eq!(parent(&reopened, member.as_str().unwrap()).as_deref(), Some(copied));
+    }
+    run(&mut doc, "edit.undo", json!({}));
+    assert_eq!(doc.model(), &before);
+}
+
+#[test]
+fn reparenting_nested_members_follows_selected_roots() {
+    let mut doc = board();
+    let (a, b, c) = (shape(&mut doc, 20.0, 20.0), shape(&mut doc, 150.0, 20.0), shape(&mut doc, 280.0, 20.0));
+    let inner = run(&mut doc, "arrange.group", json!({"ids":[a, b]}))["id"].clone();
+    let outer = run(&mut doc, "arrange.group", json!({"ids":[inner, c]}))["id"].clone();
+    let frame = run(&mut doc, "frame.add", json!({"frame":{"x":0,"y":0,"width":400,"height":200}}))["id"].clone();
+    run(&mut doc, "element.reparent", json!({"ids":[a, outer],"parent":frame}));
+    assert_eq!(parent(&doc, &a).as_deref(), inner.as_str());
+    assert_eq!(parent(&doc, inner.as_str().unwrap()).as_deref(), outer.as_str());
+    assert_eq!(parent(&doc, outer.as_str().unwrap()).as_deref(), frame.as_str());
+    run(&mut doc, "element.reparent", json!({"ids":[a],"parent":frame}));
+    assert_eq!(parent(&doc, &a).as_deref(), frame.as_str());
+    assert_eq!(parent(&doc, &b).as_deref(), inner.as_str());
+}

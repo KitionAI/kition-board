@@ -4,6 +4,9 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- Moving a group or frame into another container with `element.reparent` keeps its members inside it, even when
+  the list names them too, as the list returned by Paste does.
+
 ## 0.2.2026123007
 
 - Changes since 0.2.2026122913.
