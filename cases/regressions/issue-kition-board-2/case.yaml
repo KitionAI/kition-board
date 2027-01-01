@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-kition-board-2
+feature: board.diagram.import
+intent: >-
+  A Mermaid class next to a link leaves the link and the next node in the preview and the saved board.
+  A missing class name or destination still refuses the import without changing the board.
+layer: gate
+dimension: data-safety
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-board/issues/2
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: diagram_import, filter: styling_stops_before_the_next_link }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+timeout_s: 60
+since: "2027-01-01"

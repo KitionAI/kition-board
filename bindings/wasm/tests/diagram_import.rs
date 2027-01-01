@@ -301,6 +301,39 @@ fn styling_lines_are_ignored_counted_and_previewed_alike() {
     refused(&mut doc, "mermaid", "graph\n  A --> B\n  style A fill:#f9f\n  click A callback", &["line 4", "click"]);
 }
 
+/// The style is skipped, even when the next link touches the class name. The link itself stays.
+#[test]
+fn styling_stops_before_the_next_link() {
+    for line in ["A:::warm---B", "A:::warm --- B", "A:::warm--blue-->B", "A:::warm-blue --> B"] {
+        let mut doc = board();
+        let answer = import(&mut doc, "mermaid", &format!("flowchart LR\n{line}"));
+        assert_eq!(keyed(&answer["nodes"]).len(), 2, "{line}");
+        assert_eq!(ids(&answer["edges"]).len(), 1, "{line}");
+    }
+    for link in ["---", "-->", "-.->", "---->", "-- yes -->", "-->|yes|"] {
+        let mut doc = board();
+        let text = format!("flowchart LR\nA:::warm-blue{link}B---C");
+        let preview = run(&mut doc, "diagram.getPreview", json!({ "format": "mermaid", "text": text }));
+        assert_eq!((preview["nodes"].as_u64(), preview["edges"].as_u64()), (Some(3), Some(2)), "{link}");
+        assert_eq!(preview["ignored"], 1);
+        let answer = import(&mut doc, "mermaid", &text);
+        let nodes = keyed(&answer["nodes"]);
+        let edges = ids(&answer["edges"]);
+        assert_eq!((nodes.len(), edges.len()), (3, 2));
+        assert_eq!(answer["ignored"], 1);
+        let saved = BoardDocument::open("Text.kboard", &doc.save(None).unwrap()).unwrap();
+        for (id, (from, to)) in edges.iter().zip([("A", "B"), ("B", "C")]) {
+            let edge = element(&saved, id);
+            assert_eq!(edge.start.unwrap().binding.unwrap().target.as_str(), nodes[from]);
+            assert_eq!(edge.end.unwrap().binding.unwrap().target.as_str(), nodes[to]);
+        }
+        assert_eq!(element(&saved, &edges[0]).text, if link.contains("yes") { "yes" } else { "" });
+    }
+    let mut doc = board();
+    refused(&mut doc, "mermaid", "graph\nA:::---B", &["line 2", "class name"]);
+    refused(&mut doc, "mermaid", "graph\nA:::warm---", &["line 2", "no node"]);
+}
+
 #[test]
 fn refusals_name_the_line_and_change_nothing() {
     let mut doc = board();
