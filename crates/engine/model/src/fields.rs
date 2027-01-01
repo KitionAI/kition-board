@@ -247,6 +247,10 @@ pub fn check(kind: Kind, field: &str, value: &Value) -> Result<Value> {
     if !uses(kind, field) {
         return Err(invalid(format!("a {} element has no `{field}`", kind.as_str())));
     }
+    // A stroke cannot lose its path. Only a connector's waypoints can be cleared.
+    if field == "points" && (value.is_null() || value.as_array().is_some_and(|points| points.len() < 2)) {
+        return Err(invalid("a stroke needs at least two `points`"));
+    }
     if value.is_null() {
         return Ok(Value::Null);
     }

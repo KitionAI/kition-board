@@ -13,6 +13,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 - After a text switches to or from Markdown, a connector copied alone to another page keeps its end where it met
   the text. It used to jump back to the text's old size.
 
+- Replacing a freehand stroke's points with fewer than two or with null leaves the drawing intact and reports the error.
+
 ## 0.2.2026123007
 
 - Changes since 0.2.2026122913.
