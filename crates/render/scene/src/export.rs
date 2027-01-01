@@ -98,10 +98,14 @@ pub fn covered(model: &BoardModel, page: &PageView, frame: Option<&Element>) -> 
     if let Some(rect) = frame.and_then(|frame| model.rect(frame)) {
         return rect;
     }
-    match model.content_bounds(page).filter(|r| [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite())) {
+    // Measure the same elements we draw. A folded branch may reach far beyond the visible map.
+    let hidden = kition_board_kdm::mindmap::hidden(model, page);
+    let visible = || model.elements_of(page).filter(|element| element.kind != Kind::Group && !hidden.contains(&element.id));
+    let bounds = visible().filter_map(|element| model.bounds(element)).reduce(Rect::union);
+    match bounds.filter(|r| [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite())) {
         Some(content) => {
             let content = grown(content, MARGIN);
-            drawn(model, page).map_or(content, |drawn| content.union(grown(drawn, EDGE)))
+            drawn(model, visible()).map_or(content, |drawn| content.union(grown(drawn, EDGE)))
         }
         None => Rect::new(0.0, 0.0, MIN_WIDTH, MIN_HEIGHT),
     }
@@ -111,16 +115,12 @@ fn grown(rect: Rect, by: f64) -> Rect {
     Rect::new(rect.x0 - by, rect.y0 - by, rect.x1 + by, rect.y1 + by)
 }
 
-/// The box around everything the fragments of `page` draw: captions, titles and labels beside the
+/// The box around everything the visible fragments draw: captions, titles and labels beside the
 /// elements' own boxes.
-fn drawn(model: &BoardModel, page: &PageView) -> Option<Rect> {
+fn drawn<'a>(model: &BoardModel, visible: impl Iterator<Item = &'a Element>) -> Option<Rect> {
     // The boxes are the same without the pictures' bytes.
     let options = Options { colors: Colors::Literal, lod: Lod::Low, pictures: Pictures::Reference, blobs: &PictureCache::default() };
-    let hidden = kition_board_kdm::mindmap::hidden(model, page);
-    model
-        .elements_of(page)
-        // A group draws nothing of its own, and its box is measured from all that is inside it.
-        .filter(|element| element.kind != Kind::Group && !hidden.contains(&element.id))
+    visible
         .filter_map(|element| {
             let piece = fragment(model, element, &options);
             if piece.svg.is_empty() {

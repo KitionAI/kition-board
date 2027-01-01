@@ -15,6 +15,9 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 - Replacing a freehand stroke's points with fewer than two or with null leaves the drawing intact and reports the error.
 
+- A folded mind-map branch no longer leaves blank space around a page when it is exported or printed.
+  A distant hidden node could even make a small map too large to export as PNG.
+
 ## 0.2.2026123007
 
 - Changes since 0.2.2026122913.

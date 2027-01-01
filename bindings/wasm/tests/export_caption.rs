@@ -70,3 +70,41 @@ fn a_frame_is_exported_as_its_box() {
     let frame = run(&mut doc, "frame.add", json!({ "frame": { "x": -20, "y": -20, "width": 360, "height": 240 }, "text": "Plan" }));
     assert_eq!(size(&mut doc, json!({ "format": "svg", "frame": frame["id"] })), (360.0, 240.0));
 }
+
+/// A branch hidden by folding must not leave blank space or make an otherwise small PNG too large.
+#[test]
+fn a_folded_mind_map_exports_only_what_is_visible() {
+    let mut doc = BoardDocument::create("Plan.kboard", 1920, 1080).unwrap();
+    let made = run(
+        &mut doc,
+        "element.add",
+        json!({ "elements": [{ "kind": "shape", "shapeStyle": "mindNode", "frame": { "x": 0, "y": 0, "width": 160, "height": 60 }, "text": "Plan", "mindMapDirection": "right" }] }),
+    );
+    let child = run(&mut doc, "mindmap.addChild", json!({ "id": made["ids"][0], "text": "Goals" }))["id"].clone();
+    let visible = size(&mut doc, json!({ "format": "svg" }));
+    let leaf = run(&mut doc, "mindmap.addChild", json!({ "id": child, "text": "Q4" }))["id"].clone();
+    run(&mut doc, "element.transform", json!({ "ids": [leaf], "dx": 10000 }));
+    let expanded = size(&mut doc, json!({ "format": "svg" }));
+    assert!(expanded.0 > 10000.0);
+    run(&mut doc, "mindmap.collapse", json!({ "id": child, "collapsed": true }));
+    let mut saved = BoardDocument::open("Plan.kboard", &doc.save(None).unwrap()).unwrap();
+    for format in ["svg", "pdf"] {
+        assert_eq!(size(&mut saved, json!({ "format": format })), visible, "{format}");
+    }
+    assert_eq!(size(&mut saved, json!({ "format": "png" })), (2.0 * visible.0, 2.0 * visible.1));
+    let printed = run(&mut saved, "file.print", json!({}));
+    assert_eq!(printed["width"].as_f64(), Some(visible.0));
+    run(&mut doc, "edit.undo", json!({}));
+    assert_eq!(size(&mut doc, json!({ "format": "svg" })), expanded);
+}
+
+/// A transparent element is still on the page. It is not a descendant hidden by a collapsed branch.
+#[test]
+fn a_transparent_shape_keeps_its_place_in_the_export() {
+    let mut doc = BoardDocument::create("Shape.kboard", 1920, 1080).unwrap();
+    let shape = json!({ "kind": "shape", "frame": { "x": 0, "y": 0, "width": 160, "height": 60 } });
+    let ids = run(&mut doc, "element.add", json!({ "elements": [shape] }))["ids"].clone();
+    let original = size(&mut doc, json!({ "format": "svg" }));
+    run(&mut doc, "element.style", json!({ "ids": ids, "style": { "opacity": 0 } }));
+    assert_eq!(size(&mut doc, json!({ "format": "svg" })), original);
+}
