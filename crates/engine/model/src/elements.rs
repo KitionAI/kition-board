@@ -161,6 +161,11 @@ pub fn update(model: &BoardModel, tx: &mut Tx<'_>, params: &Value) -> Result<Val
     }
     if geometry {
         edit::refresh_bound_ends(model, tx, page, &BTreeSet::from([id.clone()]))?;
+    } else if let Some(format) = set.get("textFormat") {
+        // A format change can resize a text without changing any of its characters.
+        refresh_measured(model, tx, element, || {
+            edit::text_element(&id, element.text.clone(), element.runs.clone(), (!format.is_null()).then(|| format.clone()))
+        })?;
     }
     Ok(json!({ "updated": [id.as_str()] }))
 }
