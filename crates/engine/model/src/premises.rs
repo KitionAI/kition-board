@@ -379,8 +379,10 @@ pub fn under(model: &BoardModel, active: Option<&ObjectId>, command: &str, param
         // A new container and place in the stack: each element's lock and container (the parent
         // and the neighbour `before` names must be there: declared objects, above).
         "element.reparent" => {
+            // A selected ancestor carries a member even when an unselected container is between them.
+            let ancestry = targets.len() > 1 && targets.iter().any(|id| model.element(id).is_some_and(|element| element.kind.can_contain()));
             for id in &targets {
-                needs.add(id, ["kind", "locked", "parent"]);
+                needs.element(model, id, ["parent"], ancestry);
             }
         }
         "arrange.group" | "frame.add" => {

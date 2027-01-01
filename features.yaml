@@ -175,7 +175,7 @@ features:
     commands: [element.duplicate, element.delete, edit.paste, element.add, element.set, element.move, element.resize, element.rotate, element.style, element.getStyle, element.setText, arrange.group, arrange.ungroup, element.reorder, element.lock, edit.copy]
     paths: [crates/engine/check/src/lib.rs, bindings/wasm/examples/checks.rs, crates/engine/model/src/elements.rs, bindings/wasm/src/lib.rs]
     target: "Miro"
-    cases: [board.elements/save-reopen-append, regressions/issue-engine-locks, regressions/issue-engine-structure, regressions/issue-engine-paste, regressions/issue-engine-derived]
+    cases: [board.elements/save-reopen-append, regressions/issue-engine-locks, regressions/issue-engine-structure, regressions/issue-engine-paste, regressions/issue-engine-derived, regressions/issue-4]
     since: "2026-11-17"
   - id: board.shapes
     title: "A library of 44 shapes in four groups (basic, flowchart, arrows, marks), each drawn by the engine with its label inside the shape"

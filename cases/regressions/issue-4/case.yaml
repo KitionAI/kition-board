@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-4
+feature: board.elements
+intent: >-
+  Moving the ids returned by Paste into a frame keeps the pasted group and its members together.
+  A selected descendant stays in its selected ancestor, while a member moved alone can still leave.
+layer: gate
+dimension: data-safety
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-board/issues/4
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-board-kit, test: engine_structure, filter: reparenting_pasted_ids_keeps_the_group }
+  - cargo-test: { package: kition-board-kit, test: engine_structure, filter: reparenting_nested_members_follows_selected_roots }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+timeout_s: 60
+since: "2027-01-01"
