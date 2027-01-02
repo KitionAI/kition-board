@@ -4,6 +4,8 @@ Changes to Kition Board, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2027010117
+
 - A Mermaid flowchart keeps links right after a style class, even without a space. In `A:::warm---B` both the preview
   and the imported board used to leave out the line and B.
 
